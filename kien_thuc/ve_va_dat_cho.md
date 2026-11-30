@@ -12,17 +12,19 @@
 - Số kg hành lý miễn cước mỗi khách: [CẦN ĐIỀN]
 
 ## Giá vé ngày thường
-- Giường tiêu chuẩn TP.HCM ⇄ Nha Trang: [CẦN ĐIỀN]
-- Phòng VIP TP.HCM ⇄ Nha Trang: [CẦN ĐIỀN]
-- Giường tiêu chuẩn TP.HCM ⇄ Vũng Tàu: [CẦN ĐIỀN]
-- Phòng VIP TP.HCM ⇄ Vũng Tàu: [CẦN ĐIỀN]
-- Phòng đôi VIP (2 người/phòng) TP.HCM ⇄ Nha Trang: [CẦN ĐIỀN]
-- Phòng đôi VIP (2 người/phòng) TP.HCM ⇄ Vũng Tàu: [CẦN ĐIỀN]
-- Vũng Tàu ⇄ Nha Trang (giường tiêu chuẩn / phòng VIP / phòng đôi): [CẦN ĐIỀN]
+Nhà xe có 2 loại xe:
+- Xe 32 phòng (phòng tiêu chuẩn): 330.000đ/phòng.
+- Xe VIP 22 phòng:
+  - 1 người/phòng: 450.000đ.
+  - 2 người/phòng (phòng đôi): 700.000đ.
+  - 1 người lớn + 1 em bé ở chung phòng: 450.000đ + 200.000đ = 650.000đ.
+- Giá trên là giá ngày thường. Dịp lễ Tết giá có thể khác: xem phần chương trình Tết hoặc chuyển điều hành.
 
 ## Vé trẻ em
-- Trẻ em nằm chung giường/phòng với người lớn (độ tuổi/chiều cao, giá): [CẦN ĐIỀN]
-- Trẻ em đi riêng giường/phòng: [CẦN ĐIỀN]
+- Xe VIP 22 phòng: em bé ở chung phòng với 1 người lớn thì phụ thu 200.000đ (tổng 650.000đ/phòng).
+- Độ tuổi/chiều cao được tính là "em bé": [CẦN ĐIỀN]
+- Trẻ em đi xe 32 phòng: [CẦN ĐIỀN]
+- Khi khách đi cùng em bé, trợ lý báo giá 650.000đ cho phòng VIP nhưng nói rõ điều hành sẽ xác nhận lại theo độ tuổi của bé.
 
 ## Chương trình nhận cọc vé Tết Dương lịch (Tết Tây)
 - Đang nhận cọc vé dịp Tết Dương lịch, giữ giá hiện tại (chưa áp giá Tết).
