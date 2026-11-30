@@ -3,6 +3,8 @@
 Hướng dẫn cho trợ lý:
 - Thời gian ghi kèm mỗi điểm là thời gian DỰ KIẾN, có thể lệch do kẹt xe. Luôn nói "khoảng", và nhắc khách có mặt sớm; giờ đón chính xác do điều hành báo khi xác nhận vé.
 - Đường link Google Maps chỉ gửi qua tin nhắn riêng (Inbox/Zalo), không gửi dưới bình luận công khai.
+- Giá vé tính theo giá niêm yết của tuyến, KHÔNG thay đổi theo điểm đón.
+- Chuyến Vũng Tàu → Nha Trang không ghé Sài Gòn.
 - Khách ở điểm không có trong danh sách: gợi ý điểm gần nhất trong danh sách nếu rõ ràng, còn không thì chuyển điều hành.
 
 ## Tuyến Sài Gòn → Nha Trang
@@ -89,13 +91,11 @@ Giờ đón dự kiến tại các điểm (chuyến tối / chuyến sáng; đi
 - Ngã tư Trần Long: khoảng 21h20 (chuyến tối)
 - KCN Gò Dầu B: khoảng 21h30 (chuyến tối)
 - Chợ cũ Phước Thái; ngã ba Nhơn Trạch; vòng xoay cao tốc Long Thành: khoảng 22h00 (chuyến tối)
-- Văn phòng Sài Gòn: khoảng 22h45 (chuyến tối)
 - Khách ở Bà Rịa: hẹn lên cây xăng số 10 Bà Rịa (https://g.co/kgs/9N6xyJT).
 
 ## Khu vực Ninh Diêm – Ninh Hòa → Nha Trang
 
 Xe xuất phát từ UB phường Ninh Diêm: xe thường chuyến 1 lúc 19h00, chuyến 2 lúc 19h10; xe VIP chuyến 1 lúc 19h30, chuyến 2 lúc 19h40.
-Giá vé từ khu vực Ninh Diêm – Ninh Hòa: 270.000đ – 470.000đ; từ Đăng Kiểm trở vào Nha Trang: 260.000đ – 450.000đ. CHƯA XÁC NHẬN mức giá nào ứng với loại xe nào và điểm đến nào; nếu khách hỏi giá cụ thể, chuyển điều hành.
 Thời gian tính từ lúc xe xuất phát ở Ninh Diêm:
 
 - Khoảng 10–15 phút: kho nhựa / kho lớn, cây xăng Ninh Thọ, ngã 4 Bình Sơn, bụi tre Bình Sơn, quán Chà / Tư Hạt Sen, ngã 2 dốc Lếch, ngã 3 Huynh Đai

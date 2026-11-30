@@ -18,6 +18,7 @@ Nhà xe có 2 loại xe:
   - 1 người/phòng: 450.000đ.
   - 2 người/phòng (phòng đôi): 700.000đ.
   - 1 người lớn + 1 em bé ở chung phòng: 450.000đ + 200.000đ = 650.000đ.
+- Giá niêm yết theo tuyến, không thay đổi dù khách đón ở điểm nào dọc đường.
 - Giá trên là giá ngày thường. Dịp lễ Tết giá có thể khác: xem phần chương trình Tết hoặc chuyển điều hành.
 
 ## Vé trẻ em
