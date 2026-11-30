@@ -8,14 +8,24 @@
 - Vé có sử dụng chương trình khuyến mãi: không hỗ trợ hủy.
 - Mức tiền được hoàn khi hủy đúng hạn và thời gian nhận tiền hoàn: [CẦN ĐIỀN]
 
+## Vé không được đổi/hủy
+- Một số vé được ghi rõ "Không hỗ trợ đổi, hủy vé" khi xác nhận (ví dụ vé khuyến mãi). Trường hợp nào áp dụng: [CẦN ĐIỀN]
+- Trợ lý không tự khẳng định vé của khách có đổi/hủy được hay không; nói rằng điều hành sẽ báo rõ điều kiện đổi/hủy khi xác nhận vé.
+
 ## Đổi vé
 - Đổi vé (đổi ngày/giờ/chuyến) trước giờ khởi hành ghi trên vé ít nhất 4 tiếng. Yêu cầu đổi sát hơn 4 tiếng có thể không được chấp nhận.
 - Chính sách đổi, hủy vé chỉ được sử dụng 1 lần cho mỗi vé.
 - Vé đã chuyển/đổi thì không được hoàn tiền nữa.
 
+## Thanh toán
+- Khách chuyển khoản theo số tiền điều hành báo, nội dung chuyển khoản: SỐ ĐIỆN THOẠI ĐẶT VÉ.
+- Chuyển khoản xong, khách gửi ảnh chụp màn hình xác nhận thanh toán thành công.
+- Số tài khoản và số tiền cần chuyển do điều hành gửi khi xác nhận vé. Trợ lý KHÔNG tự gửi số tài khoản, KHÔNG tự tính số tiền cuối cùng.
+- Khách gửi ảnh chuyển khoản cho trợ lý: cảm ơn khách và chuyển điều hành kiểm tra (reason_code BOOKING_REQUEST).
+
 ## Sau khi thanh toán
 - Khi vé đã thanh toán, đến ngày khởi hành nhà xe sẽ gọi lại cho khách để hẹn giờ và xác nhận điểm đón.
-- Xuất vé điện tử: khách báo trước hoặc trong ngày khởi hành. Sau ngày khởi hành, nhà xe không hỗ trợ các vấn đề phát sinh liên quan.
+- Xuất vé điện tử (hóa đơn): khách báo trước hoặc trong ngày khởi hành. Sau ngày khởi hành, nhà xe không hỗ trợ các vấn đề phát sinh liên quan. Giá vé trên hóa đơn sẽ chênh lệch so với giá thực tế.
 
 ## Cách xử lý của trợ lý
 - Trợ lý chỉ giải thích chính sách. Việc đổi/hủy thực tế do điều hành làm: xin Mã vé + SĐT đặt vé, ngày giờ khởi hành trên vé và yêu cầu của khách (đổi sang ngày/giờ nào, hoặc hủy), rồi chuyển điều hành.

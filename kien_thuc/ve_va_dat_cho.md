@@ -13,19 +13,26 @@
 
 ## Giá vé ngày thường
 Nhà xe có 2 loại xe:
-- Xe 32 phòng (phòng tiêu chuẩn): 330.000đ/phòng.
-- Xe VIP 22 phòng:
+- Xe 32 giường (phòng tiêu chuẩn): 330.000đ/vé.
+- Xe phòng VIP:
   - 1 người/phòng: 450.000đ.
-  - 2 người/phòng (phòng đôi): 700.000đ.
-  - 1 người lớn + 1 em bé ở chung phòng: 450.000đ + 200.000đ = 650.000đ.
+  - 2 người lớn/phòng (phòng đôi): 700.000đ.
 - Giá niêm yết theo tuyến, không thay đổi dù khách đón ở điểm nào dọc đường.
 - Giá trên là giá ngày thường. Dịp lễ Tết giá có thể khác: xem phần chương trình Tết hoặc chuyển điều hành.
 
-## Vé trẻ em
-- Xe VIP 22 phòng: em bé ở chung phòng với 1 người lớn thì phụ thu 200.000đ (tổng 650.000đ/phòng).
-- Độ tuổi/chiều cao được tính là "em bé": [CẦN ĐIỀN]
-- Trẻ em đi xe 32 phòng: [CẦN ĐIỀN]
-- Khi khách đi cùng em bé, trợ lý báo giá 650.000đ cho phòng VIP nhưng nói rõ điều hành sẽ xác nhận lại theo độ tuổi của bé.
+## Chính sách trẻ em
+Luôn hỏi TUỔI của từng bé trước khi báo giá.
+
+Xe 32 giường:
+- Bé 0–3 tuổi: miễn phí, nằm chung với người lớn.
+- Bé từ 4 tuổi trở lên: mua 1 vé riêng.
+
+Xe phòng VIP:
+- Bé 0–6 tuổi: miễn phí khi nằm chung với người lớn.
+- Bé 7–13 tuổi: phụ thu 200.000đ khi nằm chung (1 người lớn + 1 bé 7–13 tuổi = 650.000đ/phòng).
+- Từ 14 tuổi trở lên: mua vé như người lớn.
+- 2 bé có tổng số tuổi dưới 20 có thể mua chung 1 vé (1 phòng).
+- KHÔNG nằm 3 người 1 phòng. Ví dụ 2 người lớn + 1 bé thì phải đặt 2 phòng; trường hợp này hoặc trường hợp chưa rõ cách xếp phòng thì báo khách và chuyển điều hành sắp xếp.
 
 ## Chương trình nhận cọc vé Tết Dương lịch (Tết Tây)
 - Đang nhận cọc vé dịp Tết Dương lịch, giữ giá hiện tại (chưa áp giá Tết).
