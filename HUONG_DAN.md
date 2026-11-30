@@ -19,7 +19,8 @@ Mở các file trong `kien_thuc/` và thay mọi dòng `[CẦN ĐIỀN ...]` b�
 | File | Nội dung |
 |---|---|
 | `chung.md` | Hotline, giờ làm việc của điều hành |
-| `ve_va_dat_cho.md` | Giá vé ngày thường, điểm đón/trả, hành lý, chương trình cọc Tết |
+| `ve_va_dat_cho.md` | Giá vé ngày thường, phòng đôi, vé trẻ em, hành lý, chương trình cọc Tết |
+| `diem_don.md` | Điểm đón dọc đường từng tuyến (đã điền từ file Excel) |
 | `doi_huy_ve.md` | Quy định đổi, hủy, hoàn vé |
 | `gui_hang.md` | Cước gửi hàng, xe máy, COD |
 | `khieu_nai.md` | Thời gian điều hành liên hệ lại |

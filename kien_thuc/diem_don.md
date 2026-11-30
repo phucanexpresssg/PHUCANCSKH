@@ -1,0 +1,107 @@
+# Điểm đón dọc đường
+
+Hướng dẫn cho trợ lý:
+- Thời gian ghi kèm mỗi điểm là thời gian DỰ KIẾN, có thể lệch do kẹt xe. Luôn nói "khoảng", và nhắc khách có mặt sớm; giờ đón chính xác do điều hành báo khi xác nhận vé.
+- Đường link Google Maps chỉ gửi qua tin nhắn riêng (Inbox/Zalo), không gửi dưới bình luận công khai.
+- Khách ở điểm không có trong danh sách: gợi ý điểm gần nhất trong danh sách nếu rõ ràng, còn không thì chuyển điều hành.
+
+## Tuyến Sài Gòn → Nha Trang
+
+Văn phòng Sài Gòn: 171 Nguyễn Cư Trinh, phường Cầu Ông Lãnh (Quận 1 cũ) – https://maps.app.goo.gl/t5wqDeNdjH1ZUDLm9
+Bãi xe xuất bến: https://maps.app.goo.gl/ckFnpiGtwa6BMRLj9
+Lưu ý: thời gian bên dưới tính từ lúc xe xuất bến tại BÃI XE. Xe xuất bến ở văn phòng Quận 1 thì cộng thêm khoảng 15 phút.
+
+- Nhà chờ Phương Trang – Mai Chí Thọ (https://maps.app.goo.gl/7XVMpP1wdsAgDnF79): khoảng 5 phút
+- Sala Mai Chí Thọ (https://maps.app.goo.gl/pbDJRCWrekeAeqzF9): khoảng 5 phút
+- Bãi xe Hồng Đức – 368 Mai Chí Thọ (https://maps.app.goo.gl/gEkgdnxFRo72bfUd6): khoảng 5 phút
+- Đầu đường cao tốc Mai Chí Thọ – Nguyễn Thị Định: khoảng 5 phút
+- Bãi xe 264 Mai Chí Thọ (https://maps.app.goo.gl/CxMLGAHjvzcqRKY96): khoảng 5 phút
+- Cầu Rạch Chiếc (trạm thu phí): khoảng 5 phút
+- Ngã 4 Tây Hòa (ngã 4 MK): khoảng 5 phút
+- Ngã 4 Bình Thái, trạm xe buýt (chiều từ Sài Gòn ra: qua đèn đỏ 200m; chiều từ Thủ Đức vô: qua đèn đỏ 50m): khoảng 10 phút
+- Trạm xe buýt Ngã 4 Thủ Đức, đối diện Co.opmart (https://maps.app.goo.gl/zz4vcgqMkuhV1Auq6): khoảng 15 phút
+- Cây xăng PVOIL Timexco số 6 – Ngã 4 Thủ Đức, 740A Song Hành Xa lộ Hà Nội, P. Hiệp Phú (https://maps.app.goo.gl/wDdhPnbgVZXrdtfi7): khoảng 15 phút
+- 621 Suối Tiên – Nghĩa trang Liệt sĩ, hoặc Bến xe Miền Đông mới: hẹn khách ra cây xăng Long Thạnh Mỹ, khoảng 15 phút
+- Bệnh viện Ung Bướu II – Suối Tiên: hẹn khách ra cây xăng Long Thạnh Mỹ (https://g.co/kgs/GWTovFB), khoảng 15 phút
+- Chân cầu vượt Long Thạnh Mỹ, bước xuống đường Xa lộ Hà Nội (https://maps.app.goo.gl/wskA51ggQGHppwKY7): khoảng 15 phút
+- Ngã 3 Tân Vạn (nhà thờ Nghĩa Sơn): khoảng 30 phút
+- Cầu Đồng Nai: khoảng 30 phút
+- Ngã 3 Vũng Tàu: khoảng 30 phút
+- Nhà chờ Hoàng Long (ngã 3 Tam Hiệp); cây xăng Suối Linh (hẹn ra ngã 3 Tam Hiệp): khoảng 40 phút
+- Amata (qua cầu vượt 100m, nhà chờ xe khách trước cổng nhà máy bia Đồng Nai): khoảng 40 phút
+- Bệnh viện Nhi Đồng Nai: khoảng 40 phút
+- Công viên 30/4 (khách ít hành lý; hành lý nhiều thì hẹn qua ngã 3 Phát Triển có cây xăng): khoảng 40 phút
+- Ngã 3 Cây Xoài: khoảng 1 tiếng
+- Ngã 3 Trị An: khoảng 1 tiếng
+- Nhà thờ Trà Cổ: khoảng 1 tiếng 30 phút
+- Chợ Quảng Biên: khoảng 1 tiếng 30 phút
+- Bưu điện Trảng Bom: khoảng 1 tiếng
+- Bàu Cá: khoảng 1 tiếng
+- Ngã 3 Dầu Giây (ĐH Công nghệ Miền Đông): khoảng 1 tiếng
+- Ngã 3 An Lộc: khoảng 1 tiếng
+- Long Khánh (tượng đài, bệnh viện, bến xe): khoảng 1 tiếng
+- Ngã 3 Tân Phong: khoảng 1 tiếng
+- Ngã 3 Suối Cát – Xuân Lộc, Đồng Nai: khoảng 1 tiếng 30 phút
+- Ngã 3 Ông Đồn (cây xăng số 9): khoảng 1 tiếng 30 phút
+- Căn cứ 3 Đồng Nai: khoảng 1 tiếng 45 phút. CHỈ NHẬN khi từ 3 khách trở lên.
+- Căn cứ 4 Đồng Nai: khoảng 2 tiếng. CHỈ NHẬN khi từ 3 khách trở lên.
+- Căn cứ 5 Đồng Nai: khoảng 2 tiếng 30 phút. CHỈ NHẬN khi từ 3 khách trở lên.
+- Bình Thuận, khu vực đường dẫn cao tốc (Ba Bàu, Ma Lâm, Đại Ninh, Chợ Lầu): có thể đón được, chuyển điều hành xác nhận giờ.
+
+## Tuyến Nha Trang → Sài Gòn
+
+Thời gian tính từ lúc xe xuất bến ở Nha Trang.
+
+- Khoảng 5–15 phút: Cầu Quán Trường, vòng xoay Vĩnh Thái, cầu Sông Tắc, cầu Xuân Sơn, cầu Sông Con, ngã tư đường tránh, Bệnh viện Nhiệt Đới, Diên An, Cây Dầu Đôi, Ngã Ba Thành
+- Khoảng 20–25 phút: cầu Sông Cạn, văn phòng Diên Khánh, cây xăng Chất Đốt, Mã Xá, dốc Bà Tùng, Tôn Hoa Sen Phú Khánh, ngã 4 Đà Lạt
+- Khoảng 30–40 phút: cây xăng Khánh Hòa, cây xăng Minh Lý Suối Hiệp, Suối Cát, cây xăng Suối Dầu, Suối Tân, Cam Tân, ngã 3 Lập Định
+- Khoảng 60 phút: Cam Hòa, ngã 4 Cam Hải, Cam Đức, Cam Thành Bắc
+- Khoảng 60–90 phút: ngã 3 Mỹ Ca, bến xe Cam Ranh, văn phòng Cam Ranh, ngã 3 Mỹ Thanh, cây xăng Yến Sào
+- Khoảng 1 tiếng: cây xăng 74
+- Khoảng 1 tiếng 30 phút – 2 tiếng: bến xe Phan Rang
+
+## Tuyến Vũng Tàu → Nha Trang
+
+Có 2 chuyến xuất phát từ Bến xe Vũng Tàu, 192 Nam Kỳ Khởi Nghĩa (https://maps.app.goo.gl/UQPpuAQxmn8HXPnA7):
+- Chuyến tối: xuất bến khoảng 20h10
+- Chuyến sáng: xuất bến khoảng 9h45
+Giờ đón dự kiến tại các điểm (chuyến tối / chuyến sáng; điểm không ghi giờ thì chuyển điều hành xác nhận):
+
+- Vòng xoay Nguyễn Hữu Cảnh – Chí Linh (https://maps.app.goo.gl/yBKVXc9vS4JScgmx5): 20h20 / 10h00
+- Chợ Lưu Chí Hiếu: 20h20 / 10h00
+- Chí Linh: 20h20 / 10h00
+- Khang Linh: 20h20 / 10h00
+- Đô Lương (https://maps.app.goo.gl/uY8d7WqdoPjk46s98): 20h20 / 10h00
+- Vòng xoay Bệnh viện; vòng xoay Cửa Lấp; ngã 3 Long Sơn (QL51): chuyển điều hành xác nhận giờ
+- Ẹo Ông Từ (https://maps.app.goo.gl/AeMRGXAhoPWyGNLY8): 20h20 / 10h00
+- Chợ Phước Cơ: chuyển điều hành xác nhận giờ
+- Cây xăng 110 (https://share.google/T36p9QpZO9EnbR4bR): 20h45 (chuyến tối)
+- Ngã 3 Lò Thiêu, đi qua bánh canh Long Hương 550m (https://maps.app.goo.gl/AVVHQ2wYmos8hDcx5): 21h00 / 10h15
+- Chợ Kim Hải, nhà thờ Kim Hải, nhà thờ giáo xứ Chu Hải: chuyển điều hành xác nhận giờ
+- Ngã ba Long Sơn: 21h00 / 10h15
+- Ngã ba Hội Bài: 21h00 / 10h30
+- Chợ Lam Sơn, chợ Phước Hòa, chùa Vạn Thông: chuyển điều hành xác nhận giờ
+- Giáo xứ Phước Lộc: 21h10 (chuyến tối)
+- Cổng vòm Phú Mỹ; ngã 3 Hiền Hòa; chùa Đại Tòng Lâm; GO Phú Mỹ: khoảng 21h00 (chuyến tối)
+- Cái Mép: hẹn khách ra Bò Sữa 89 – QL51 (https://maps.app.goo.gl/T2iwGnfVrNxUJ3NBA), khoảng 21h00 (chuyến tối)
+- Ngã 4 Chinh Phong; ngã ba Mỹ Xuân: chuyển điều hành xác nhận giờ
+- Co.op Phú Mỹ; giáo xứ Thanh Phong: khoảng 21h15 (chuyến tối)
+- Ngã tư Trần Long: khoảng 21h20 (chuyến tối)
+- KCN Gò Dầu B: khoảng 21h30 (chuyến tối)
+- Chợ cũ Phước Thái; ngã ba Nhơn Trạch; vòng xoay cao tốc Long Thành: khoảng 22h00 (chuyến tối)
+- Văn phòng Sài Gòn: khoảng 22h45 (chuyến tối)
+- Khách ở Bà Rịa: hẹn lên cây xăng số 10 Bà Rịa (https://g.co/kgs/9N6xyJT).
+
+## Khu vực Ninh Diêm – Ninh Hòa → Nha Trang
+
+Xe xuất phát từ UB phường Ninh Diêm: xe thường chuyến 1 lúc 19h00, chuyến 2 lúc 19h10; xe VIP chuyến 1 lúc 19h30, chuyến 2 lúc 19h40.
+Giá vé từ khu vực Ninh Diêm – Ninh Hòa: 270.000đ – 470.000đ; từ Đăng Kiểm trở vào Nha Trang: 260.000đ – 450.000đ. CHƯA XÁC NHẬN mức giá nào ứng với loại xe nào và điểm đến nào; nếu khách hỏi giá cụ thể, chuyển điều hành.
+Thời gian tính từ lúc xe xuất phát ở Ninh Diêm:
+
+- Khoảng 10–15 phút: kho nhựa / kho lớn, cây xăng Ninh Thọ, ngã 4 Bình Sơn, bụi tre Bình Sơn, quán Chà / Tư Hạt Sen, ngã 2 dốc Lếch, ngã 3 Huynh Đai
+- Khoảng 20–30 phút: đèo Bánh Ít, Đại học Mở, sân vận động 16/7, tượng đài 16/7, ngã 3 Ngoài, đại lý Bình NH – ngã 4 Mỹ Lệ, cầu mới Ninh Giang, Nguyễn Thị Ngọc Oanh
+- Khoảng 40–55 phút: cà phê Bella Ninh Hòa, nhà sách Ninh Hòa – Sacombank, Thị ủy Ninh Hòa, dốc Ga Ninh Hòa, Kho bạc Ninh Hòa, Bác sĩ An Ninh Hòa, trường Đinh Tiên Hoàng Ninh Hòa, Nhà Trắng Ninh Hòa, ngã 3 Trong
+- Khoảng 70–80 phút: cổng Ninh Quang, chợ Bến Ninh Hòa, cầu Cháy Ninh Hòa, chợ Ninh Lộc, Tân Thủy – đèo Rọ Tượng, Ninh Ích – Ba Hồ, Ngọc Diêm
+- Khoảng 1 tiếng 30 phút: Cát Lợi Lương Sơn, Đăng Kiểm, bến xe phía Bắc, bưu điện Đồng Đế 2/4, chợ Vĩnh Hải, F17 2/4, Củ Chi 2/4, Bắc Sơn 2/4, Đặng Tất 2/4, Hòn Chồng 2/4, dốc Đại học Nha Trang, cây xăng Tôn Thất Tùng, Mường Thanh cầu Trần Phú, cầu Hà Ra, công viên Sinh Trung, đường Trần Quý Cáp, cây xăng Mã Vòng, Co.opmart Lê Hồng Phong
+- Bãi xe Nha Trang: đường số 4 giao đường số 13, khu VCN Hà Quang 2
+- Lưu ý: nếu xe đã đón khách ở Mường Thanh Viễn Triều – Hòn Chồng thì không đón được ở dốc Đại học Nha Trang, cây xăng Tôn Thất Tùng trở lên.

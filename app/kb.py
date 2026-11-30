@@ -9,10 +9,10 @@ from pathlib import Path
 from . import config
 
 CATEGORY_FILES = {
-    "TICKET_BOOKING": "ve_va_dat_cho.md",
-    "CHANGE_CANCEL": "doi_huy_ve.md",
-    "CARGO_SHIPPING": "gui_hang.md",
-    "COMPLAINT_POLICY": "khieu_nai.md",
+    "TICKET_BOOKING": ["ve_va_dat_cho.md", "diem_don.md"],
+    "CHANGE_CANCEL": ["doi_huy_ve.md"],
+    "CARGO_SHIPPING": ["gui_hang.md"],
+    "COMPLAINT_POLICY": ["khieu_nai.md"],
 }
 COMMON_FILE = "chung.md"
 PLACEHOLDER = "[CẦN ĐIỀN"
@@ -36,10 +36,10 @@ def _has_content(text: str) -> bool:
 
 def query(category: str, question: str, kb_dir: Path | None = None) -> str:
     kb_dir = kb_dir or config.KB_DIR
-    filename = CATEGORY_FILES.get(category)
-    if filename is None:
+    filenames = CATEGORY_FILES.get(category)
+    if filenames is None:
         return f"KB_ERROR: nhóm '{category}' không tồn tại."
-    section = _clean(kb_dir / filename)
+    section = "\n\n".join(t for t in (_clean(kb_dir / f) for f in filenames) if t)
     if not _has_content(section):
         return (
             "NOT_FOUND: chưa có quy định cho nhóm này trong tài liệu. "

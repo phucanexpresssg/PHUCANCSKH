@@ -74,6 +74,7 @@ def test_kb_returns_real_content_without_placeholders():
     out = kb.query("TICKET_BOOKING", "cọc vé Tết")
     assert "30/11/2026" in out and "380.000đ" in out
     assert "[CẦN ĐIỀN" not in out
+    assert "Ngã 4 Thủ Đức" in out and "Bến xe Vũng Tàu" in out  # điểm đón dọc đường
 
 
 def test_kb_unknown_category():
