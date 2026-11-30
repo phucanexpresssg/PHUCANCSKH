@@ -99,7 +99,7 @@ Lưu ý:
 
 1. OA cần được **xác thực doanh nghiệp**.
 2. Vào https://developers.zalo.me, tạo ứng dụng, liên kết với OA Phúc An. Chép **App ID** và **Khóa bí mật (Secret Key)** vào `ZALO_APP_ID`, `ZALO_APP_SECRET`.
-3. **Xác thực tên miền** máy chủ bot theo hướng dẫn trong ứng dụng (thường là đặt một file hoặc thẻ meta lên tên miền).
+3. **Xác thực tên miền** máy chủ bot: Zalo cấp một mã xác thực (nằm trong thẻ meta `zalo-platform-site-verification` hoặc trong tên file `zalo_verifier<MÃ>.html`). Chép **phần mã** vào biến `ZALO_SITE_VERIFICATION`, khởi động lại bot, rồi bấm Xác thực trên Zalo. Bot tự phục vụ cả thẻ meta ở trang chủ lẫn file xác thực, nên chọn cách nào cũng được.
 4. Mục **Webhook**: nhập URL `https://<ten-mien>/webhook/zalo`, bật sự kiện **người dùng gửi tin nhắn** (văn bản, hình ảnh, file, sticker). Chép **OA Secret Key** của Webhook vào `ZALO_OA_SECRET`.
 5. Lấy token lần đầu: dùng **API Explorer** trên developers.zalo.me (chọn loại token OA Access Token) hoặc làm theo luồng ủy quyền OAuth v4. Chép **Refresh Token** vào `ZALO_REFRESH_TOKEN`. Sau đó bot tự làm mới token và lưu token mới vào cơ sở dữ liệu.
 

@@ -329,3 +329,16 @@ def test_admin_page_served():
     import app.main as main
     r = TestClient(main.app).get("/admin")
     assert r.status_code == 200 and "Điều hành Phúc An" in r.text
+
+
+def test_zalo_domain_verification(monkeypatch):
+    from fastapi.testclient import TestClient
+    import app.main as main
+    c = TestClient(main.app)
+    monkeypatch.setattr(config, "ZALO_SITE_VERIFICATION", "")
+    assert c.get("/").status_code == 200 and "zalo-platform" not in c.get("/").text
+    assert c.get("/zalo_verifierABC123.html").status_code == 404
+    monkeypatch.setattr(config, "ZALO_SITE_VERIFICATION", "ABC123")
+    assert 'content="ABC123"' in c.get("/").text
+    assert 'content="ABC123"' in c.get("/zalo_verifierABC123.html").text
+    assert c.get("/zalo_verifierXYZ.html").status_code == 404

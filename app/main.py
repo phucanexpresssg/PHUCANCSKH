@@ -7,7 +7,7 @@ import hmac
 import logging
 
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -34,9 +34,27 @@ def get_agent() -> Agent:
     return _agent
 
 
+def _zalo_meta() -> str:
+    code = config.ZALO_SITE_VERIFICATION
+    return f'<meta property="zalo-platform-site-verification" content="{code}" />' if code else ""
+
+
 @app.get("/")
-def health():
-    return {"ok": True}
+def home():
+    """Trang chủ: kiểm tra máy chủ còn chạy + thẻ xác thực tên miền của Zalo (nếu đã cấu hình)."""
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'>{_zalo_meta()}"
+        "<title>Phuc An Express</title></head><body>OK</body></html>"
+    )
+
+
+@app.get("/zalo_verifier{code}.html")
+def zalo_verifier_file(code: str):
+    """File xác thực tên miền của Zalo (cách 'tải file HTML lên thư mục gốc')."""
+    if not config.ZALO_SITE_VERIFICATION or code != config.ZALO_SITE_VERIFICATION:
+        raise HTTPException(404)
+    return HTMLResponse(f"<!doctype html><html><head>{_zalo_meta()}</head><body>"
+                        f"There Is No Limit To What You Can Accomplish Using Zalo!</body></html>")
 
 
 # ======================= FACEBOOK =======================

@@ -24,6 +24,8 @@ ZALO_APP_ID = _get("ZALO_APP_ID")
 ZALO_APP_SECRET = _get("ZALO_APP_SECRET")
 ZALO_OA_SECRET = _get("ZALO_OA_SECRET")
 ZALO_REFRESH_TOKEN = _get("ZALO_REFRESH_TOKEN")
+# Mã xác thực tên miền do Zalo cấp (phần ký tự trong thẻ meta / tên file zalo_verifier...html)
+ZALO_SITE_VERIFICATION = _get("ZALO_SITE_VERIFICATION")
 ZALO_VERIFY_SIGNATURE = _get("ZALO_VERIFY_SIGNATURE", "true").lower() == "true"
 
 TELEGRAM_BOT_TOKEN = _get("TELEGRAM_BOT_TOKEN")
