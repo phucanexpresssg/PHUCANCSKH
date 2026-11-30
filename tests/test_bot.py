@@ -65,9 +65,15 @@ def store(tmp_path):
 
 
 # ---------------- Kho kiến thức ----------------
-def test_kb_hides_placeholders_and_returns_not_found_for_empty_category():
-    out = kb.query("CHANGE_CANCEL", "hủy vé được hoàn bao nhiêu")
-    assert out.startswith("NOT_FOUND")
+def test_kb_hides_placeholders_and_returns_not_found_for_empty_category(tmp_path):
+    (tmp_path / "gui_hang.md").write_text("# Gửi hàng\n- Cước: [CẦN ĐIỀN]\n", encoding="utf-8")
+    assert kb.query("CARGO_SHIPPING", "cước gửi hàng", tmp_path).startswith("NOT_FOUND")
+
+
+def test_kb_change_cancel_policy():
+    out = kb.query("CHANGE_CANCEL", "hủy vé")
+    assert "6 tiếng" in out and "4 tiếng" in out and "3 ngày" in out
+    assert "[CẦN ĐIỀN" not in out
 
 
 def test_kb_returns_real_content_without_placeholders():

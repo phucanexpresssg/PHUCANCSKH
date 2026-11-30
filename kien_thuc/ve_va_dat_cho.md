@@ -6,10 +6,10 @@
 - Điểm đón dọc đường từng tuyến: xem phần ĐIỂM ĐÓN DỌC ĐƯỜNG.
 
 ## Hành lý
-- Miễn cước hành lý xách tay và vali gọn gàng.
-- Hàng cồng kềnh hoặc xe máy tính theo khoang/cước riêng (bảng cước: xem nhóm gửi hàng).
+- Miễn phí hành lý đi kèm: 1 vali dưới 10kg và 1 balo nhỏ mỗi khách.
+- Hành lý nhiều hơn, hàng cồng kềnh hoặc xe máy tính cước riêng (xem nhóm gửi hàng hoặc chuyển điều hành báo giá).
+- Không hỗ trợ mang thú cưng lên xe.
 - Cấm mang chất cháy nổ, hóa chất độc hại, vũ khí, hàng cấm.
-- Số kg hành lý miễn cước mỗi khách: [CẦN ĐIỀN]
 
 ## Giá vé ngày thường
 Nhà xe có 2 loại xe:
