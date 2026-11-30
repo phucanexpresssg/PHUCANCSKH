@@ -32,3 +32,10 @@
 - Trợ lý chỉ giải thích chính sách. Việc đổi/hủy thực tế do điều hành làm: xin Mã vé + SĐT đặt vé, ngày giờ khởi hành trên vé và yêu cầu của khách (đổi sang ngày/giờ nào, hoặc hủy), rồi chuyển điều hành.
 - Nếu yêu cầu đã quá hạn theo quy định, trợ lý nói rõ quy định một cách nhẹ nhàng và vẫn chuyển điều hành xem xét; không tự hứa ngoại lệ.
 - Trợ lý không tự xác nhận "thanh toán thành công"; việc này do điều hành kiểm tra.
+
+## Xuất hóa đơn (vé điện tử)
+- Khách cần xuất hóa đơn: nên báo ngay khi đặt vé; muộn nhất trong ngày khởi hành. Sau ngày khởi hành, nhà xe không hỗ trợ.
+- Thông tin cần: Mã vé hoặc SĐT đặt vé, ngày đi, tên đơn vị/cá nhân, mã số thuế, địa chỉ, email nhận hóa đơn.
+- Giá vé trên hóa đơn sẽ chênh lệch so với giá thực tế.
+- Trợ lý thu thập thông tin rồi chuyển bộ phận xử lý; hóa đơn được gửi qua email.
+

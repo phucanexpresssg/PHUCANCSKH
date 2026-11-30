@@ -17,6 +17,7 @@ REASON_LABELS = {
     "API_ERROR": "Lỗi hệ thống",
     "CUSTOMER_REQUEST": "Khách muốn gặp người thật",
     "OUT_OF_SCOPE": "Ngoài phạm vi",
+    "INVOICE_REQUEST": "Xuất hóa đơn",
 }
 
 
@@ -31,6 +32,8 @@ def format_handoff(handoff_id: int, conv_key: str, channel: str, data: dict) -> 
     if data.get("booking_code"):
         lines.append(f"Mã vé/vận đơn: {data['booking_code']}")
     lines.append(f"Tóm tắt: {data.get('summary', '')}")
+    if data.get("reason_code") == "INVOICE_REQUEST":
+        lines.append("👉 Việc cần làm: chụp thông tin vé trên Vexere, gửi kèm thông tin xuất hóa đơn lên nhóm Zalo XUẤT HÓA ĐƠN.")
     return "\n".join(lines)
 
 

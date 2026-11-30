@@ -303,3 +303,22 @@ def test_image_while_paused_notifies_staff(monkeypatch, tmp_path):
     evs = zalo.parse_events({"event_name": "user_send_image", "sender": {"id": "Z9"}, "message": {"msg_id": "i1"}})
     main.handle_zalo_event(evs[0])
     assert len(alerts) == 1 and "zalo:Z9" in alerts[0] and "chuyển khoản" in alerts[0]
+
+
+def test_invoice_request_notifies_without_pausing(store, monkeypatch):
+    import app.agent as agent_mod
+    alerts = []
+    monkeypatch.setattr(agent_mod, "notify_staff", lambda t: alerts.append(t))
+    client = FakeClient([
+        tool("handoff_to_human", {
+            "reason_code": "INVOICE_REQUEST", "priority": "NORMAL", "customer_phone": "0901234567",
+            "booking_code": "", "summary": "Xuất hóa đơn: Cty ABC, MST 0312345678, email a@b.vn, đi 05/12",
+        }),
+        text("Dạ em đã chuyển thông tin xuất hóa đơn ạ."),
+        text("Dạ còn gì em hỗ trợ thêm ạ?"),
+    ])
+    agent = Agent(store, client)
+    agent.reply("zalo:H1", "ZALO_OA", "xuất hóa đơn giúp chị")
+    assert not store.is_paused("zalo:H1")
+    assert "nhóm Zalo XUẤT HÓA ĐƠN" in alerts[0] and "Xuất hóa đơn" in alerts[0]
+    assert agent.reply("zalo:H1", "ZALO_OA", "cảm ơn em") == "Dạ còn gì em hỗ trợ thêm ạ?"

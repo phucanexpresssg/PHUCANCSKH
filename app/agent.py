@@ -17,6 +17,8 @@ log = logging.getLogger("phucan.agent")
 
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 MAX_TOOL_ROUNDS = 6
+# Các lý do chuyển giao mà bot vẫn tiếp tục trò chuyện với khách (không tạm dừng)
+NO_PAUSE_REASONS = {"INVOICE_REQUEST"}
 # Các model có hỗ trợ chuyển model dự phòng phía máy chủ khi bị từ chối
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"}
 
@@ -68,6 +70,7 @@ TOOLS = [
                         "API_ERROR",
                         "CUSTOMER_REQUEST",
                         "OUT_OF_SCOPE",
+                        "INVOICE_REQUEST",
                     ],
                 },
                 "priority": {
@@ -166,7 +169,8 @@ class Agent:
             results = []
             for block in tool_uses:
                 content, is_error = self._execute(conv_key, channel, block.name, block.input)
-                if block.name == "handoff_to_human" and not is_error:
+                if block.name == "handoff_to_human" and not is_error \
+                        and block.input.get("reason_code") not in NO_PAUSE_REASONS:
                     handed_off = True
                 results.append({
                     "type": "tool_result",
@@ -185,6 +189,8 @@ class Agent:
                 return kb.query(args["category"], args["question"]), False
             if name == "handoff_to_human":
                 hid = self._handoff(conv_key, channel, args)
+                if args.get("reason_code") in NO_PAUSE_REASONS:
+                    return f"OK: đã gửi yêu cầu #{hid} cho bộ phận xử lý. Em vẫn tiếp tục hỗ trợ khách.", False
                 return f"OK: đã tạo yêu cầu #{hid}, nhân viên điều hành sẽ liên hệ khách.", False
             return f"KB_ERROR: công cụ '{name}' không tồn tại.", True
         except Exception as e:  # lỗi công cụ không được làm sập cuộc trò chuyện
