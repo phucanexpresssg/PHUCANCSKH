@@ -1,0 +1,100 @@
+"""Zalo Official Account: nhận tin qua Webhook, gửi tin tư vấn qua Zalo OA Open API.
+
+Lưu ý: các định dạng dưới đây theo tài liệu Zalo for Developers tại thời điểm viết.
+Zalo hay thay đổi API; nếu gửi tin lỗi, đối chiếu lại tài liệu mới nhất trên developers.zalo.me.
+"""
+
+import hashlib
+import hmac
+import json
+import logging
+import time
+
+import httpx
+
+from .. import config
+from ..store import Store
+
+log = logging.getLogger("phucan.zalo")
+
+SEND_URL = "https://openapi.zalo.me/v3.0/oa/message/cs"
+TOKEN_URL = "https://oauth.zaloapp.com/v4/oa/access_token"
+MAX_LEN = 2000
+TOKEN_ERRORS = {-216, -124}  # access token hết hạn / không hợp lệ
+
+
+def verify_signature(raw_body: bytes, header: str | None) -> bool:
+    """X-ZEvent-Signature = 'mac=' + sha256(app_id + body + timestamp + oa_secret_key)."""
+    if not config.ZALO_VERIFY_SIGNATURE:
+        return True
+    if not (header and config.ZALO_APP_ID and config.ZALO_OA_SECRET):
+        return False
+    try:
+        timestamp = str(json.loads(raw_body).get("timestamp", ""))
+    except ValueError:
+        return False
+    base = config.ZALO_APP_ID + raw_body.decode("utf-8") + timestamp + config.ZALO_OA_SECRET
+    expected = hashlib.sha256(base.encode("utf-8")).hexdigest()
+    return hmac.compare_digest(expected, header.removeprefix("mac="))
+
+
+def parse_events(payload: dict) -> list[dict]:
+    name = payload.get("event_name")
+    sender = (payload.get("sender") or {}).get("id")
+    msg = payload.get("message") or {}
+    if name == "user_send_text" and sender and msg.get("text"):
+        return [{"type": "message", "event_id": f"zalo:{msg.get('msg_id')}", "user_id": sender, "text": msg["text"]}]
+    if name in {"user_send_image", "user_send_file", "user_send_sticker", "user_send_audio"} and sender:
+        return [{
+            "type": "message",
+            "event_id": f"zalo:{msg.get('msg_id')}",
+            "user_id": sender,
+            "text": "(Khách gửi hình ảnh/tệp/sticker, không có chữ)",
+        }]
+    return []
+
+
+class ZaloClient:
+    def __init__(self, store: Store):
+        self.store = store
+
+    def _refresh(self) -> str:
+        refresh_token = self.store.get_kv("zalo_refresh_token") or config.ZALO_REFRESH_TOKEN
+        if not refresh_token:
+            raise RuntimeError("Chưa có ZALO_REFRESH_TOKEN, xem HUONG_DAN.md mục Zalo OA.")
+        r = httpx.post(
+            TOKEN_URL,
+            headers={"secret_key": config.ZALO_APP_SECRET},
+            data={"refresh_token": refresh_token, "app_id": config.ZALO_APP_ID, "grant_type": "refresh_token"},
+            timeout=15,
+        )
+        data = r.json()
+        if "access_token" not in data:
+            raise RuntimeError(f"Làm mới token Zalo thất bại: {data}")
+        # Zalo cấp refresh token mới mỗi lần làm mới; token cũ hết hiệu lực nên phải lưu lại.
+        self.store.set_kv("zalo_refresh_token", data["refresh_token"])
+        self.store.set_kv("zalo_access_token", data["access_token"])
+        self.store.set_kv("zalo_access_expires", str(time.time() + int(data.get("expires_in", 3600)) - 300))
+        return data["access_token"]
+
+    def _token(self) -> str:
+        token = self.store.get_kv("zalo_access_token")
+        expires = float(self.store.get_kv("zalo_access_expires") or 0)
+        if token and time.time() < expires:
+            return token
+        return self._refresh()
+
+    def send_text(self, user_id: str, text: str) -> None:
+        for start in range(0, len(text), MAX_LEN):
+            self._send_one(user_id, text[start:start + MAX_LEN])
+
+    def _send_one(self, user_id: str, text: str, retried: bool = False) -> None:
+        body = {"recipient": {"user_id": user_id}, "message": {"text": text}}
+        r = httpx.post(SEND_URL, headers={"access_token": self._token()}, json=body, timeout=15)
+        data = r.json()
+        if data.get("error", 0) == 0:
+            return
+        if data.get("error") in TOKEN_ERRORS and not retried:
+            self._refresh()
+            return self._send_one(user_id, text, retried=True)
+        raise RuntimeError(f"Zalo gửi tin lỗi: {data}")

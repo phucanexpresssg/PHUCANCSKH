@@ -1,0 +1,211 @@
+"""Kiểm thử không cần API key: Claude được thay bằng bản giả trả lời theo kịch bản."""
+
+import hashlib
+import hmac
+import json
+from dataclasses import dataclass, field
+
+import pytest
+
+from app import config, kb
+from app.agent import MSG_SYSTEM_ERROR, Agent
+from app.channels import facebook, zalo
+from app.store import Store
+
+
+# ---------------- Claude giả ----------------
+@dataclass
+class Block:
+    type: str
+    text: str = ""
+    id: str = ""
+    name: str = ""
+    input: dict = field(default_factory=dict)
+
+    def model_dump(self, **_):
+        if self.type == "text":
+            return {"type": "text", "text": self.text}
+        return {"type": "tool_use", "id": self.id, "name": self.name, "input": self.input}
+
+
+@dataclass
+class Resp:
+    content: list
+    stop_reason: str
+
+
+class FakeClient:
+    def __init__(self, script):
+        self.script = list(script)
+        self.calls = []
+        outer = self
+
+        class _Messages:
+            def create(self, **kw):
+                outer.calls.append(json.loads(json.dumps(kw["messages"])))
+                return outer.script.pop(0)
+
+        class _Beta:
+            messages = _Messages()
+
+        self.beta = _Beta()
+
+
+def text(t):
+    return Resp([Block("text", text=t)], "end_turn")
+
+
+def tool(name, args, tid="t1"):
+    return Resp([Block("tool_use", id=tid, name=name, input=args)], "tool_use")
+
+
+@pytest.fixture
+def store(tmp_path):
+    return Store(str(tmp_path / "t.db"))
+
+
+# ---------------- Kho kiến thức ----------------
+def test_kb_hides_placeholders_and_returns_not_found_for_empty_category():
+    out = kb.query("CHANGE_CANCEL", "hủy vé được hoàn bao nhiêu")
+    assert out.startswith("NOT_FOUND")
+
+
+def test_kb_returns_real_content_without_placeholders():
+    out = kb.query("TICKET_BOOKING", "cọc vé Tết")
+    assert "30/11/2026" in out and "380.000đ" in out
+    assert "[CẦN ĐIỀN" not in out
+
+
+def test_kb_unknown_category():
+    assert kb.query("XYZ", "?").startswith("KB_ERROR")
+
+
+# ---------------- Vòng trả lời ----------------
+def test_simple_reply_and_history_saved(store):
+    client = FakeClient([text("Dạ em chào anh/chị ạ!")])
+    agent = Agent(store, client)
+    assert agent.reply("fb:1", "FB_INBOX", "alo") == "Dạ em chào anh/chị ạ!"
+    msgs = store.load_messages("fb:1")
+    assert msgs[0]["role"] == "user" and "[Kênh: FB_INBOX" in msgs[0]["content"]
+    assert msgs[1]["role"] == "assistant"
+
+
+def test_kb_tool_result_is_sent_back(store):
+    client = FakeClient([
+        tool("query_knowledge_base", {"category": "TICKET_BOOKING", "question": "vé tết"}),
+        text("Dạ bên em đang nhận cọc vé Tết ạ."),
+    ])
+    agent = Agent(store, client)
+    assert "cọc vé Tết" in agent.reply("fb:2", "FB_INBOX", "vé tết sao em")
+    tool_result = client.calls[1][-1]["content"][0]
+    assert tool_result["type"] == "tool_result" and "30/11/2026" in tool_result["content"]
+
+
+def test_handoff_pauses_bot(store):
+    client = FakeClient([
+        tool("handoff_to_human", {
+            "reason_code": "COMPLAINT", "priority": "HIGH",
+            "customer_phone": "0901234567", "booking_code": "", "summary": "Khách báo xe trễ 2 tiếng",
+        }),
+        text("Dạ em xin lỗi anh/chị, em đã chuyển điều hành ạ."),
+    ])
+    agent = Agent(store, client)
+    assert "xin lỗi" in agent.reply("zalo:9", "ZALO_OA", "xe trễ quá vậy")
+    assert store.is_paused("zalo:9")
+    assert agent.reply("zalo:9", "ZALO_OA", "alo") is None  # nhân viên xử lý, bot im
+    h = store.list_handoffs()[0]
+    assert h["reason_code"] == "COMPLAINT" and h["customer_phone"] == "0901234567" and h["booking_code"] is None
+    store.resume("zalo:9")
+    assert not store.is_paused("zalo:9") and store.list_handoffs() == []
+
+
+def test_refusal_hands_off_and_does_not_save_partial_turn(store):
+    client = FakeClient([Resp([], "refusal")])
+    agent = Agent(store, client)
+    assert agent.reply("fb:3", "FB_INBOX", "...") == MSG_SYSTEM_ERROR
+    assert store.load_messages("fb:3") == []
+    assert store.is_paused("fb:3") and store.list_handoffs()[0]["reason_code"] == "API_ERROR"
+
+
+def test_too_many_tool_rounds_hands_off(store):
+    loop = [tool("query_knowledge_base", {"category": "TICKET_BOOKING", "question": "x"}, f"t{i}") for i in range(6)]
+    agent = Agent(store, FakeClient(loop))
+    assert agent.reply("fb:4", "FB_INBOX", "x") == MSG_SYSTEM_ERROR
+    assert store.load_messages("fb:4") == []
+
+
+# ---------------- Facebook ----------------
+def test_fb_signature(monkeypatch):
+    monkeypatch.setattr(config, "FB_APP_SECRET", "s3cret")
+    body = b'{"object":"page"}'
+    sig = "sha256=" + hmac.new(b"s3cret", body, hashlib.sha256).hexdigest()
+    assert facebook.verify_signature(body, sig)
+    assert not facebook.verify_signature(body, "sha256=deadbeef")
+    assert not facebook.verify_signature(body, None)
+
+
+def test_fb_parse_message_comment_and_staff_echo(monkeypatch):
+    monkeypatch.setattr(config, "FB_PAGE_ID", "PAGE")
+    payload = {"object": "page", "entry": [{
+        "messaging": [
+            {"sender": {"id": "U1"}, "recipient": {"id": "PAGE"}, "message": {"mid": "m1", "text": "còn vé ko"}},
+            {"sender": {"id": "PAGE"}, "recipient": {"id": "U2"}, "message": {"mid": "m2", "text": "hi", "is_echo": True}},
+            {"sender": {"id": "PAGE"}, "recipient": {"id": "U3"},
+             "message": {"mid": "m3", "text": "bot", "is_echo": True, "metadata": facebook.BOT_METADATA}},
+        ],
+        "changes": [
+            {"field": "feed", "value": {"item": "comment", "verb": "add", "comment_id": "C1",
+                                        "from": {"id": "U4"}, "message": "giá vé tết?"}},
+            {"field": "feed", "value": {"item": "comment", "verb": "add", "comment_id": "C2",
+                                        "from": {"id": "PAGE"}, "message": "page tự bình luận"}},
+        ],
+    }]}
+    evs = facebook.parse_events(payload)
+    assert [e["type"] for e in evs] == ["message", "staff_reply", "comment"]
+    assert evs[1]["user_id"] == "U2" and evs[2]["comment_id"] == "C1"
+
+
+def test_public_comment_reply_never_contains_phone():
+    for _ in range(20):
+        assert not facebook._PHONE_RE.search(facebook.safe_public_text())
+    assert facebook._PHONE_RE.search("gọi 0901 234 567 nhé")
+
+
+def test_fb_webhook_end_to_end(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    import app.main as main
+
+    monkeypatch.setattr(config, "FB_APP_SECRET", "s3cret")
+    monkeypatch.setattr(config, "FB_PAGE_ID", "PAGE")
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "e2e.db")))
+    monkeypatch.setattr(main, "_agent", Agent(main.store, FakeClient([text("Dạ em chào anh/chị ạ!")])))
+    sent = []
+    monkeypatch.setattr(facebook, "send_message", lambda psid, t: sent.append((psid, t)))
+
+    body = json.dumps({"object": "page", "entry": [{"messaging": [
+        {"sender": {"id": "U1"}, "recipient": {"id": "PAGE"}, "message": {"mid": "m1", "text": "alo"}}]}]}).encode()
+    sig = "sha256=" + hmac.new(b"s3cret", body, hashlib.sha256).hexdigest()
+    c = TestClient(main.app)
+    r = c.post("/webhook/facebook", content=body, headers={"X-Hub-Signature-256": sig, "Content-Type": "application/json"})
+    assert r.status_code == 200 and sent == [("U1", "Dạ em chào anh/chị ạ!")]
+    # Facebook gửi lại cùng sự kiện => không trả lời lần hai
+    c.post("/webhook/facebook", content=body, headers={"X-Hub-Signature-256": sig, "Content-Type": "application/json"})
+    assert len(sent) == 1
+    # Sai chữ ký => từ chối
+    assert c.post("/webhook/facebook", content=body, headers={"X-Hub-Signature-256": "sha256=x"}).status_code == 403
+
+
+# ---------------- Zalo ----------------
+def test_zalo_signature_and_parse(monkeypatch):
+    monkeypatch.setattr(config, "ZALO_VERIFY_SIGNATURE", True)
+    monkeypatch.setattr(config, "ZALO_APP_ID", "APP")
+    monkeypatch.setattr(config, "ZALO_OA_SECRET", "OASEC")
+    payload = {"event_name": "user_send_text", "timestamp": "1700000000000",
+               "sender": {"id": "Z1"}, "message": {"msg_id": "z1", "text": "đặt vé"}}
+    raw = json.dumps(payload).encode()
+    mac = hashlib.sha256(("APP" + raw.decode() + "1700000000000" + "OASEC").encode()).hexdigest()
+    assert zalo.verify_signature(raw, "mac=" + mac)
+    assert not zalo.verify_signature(raw, "mac=abc")
+    evs = zalo.parse_events(payload)
+    assert evs == [{"type": "message", "event_id": "zalo:z1", "user_id": "Z1", "text": "đặt vé"}]
+    assert zalo.parse_events({"event_name": "follow"}) == []

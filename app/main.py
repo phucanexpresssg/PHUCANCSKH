@@ -1,0 +1,131 @@
+"""Máy chủ webhook: nhận tin từ Facebook và Zalo OA, trả lời bằng trợ lý Phúc An.
+
+Chạy:  uvicorn app.main:app --host 0.0.0.0 --port 8000
+"""
+
+import hmac
+import logging
+
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
+from fastapi.responses import PlainTextResponse
+
+from . import config
+from .agent import Agent
+from .channels import facebook, zalo
+from .store import Store
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("phucan")
+
+app = FastAPI(title="Phuc An CSKH Bot")
+store = Store()
+_agent: Agent | None = None
+zalo_client = zalo.ZaloClient(store)
+
+
+def get_agent() -> Agent:
+    global _agent
+    if _agent is None:
+        _agent = Agent(store)
+    return _agent
+
+
+@app.get("/")
+def health():
+    return {"ok": True}
+
+
+# ======================= FACEBOOK =======================
+@app.get("/webhook/facebook")
+def fb_verify(request: Request):
+    p = request.query_params
+    if p.get("hub.mode") == "subscribe" and config.FB_VERIFY_TOKEN and hmac.compare_digest(
+        p.get("hub.verify_token", ""), config.FB_VERIFY_TOKEN
+    ):
+        return PlainTextResponse(p.get("hub.challenge", ""))
+    raise HTTPException(403, "verify token sai")
+
+
+@app.post("/webhook/facebook")
+async def fb_webhook(request: Request, background: BackgroundTasks,
+                     x_hub_signature_256: str | None = Header(default=None)):
+    raw = await request.body()
+    if not facebook.verify_signature(raw, x_hub_signature_256):
+        raise HTTPException(403, "chữ ký sai")
+    for ev in facebook.parse_events(await request.json()):
+        if ev["type"] == "staff_reply":
+            # Nhân viên đã trả lời tay trong hộp thư Page => bot nhường lại.
+            store.pause(f"fb:{ev['user_id']}")
+        elif store.first_time_seen(ev["event_id"]):
+            background.add_task(handle_fb_event, ev)
+    return {"ok": True}  # trả 200 ngay, xử lý sau để Facebook không gửi lại
+
+
+def handle_fb_event(ev: dict) -> None:
+    try:
+        if ev["type"] == "message":
+            answer = get_agent().reply(f"fb:{ev['user_id']}", "FB_INBOX", ev["text"])
+            if answer:
+                facebook.send_message(ev["user_id"], answer)
+        elif ev["type"] == "comment":
+            facebook.reply_comment(ev["comment_id"], facebook.safe_public_text())
+            # Phần tư vấn chi tiết gửi qua tin nhắn riêng.
+            answer = get_agent().reply(
+                f"fbc:{ev['comment_id']}", "FB_INBOX",
+                f"(Khách bình luận dưới bài viết của Page, em đang nhắn riêng cho khách) {ev['text']}",
+            )
+            if answer:
+                facebook.send_private_reply(ev["comment_id"], answer)
+    except Exception:
+        log.exception("Lỗi xử lý sự kiện Facebook %s", ev.get("event_id"))
+
+
+# ======================= ZALO OA =======================
+@app.post("/webhook/zalo")
+async def zalo_webhook(request: Request, background: BackgroundTasks,
+                       x_zevent_signature: str | None = Header(default=None)):
+    raw = await request.body()
+    if not zalo.verify_signature(raw, x_zevent_signature):
+        raise HTTPException(403, "chữ ký sai")
+    for ev in zalo.parse_events(await request.json()):
+        if store.first_time_seen(ev["event_id"]):
+            background.add_task(handle_zalo_event, ev)
+    return {"ok": True}
+
+
+def handle_zalo_event(ev: dict) -> None:
+    try:
+        answer = get_agent().reply(f"zalo:{ev['user_id']}", "ZALO_OA", ev["text"])
+        if answer:
+            zalo_client.send_text(ev["user_id"], answer)
+    except Exception:
+        log.exception("Lỗi xử lý sự kiện Zalo %s", ev.get("event_id"))
+
+
+# ======================= QUẢN TRỊ =======================
+def _check_admin(token: str | None) -> None:
+    if not (config.ADMIN_TOKEN and token and hmac.compare_digest(token, config.ADMIN_TOKEN)):
+        raise HTTPException(401, "sai mật khẩu quản trị")
+
+
+@app.get("/admin/handoffs")
+def admin_handoffs(all: bool = False, x_admin_token: str | None = Header(default=None)):
+    """Danh sách hội thoại đang chờ nhân viên xử lý."""
+    _check_admin(x_admin_token)
+    return store.list_handoffs(include_resolved=all)
+
+
+@app.post("/admin/resume/{conv_key}")
+def admin_resume(conv_key: str, x_admin_token: str | None = Header(default=None)):
+    """Nhân viên xử lý xong => bật lại bot cho khách này."""
+    _check_admin(x_admin_token)
+    store.resume(conv_key)
+    return {"ok": True, "conv_key": conv_key}
+
+
+@app.post("/admin/pause/{conv_key}")
+def admin_pause(conv_key: str, hours: float = 12, x_admin_token: str | None = Header(default=None)):
+    """Tắt bot với một khách (ví dụ nhân viên muốn tự chat trên Zalo OA)."""
+    _check_admin(x_admin_token)
+    store.pause(conv_key, hours)
+    return {"ok": True, "conv_key": conv_key, "hours": hours}

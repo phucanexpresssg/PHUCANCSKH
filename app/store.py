@@ -1,0 +1,148 @@
+"""Lưu hội thoại, trạng thái tạm dừng bot, danh sách chuyển giao và token (SQLite)."""
+
+import json
+import sqlite3
+import threading
+import time
+
+from . import config
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS conversations (
+    conv_key TEXT PRIMARY KEY,
+    messages TEXT NOT NULL,
+    updated_at REAL NOT NULL,
+    paused_until REAL NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS handoffs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conv_key TEXT NOT NULL,
+    channel TEXT NOT NULL,
+    reason_code TEXT NOT NULL,
+    priority TEXT NOT NULL,
+    customer_phone TEXT,
+    booking_code TEXT,
+    summary TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    resolved INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS seen_events (
+    event_id TEXT PRIMARY KEY,
+    created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS kv (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+"""
+
+
+class Store:
+    def __init__(self, path: str | None = None):
+        self._db = sqlite3.connect(path or config.DB_PATH, check_same_thread=False)
+        self._db.row_factory = sqlite3.Row
+        self._lock = threading.Lock()
+        with self._lock:
+            self._db.executescript(_SCHEMA)
+
+    # ---------- hội thoại ----------
+    def load_messages(self, conv_key: str) -> list:
+        with self._lock:
+            row = self._db.execute(
+                "SELECT messages, updated_at FROM conversations WHERE conv_key=?", (conv_key,)
+            ).fetchone()
+        if row is None:
+            return []
+        if time.time() - row["updated_at"] > config.CONVERSATION_RESET_HOURS * 3600:
+            return []  # im lặng lâu: bắt đầu hội thoại mới
+        return json.loads(row["messages"])
+
+    def save_messages(self, conv_key: str, messages: list) -> None:
+        with self._lock:
+            self._db.execute(
+                """INSERT INTO conversations (conv_key, messages, updated_at) VALUES (?, ?, ?)
+                   ON CONFLICT(conv_key) DO UPDATE SET messages=excluded.messages,
+                   updated_at=excluded.updated_at""",
+                (conv_key, json.dumps(messages, ensure_ascii=False), time.time()),
+            )
+            self._db.commit()
+
+    # ---------- tạm dừng bot (nhân viên đang xử lý) ----------
+    def pause(self, conv_key: str, hours: float | None = None) -> None:
+        until = time.time() + 3600 * (config.HANDOFF_PAUSE_HOURS if hours is None else hours)
+        with self._lock:
+            self._db.execute(
+                """INSERT INTO conversations (conv_key, messages, updated_at, paused_until)
+                   VALUES (?, '[]', ?, ?)
+                   ON CONFLICT(conv_key) DO UPDATE SET paused_until=excluded.paused_until""",
+                (conv_key, time.time(), until),
+            )
+            self._db.commit()
+
+    def resume(self, conv_key: str) -> None:
+        with self._lock:
+            self._db.execute("UPDATE conversations SET paused_until=0 WHERE conv_key=?", (conv_key,))
+            self._db.execute("UPDATE handoffs SET resolved=1 WHERE conv_key=?", (conv_key,))
+            self._db.commit()
+
+    def is_paused(self, conv_key: str) -> bool:
+        with self._lock:
+            row = self._db.execute(
+                "SELECT paused_until FROM conversations WHERE conv_key=?", (conv_key,)
+            ).fetchone()
+        return bool(row) and row["paused_until"] > time.time()
+
+    # ---------- chuyển giao ----------
+    def add_handoff(self, conv_key: str, channel: str, data: dict) -> int:
+        with self._lock:
+            cur = self._db.execute(
+                """INSERT INTO handoffs (conv_key, channel, reason_code, priority, customer_phone,
+                   booking_code, summary, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    conv_key,
+                    channel,
+                    data.get("reason_code", "OUT_OF_SCOPE"),
+                    data.get("priority", "NORMAL"),
+                    data.get("customer_phone"),
+                    data.get("booking_code"),
+                    data.get("summary", ""),
+                    time.time(),
+                ),
+            )
+            self._db.commit()
+            return cur.lastrowid
+
+    def list_handoffs(self, include_resolved: bool = False) -> list[dict]:
+        sql = "SELECT * FROM handoffs"
+        if not include_resolved:
+            sql += " WHERE resolved=0"
+        with self._lock:
+            rows = self._db.execute(sql + " ORDER BY created_at DESC LIMIT 200").fetchall()
+        return [dict(r) for r in rows]
+
+    # ---------- chống xử lý trùng sự kiện webhook ----------
+    def first_time_seen(self, event_id: str) -> bool:
+        with self._lock:
+            try:
+                self._db.execute(
+                    "INSERT INTO seen_events (event_id, created_at) VALUES (?, ?)", (event_id, time.time())
+                )
+                self._db.execute("DELETE FROM seen_events WHERE created_at < ?", (time.time() - 3 * 86400,))
+                self._db.commit()
+                return True
+            except sqlite3.IntegrityError:
+                return False
+
+    # ---------- lưu token ----------
+    def get_kv(self, key: str) -> str | None:
+        with self._lock:
+            row = self._db.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()
+        return row["value"] if row else None
+
+    def set_kv(self, key: str, value: str) -> None:
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (key, value),
+            )
+            self._db.commit()

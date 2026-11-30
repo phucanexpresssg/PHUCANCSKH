@@ -1,0 +1,202 @@
+"""Vòng xử lý tin nhắn: gọi Claude, chạy công cụ, lưu hội thoại."""
+
+import datetime as dt
+import logging
+import threading
+from collections import defaultdict
+from zoneinfo import ZoneInfo
+
+import anthropic
+
+from . import config, kb
+from .notify import format_handoff, notify_staff
+from .prompt import SYSTEM_PROMPT
+from .store import Store
+
+log = logging.getLogger("phucan.agent")
+
+VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+MAX_TOOL_ROUNDS = 6
+# Các model có hỗ trợ chuyển model dự phòng phía máy chủ khi bị từ chối
+FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"}
+
+MSG_SYSTEM_ERROR = (
+    "Dạ hệ thống bên em đang bận một chút. Em đã chuyển thông tin cho nhân viên điều hành, "
+    "anh/chị vui lòng chờ trong giây lát sẽ có người hỗ trợ ạ."
+)
+
+TOOLS = [
+    {
+        "name": "query_knowledge_base",
+        "description": (
+            "Tra cứu quy định và Q&A của Phúc An Express theo nhóm nghiệp vụ. "
+            "Trả về nội dung tài liệu, hoặc NOT_FOUND / KB_ERROR nếu chưa có quy định."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "question": {"type": "string", "description": "Câu hỏi nghiệp vụ đã tóm tắt rõ ý của khách."},
+                "category": {
+                    "type": "string",
+                    "enum": list(kb.CATEGORY_FILES),
+                    "description": "Nhóm nghiệp vụ để lọc đúng phần tài liệu.",
+                },
+            },
+            "required": ["question", "category"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
+    {
+        "name": "handoff_to_human",
+        "description": (
+            "Chuyển hội thoại cho nhân viên điều hành: khiếu nại, sự cố hàng, yêu cầu đặt vé/giữ chỗ, "
+            "đặt đoàn >= 5 vé, sát giờ chạy < 60 phút, tài liệu NOT_FOUND/lỗi, ngoài phạm vi, "
+            "hoặc khách muốn gặp người thật. Sau khi gọi, bot tạm ngừng trả lời khách này."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "reason_code": {
+                    "type": "string",
+                    "enum": [
+                        "COMPLAINT",
+                        "CARGO_INCIDENT",
+                        "GROUP_BOOKING",
+                        "LAST_MINUTE",
+                        "BOOKING_REQUEST",
+                        "API_ERROR",
+                        "CUSTOMER_REQUEST",
+                        "OUT_OF_SCOPE",
+                    ],
+                },
+                "priority": {
+                    "type": "string",
+                    "enum": ["NORMAL", "HIGH", "URGENT"],
+                    "description": "URGENT: xe sắp chạy/khách đang chờ ở bến, mất hàng, an toàn hành khách.",
+                },
+                "customer_phone": {"type": "string", "description": "SĐT khách nếu đã có, để trống nếu chưa."},
+                "booking_code": {"type": "string", "description": "Mã vé/mã vận đơn nếu có, để trống nếu chưa."},
+                "summary": {
+                    "type": "string",
+                    "description": "1-3 câu: khách cần gì (tuyến, ngày, số vé, điểm đón...), đã trả lời gì, vì sao chuyển.",
+                },
+            },
+            "required": ["reason_code", "priority", "customer_phone", "booking_code", "summary"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
+]
+
+
+class _Refused(Exception):
+    """Không ra được câu trả lời: Claude từ chối, hoặc gọi công cụ quá nhiều vòng."""
+
+
+class Agent:
+    def __init__(self, store: Store, client=None):
+        self.store = store
+        self.client = client or anthropic.Anthropic()
+        self._locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
+
+    # ------------------------------------------------------------------
+    def reply(self, conv_key: str, channel: str, text: str) -> str | None:
+        """Trả về câu trả lời cho khách, hoặc None nếu bot đang tạm dừng với khách này."""
+        with self._locks[conv_key]:  # mỗi khách xử lý tuần tự, tránh ghi đè lịch sử
+            if self.store.is_paused(conv_key):
+                return None
+            messages = self.store.load_messages(conv_key)
+            today = dt.datetime.now(VN_TZ).strftime("%Y-%m-%d")
+            messages.append({"role": "user", "content": f"[Kênh: {channel} | Hôm nay: {today}]\n{text}"})
+            handed_off = False
+            try:
+                answer, handed_off = self._run(conv_key, channel, messages)
+            except (anthropic.APIError, _Refused) as e:
+                # Không lưu lượt dở dang vào lịch sử; chuyển người thật và tạm dừng bot với khách này.
+                log.exception("Không trả lời được: %r", e)
+                self._handoff(conv_key, channel, {
+                    "reason_code": "API_ERROR",
+                    "priority": "HIGH",
+                    "summary": f"Bot không trả lời được. Tin nhắn cuối của khách: {text[:300]}",
+                })
+                self.store.pause(conv_key)
+                return MSG_SYSTEM_ERROR
+            self.store.save_messages(conv_key, messages)
+            if handed_off:
+                self.store.pause(conv_key)
+            return answer
+
+    # ------------------------------------------------------------------
+    def _create(self, messages: list):
+        kwargs = dict(
+            model=config.CLAUDE_MODEL,
+            max_tokens=4000,
+            system=SYSTEM_PROMPT,
+            tools=TOOLS,
+            messages=messages,
+            output_config={"effort": config.CLAUDE_EFFORT},
+            cache_control={"type": "ephemeral"},
+        )
+        if config.CLAUDE_MODEL in FALLBACK_MODELS:
+            kwargs["betas"] = ["server-side-fallback-2026-07-01"]
+            kwargs["fallbacks"] = "default"
+        return self.client.beta.messages.create(**kwargs)
+
+    def _run(self, conv_key: str, channel: str, messages: list) -> tuple[str, bool]:
+        handed_off = False
+        for _ in range(MAX_TOOL_ROUNDS):
+            response = self._create(messages)
+
+            if response.stop_reason == "refusal":
+                raise _Refused(getattr(response, "stop_details", None))
+
+            # Luôn lưu nguyên khối nội dung trả về (kể cả thinking) để hội thoại hợp lệ ở lượt sau.
+            messages.append({
+                "role": "assistant",
+                "content": [b.model_dump(mode="json", exclude_none=True) for b in response.content],
+            })
+
+            if response.stop_reason == "pause_turn":
+                continue
+            tool_uses = [b for b in response.content if b.type == "tool_use"]
+            if response.stop_reason != "tool_use" or not tool_uses:
+                return _text_of(response), handed_off
+
+            results = []
+            for block in tool_uses:
+                content, is_error = self._execute(conv_key, channel, block.name, block.input)
+                if block.name == "handoff_to_human" and not is_error:
+                    handed_off = True
+                results.append({
+                    "type": "tool_result",
+                    "tool_use_id": block.id,
+                    "content": content,
+                    **({"is_error": True} if is_error else {}),
+                })
+            messages.append({"role": "user", "content": results})
+
+        # Quá số vòng cho phép: không lưu lượt dở dang, chuyển người thật.
+        raise _Refused("quá số vòng gọi công cụ")
+
+    def _execute(self, conv_key: str, channel: str, name: str, args: dict) -> tuple[str, bool]:
+        try:
+            if name == "query_knowledge_base":
+                return kb.query(args["category"], args["question"]), False
+            if name == "handoff_to_human":
+                hid = self._handoff(conv_key, channel, args)
+                return f"OK: đã tạo yêu cầu #{hid}, nhân viên điều hành sẽ liên hệ khách.", False
+            return f"KB_ERROR: công cụ '{name}' không tồn tại.", True
+        except Exception as e:  # lỗi công cụ không được làm sập cuộc trò chuyện
+            log.exception("Lỗi công cụ %s", name)
+            return f"KB_ERROR: {e}", True
+
+    def _handoff(self, conv_key: str, channel: str, data: dict) -> int:
+        data = {k: v for k, v in data.items() if v not in ("", None)}
+        hid = self.store.add_handoff(conv_key, channel, data)
+        notify_staff(format_handoff(hid, conv_key, channel, data))
+        return hid
+
+
+def _text_of(response) -> str:
+    return "\n".join(b.text for b in response.content if b.type == "text").strip()

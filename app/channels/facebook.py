@@ -1,0 +1,132 @@
+"""Facebook Page: nhận tin nhắn Inbox và bình luận qua Webhook, gửi trả lời qua Graph API."""
+
+import hashlib
+import hmac
+import logging
+import random
+import re
+
+import httpx
+
+from .. import config
+
+log = logging.getLogger("phucan.facebook")
+
+BOT_METADATA = "phucan-bot"  # đánh dấu tin do bot gửi, để phân biệt với tin nhân viên gõ tay
+MAX_LEN = 1900  # Messenger giới hạn 2000 ký tự mỗi tin
+
+PUBLIC_COMMENT_REPLIES = [
+    "Dạ Phúc An cảm ơn anh/chị đã quan tâm ạ. Em vừa nhắn tin riêng, anh/chị kiểm tra Inbox giúp em nhé!",
+    "Dạ em đã gửi thông tin chi tiết qua tin nhắn riêng, anh/chị xem Inbox giúp em ạ!",
+    "Dạ Phúc An đã nhận được bình luận, anh/chị kiểm tra Inbox để em hỗ trợ chi tiết nhé ạ!",
+]
+
+_PHONE_RE = re.compile(r"(\+?84|0)[\s.\-]?\d{2,3}[\s.\-]?\d{3}[\s.\-]?\d{3,4}")
+
+
+def verify_signature(raw_body: bytes, header: str | None) -> bool:
+    if not config.FB_APP_SECRET:
+        log.error("Chưa cấu hình FB_APP_SECRET, từ chối webhook.")
+        return False
+    if not header or not header.startswith("sha256="):
+        return False
+    expected = hmac.new(config.FB_APP_SECRET.encode(), raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, header.removeprefix("sha256="))
+
+
+def parse_events(payload: dict) -> list[dict]:
+    """Rút các sự kiện cần xử lý từ payload webhook.
+
+    Trả về danh sách dict với type: 'message' | 'comment' | 'staff_reply'.
+    """
+    events = []
+    if payload.get("object") != "page":
+        return events
+    for entry in payload.get("entry", []):
+        for ev in entry.get("messaging", []):
+            msg = ev.get("message") or {}
+            if msg.get("is_echo"):
+                # Tin do Page gửi đi. Không phải bot gửi => nhân viên đang trả lời tay.
+                if msg.get("metadata") != BOT_METADATA:
+                    events.append({"type": "staff_reply", "user_id": ev["recipient"]["id"]})
+                continue
+            if msg.get("text"):
+                events.append({
+                    "type": "message",
+                    "event_id": f"fb:{msg.get('mid')}",
+                    "user_id": ev["sender"]["id"],
+                    "text": msg["text"],
+                })
+            elif msg.get("attachments"):
+                events.append({
+                    "type": "message",
+                    "event_id": f"fb:{msg.get('mid')}",
+                    "user_id": ev["sender"]["id"],
+                    "text": "(Khách gửi hình ảnh/tệp đính kèm, không có chữ)",
+                })
+        for change in entry.get("changes", []):
+            val = change.get("value") or {}
+            if change.get("field") != "feed" or val.get("item") != "comment" or val.get("verb") != "add":
+                continue
+            sender = (val.get("from") or {}).get("id")
+            if not sender or sender == config.FB_PAGE_ID:
+                continue  # bỏ qua bình luận của chính Page
+            events.append({
+                "type": "comment",
+                "event_id": f"fbc:{val.get('comment_id')}",
+                "comment_id": val.get("comment_id"),
+                "user_id": sender,
+                "text": val.get("message", ""),
+            })
+    return events
+
+
+def safe_public_text() -> str:
+    """Câu trả lời công khai dưới bình luận: dùng mẫu cố định, không bao giờ chứa dữ liệu cá nhân."""
+    text = random.choice(PUBLIC_COMMENT_REPLIES)
+    assert not _PHONE_RE.search(text)
+    return text
+
+
+def _graph(path: str) -> str:
+    return f"https://graph.facebook.com/{config.FB_GRAPH_VERSION}/{path}"
+
+
+def _post(path: str, body: dict) -> None:
+    r = httpx.post(_graph(path), params={"access_token": config.FB_PAGE_ACCESS_TOKEN}, json=body, timeout=15)
+    if r.status_code >= 400:
+        log.error("Facebook API lỗi %s: %s", r.status_code, r.text[:500])
+    r.raise_for_status()
+
+
+def _chunks(text: str) -> list[str]:
+    parts, buf = [], ""
+    for para in text.split("\n"):
+        if len(buf) + len(para) + 1 > MAX_LEN and buf:
+            parts.append(buf)
+            buf = ""
+        buf = f"{buf}\n{para}" if buf else para
+    if buf:
+        parts.append(buf)
+    return [p[:MAX_LEN] for p in parts]
+
+
+def send_message(psid: str, text: str) -> None:
+    for part in _chunks(text):
+        _post("me/messages", {
+            "recipient": {"id": psid},
+            "messaging_type": "RESPONSE",
+            "message": {"text": part, "metadata": BOT_METADATA},
+        })
+
+
+def send_private_reply(comment_id: str, text: str) -> None:
+    """Nhắn riêng cho người bình luận (Facebook chỉ cho gửi 1 tin riêng cho mỗi bình luận)."""
+    _post("me/messages", {
+        "recipient": {"comment_id": comment_id},
+        "message": {"text": _chunks(text)[0], "metadata": BOT_METADATA},
+    })
+
+
+def reply_comment(comment_id: str, text: str) -> None:
+    _post(f"{comment_id}/comments", {"message": text})

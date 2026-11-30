@@ -1,0 +1,36 @@
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
+
+
+def _get(name: str, default: str = "") -> str:
+    return os.getenv(name, default).strip()
+
+
+CLAUDE_MODEL = _get("PHUCAN_MODEL", "claude-opus-5-5")
+CLAUDE_EFFORT = _get("PHUCAN_EFFORT", "low")
+
+FB_PAGE_ID = _get("FB_PAGE_ID")
+FB_PAGE_ACCESS_TOKEN = _get("FB_PAGE_ACCESS_TOKEN")
+FB_APP_SECRET = _get("FB_APP_SECRET")
+FB_VERIFY_TOKEN = _get("FB_VERIFY_TOKEN")
+FB_GRAPH_VERSION = _get("FB_GRAPH_VERSION", "v21.0")
+
+ZALO_APP_ID = _get("ZALO_APP_ID")
+ZALO_APP_SECRET = _get("ZALO_APP_SECRET")
+ZALO_OA_SECRET = _get("ZALO_OA_SECRET")
+ZALO_REFRESH_TOKEN = _get("ZALO_REFRESH_TOKEN")
+ZALO_VERIFY_SIGNATURE = _get("ZALO_VERIFY_SIGNATURE", "true").lower() == "true"
+
+TELEGRAM_BOT_TOKEN = _get("TELEGRAM_BOT_TOKEN")
+TELEGRAM_CHAT_ID = _get("TELEGRAM_CHAT_ID")
+
+ADMIN_TOKEN = _get("ADMIN_TOKEN")
+HANDOFF_PAUSE_HOURS = float(_get("HANDOFF_PAUSE_HOURS", "12"))
+CONVERSATION_RESET_HOURS = float(_get("CONVERSATION_RESET_HOURS", "24"))
+DB_PATH = str(ROOT / _get("DB_PATH", "data/phucan.db"))
+KB_DIR = ROOT / "kien_thuc"
