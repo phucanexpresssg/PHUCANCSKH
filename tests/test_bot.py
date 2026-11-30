@@ -78,7 +78,7 @@ def test_kb_change_cancel_policy():
 
 def test_kb_returns_real_content_without_placeholders():
     out = kb.query("TICKET_BOOKING", "cọc vé Tết")
-    assert "30/11/2026" in out and "380.000đ" in out
+    assert "30/11/2026" in out and "cọc 380.000đ" in out and "cọc 550.000đ" in out
     assert "[CẦN ĐIỀN" not in out
     assert "Ngã 4 Thủ Đức" in out and "Bến xe Vũng Tàu" in out  # điểm đón dọc đường
     assert "chuyến 20h00 có mặt 19h45" in out and "264 Mai Chí Thọ" in out  # giờ có mặt ở SG
