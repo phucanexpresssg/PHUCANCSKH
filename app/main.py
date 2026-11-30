@@ -7,7 +7,7 @@ import hmac
 import logging
 
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -119,6 +119,12 @@ def handle_zalo_event(ev: dict) -> None:
 def _check_admin(token: str | None) -> None:
     if not (config.ADMIN_TOKEN and token and hmac.compare_digest(token, config.ADMIN_TOKEN)):
         raise HTTPException(401, "sai mật khẩu quản trị")
+
+
+@app.get("/admin")
+def admin_page():
+    """Trang điều hành (mật khẩu nhập trên trang, mọi thao tác đều kiểm tra ADMIN_TOKEN)."""
+    return FileResponse(config.ROOT / "static" / "admin.html")
 
 
 @app.get("/admin/handoffs")

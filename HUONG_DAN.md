@@ -118,6 +118,16 @@ Mỗi lần bot chuyển giao, nhóm nhận tin dạng: lý do, mức ưu tiên,
 
 ## Bước 8: Quy trình cho nhân viên điều hành
 
+**Cách dễ nhất: trang điều hành** `https://<ten-mien>/admin` (mở trên máy tính hoặc điện thoại, đăng nhập bằng `ADMIN_TOKEN`).
+- Danh sách khách đang chờ, tự cập nhật mỗi 30 giây.
+- Mỗi khách có ô **Số tiền**, **Số vé**, **Giờ, ngày giao dịch**, ô tick **Vé không đổi/hủy** và 3 nút:
+  - **Gửi thông tin thanh toán**: gửi khách ảnh tài khoản + tin mời thanh toán với số tiền đã nhập.
+  - **Xác nhận đã thanh toán**: gửi khách tin "thanh toán thành công" đúng mẫu theo số vé, đồng thời hiện ghi chú `MB_giờ ngày` để bấm **Sao chép** rồi dán vào vé trên Vexere.
+  - **Xong, bật lại bot**: đánh dấu đã xử lý xong, bot tiếp tục trả lời khách.
+- Mục **Gửi cho khách không có trong danh sách**: nhập mã khách (`zalo:...` hoặc `fb:...`) để gửi thủ công.
+
+Các lệnh `curl` bên dưới làm đúng các việc trên, dùng khi cần.
+
 - Xem danh sách khách đang chờ:
 
 ```bash

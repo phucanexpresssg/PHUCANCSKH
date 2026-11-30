@@ -33,7 +33,7 @@ def format_handoff(handoff_id: int, conv_key: str, channel: str, data: dict) -> 
         lines.append(f"Mã vé/vận đơn: {data['booking_code']}")
     lines.append(f"Tóm tắt: {data.get('summary', '')}")
     if data.get("reason_code") == "INVOICE_REQUEST":
-        lines.append("👉 Việc cần làm: chụp thông tin vé trên Vexere, gửi kèm thông tin xuất hóa đơn lên nhóm Zalo XUẤT HÓA ĐƠN.")
+        lines.append("👉 Việc cần làm: chụp thông tin vé trên Vexere, gửi kèm họ tên + năm sinh khách lên nhóm Zalo XUẤT HÓA ĐƠN; hóa đơn gửi qua Zalo của khách.")
     return "\n".join(lines)
 
 

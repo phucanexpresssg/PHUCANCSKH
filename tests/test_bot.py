@@ -312,7 +312,7 @@ def test_invoice_request_notifies_without_pausing(store, monkeypatch):
     client = FakeClient([
         tool("handoff_to_human", {
             "reason_code": "INVOICE_REQUEST", "priority": "NORMAL", "customer_phone": "0901234567",
-            "booking_code": "", "summary": "Xuất hóa đơn: Cty ABC, MST 0312345678, email a@b.vn, đi 05/12",
+            "booking_code": "", "summary": "Xuất hóa đơn: Nguyễn Thị B, sinh 1990, đi 05/12, Zalo 0901234567",
         }),
         text("Dạ em đã chuyển thông tin xuất hóa đơn ạ."),
         text("Dạ còn gì em hỗ trợ thêm ạ?"),
@@ -322,3 +322,10 @@ def test_invoice_request_notifies_without_pausing(store, monkeypatch):
     assert not store.is_paused("zalo:H1")
     assert "nhóm Zalo XUẤT HÓA ĐƠN" in alerts[0] and "Xuất hóa đơn" in alerts[0]
     assert agent.reply("zalo:H1", "ZALO_OA", "cảm ơn em") == "Dạ còn gì em hỗ trợ thêm ạ?"
+
+
+def test_admin_page_served():
+    from fastapi.testclient import TestClient
+    import app.main as main
+    r = TestClient(main.app).get("/admin")
+    assert r.status_code == 200 and "Điều hành Phúc An" in r.text
