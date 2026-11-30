@@ -9,6 +9,24 @@ Hướng dẫn cho trợ lý:
 
 ## Tuyến Sài Gòn → Nha Trang
 
+### Giờ có mặt khi lên xe ở Sài Gòn
+Giờ có mặt tính theo GIỜ CHUYẾN GHI TRÊN VÉ. Các chuyến thường gặp: 10h00, 12h00, 20h00 và các chuyến đêm sau 22h (22h15, 22h30, 22h45). Còn chuyến hay không, giờ chính xác: do điều hành xác nhận.
+
+Lên xe ở VĂN PHÒNG Sài Gòn – 171 Nguyễn Cư Trinh, P. Cầu Ông Lãnh (Q1 cũ):
+- Có mặt TRƯỚC giờ chuyến 15 phút. Ví dụ: chuyến 10h00 có mặt 9h45; chuyến 12h00 có mặt 11h45; chuyến 20h00 có mặt 19h45; chuyến 22h15 có mặt 22h00; chuyến 22h30 có mặt 22h15; chuyến 22h45 có mặt 22h30.
+- Các chuyến 10h00, 12h00, 20h00: khách đi xe trung chuyển từ văn phòng ra bãi xe. Các chuyến đêm sau 22h: xe vào tận Quận 1 đón khách.
+- Đến nơi, khách vào văn phòng đọc số điện thoại để in vé.
+
+Lên xe ở BÃI XE:
+- Có mặt SAU giờ chuyến 15 phút (vì xe xuất phát ở văn phòng Q1 rồi mới ra bãi). Ví dụ: chuyến 10h00 có mặt 10h15; chuyến 12h00 có mặt 12h15; chuyến 20h00 có mặt 20h15.
+- Các chuyến sau 22h: có mặt ở bãi xe lúc 21h45, sau đó theo xe vào Quận 1 đón khách.
+- Bãi xe mặc định cho chuyến ban ngày và chuyến 20h00: Bãi xe 24/24, số 264 Mai Chí Thọ, P. Bình Trưng (Q2 cũ), Thủ Đức – https://maps.app.goo.gl/CxMLGAHjvzcqRKY96
+- Chuyến sau 22h: bãi xe tùy ngày, có thể là bãi 264 Mai Chí Thọ hoặc Bãi xe Hồng Đức, số 368 Mai Chí Thọ, P. An Phú (Q2 cũ) – https://maps.app.goo.gl/gEkgdnxFRo72bfUd6. Điều hành báo bãi cụ thể khi xác nhận vé.
+
+Lưu ý chuyến ban ngày (10h00, 12h00): xe chạy suốt không dừng nghỉ, khách nên ăn trưa trước khi lên xe.
+
+### Điểm đón dọc đường
+
 Văn phòng Sài Gòn: 171 Nguyễn Cư Trinh, phường Cầu Ông Lãnh (Quận 1 cũ) – https://maps.app.goo.gl/t5wqDeNdjH1ZUDLm9
 Bãi xe xuất bến: https://maps.app.goo.gl/ckFnpiGtwa6BMRLj9
 Lưu ý: thời gian bên dưới tính từ lúc xe xuất bến tại BÃI XE. Xe xuất bến ở văn phòng Quận 1 thì cộng thêm khoảng 15 phút.
