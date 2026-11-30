@@ -8,8 +8,10 @@ import logging
 
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
 from fastapi.responses import PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
-from . import config
+from . import config, payment
 from .agent import Agent
 from .channels import facebook, zalo
 from .store import Store
@@ -18,6 +20,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 log = logging.getLogger("phucan")
 
 app = FastAPI(title="Phuc An CSKH Bot")
+app.mount("/static", StaticFiles(directory=str(config.ROOT / "static")), name="static")
 store = Store()
 _agent: Agent | None = None
 zalo_client = zalo.ZaloClient(store)
@@ -129,3 +132,29 @@ def admin_pause(conv_key: str, hours: float = 12, x_admin_token: str | None = He
     _check_admin(x_admin_token)
     store.pause(conv_key, hours)
     return {"ok": True, "conv_key": conv_key, "hours": hours}
+
+
+class PaymentRequest(BaseModel):
+    amount: int  # số tiền khách cần chuyển, ví dụ 660000
+
+
+@app.post("/admin/send-payment/{conv_key}")
+def admin_send_payment(conv_key: str, req: PaymentRequest, x_admin_token: str | None = Header(default=None)):
+    """Điều hành đã xác nhận vé => gửi khách ảnh tài khoản + tin mời thanh toán."""
+    _check_admin(x_admin_token)
+    if req.amount <= 0:
+        raise HTTPException(400, "số tiền không hợp lệ")
+    if not config.PUBLIC_BASE_URL:
+        raise HTTPException(500, "chưa cấu hình PUBLIC_BASE_URL")
+    channel, _, user_id = conv_key.partition(":")
+    text = payment.build_message(req.amount)
+    if channel == "fb":
+        facebook.send_image(user_id, payment.image_url())
+        facebook.send_message(user_id, text)
+    elif channel == "zalo":
+        zalo_client.send_image(user_id, payment.image_url())
+        zalo_client.send_text(user_id, text)
+    else:
+        raise HTTPException(400, "chỉ gửi được cho khách Facebook Inbox (fb:...) hoặc Zalo OA (zalo:...)")
+    return {"ok": True, "conv_key": conv_key, "amount": req.amount}
+

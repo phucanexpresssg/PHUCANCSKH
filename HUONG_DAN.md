@@ -130,6 +130,14 @@ curl -H "X-Admin-Token: <ADMIN_TOKEN>" https://<ten-mien>/admin/handoffs
 curl -X POST -H "X-Admin-Token: <ADMIN_TOKEN>" https://<ten-mien>/admin/resume/zalo:456
 ```
 
+- Đã xác nhận chỗ cho khách, gửi ảnh thông tin chuyển khoản + tin mời thanh toán (ví dụ 660.000đ). Cần điền `PUBLIC_BASE_URL` trong `.env` là địa chỉ máy chủ bot:
+
+```bash
+curl -X POST -H "X-Admin-Token: <ADMIN_TOKEN>" -H "Content-Type: application/json" -d '{"amount": 660000}' https://<ten-mien>/admin/send-payment/zalo:456
+```
+
+Bot không bao giờ tự gửi số tài khoản; chỉ lệnh này mới gửi. Muốn đổi ảnh tài khoản, thay file `static/thong_tin_chuyen_khoan.jpg`.
+
 - Tắt bot với một khách để tự chat (mặc định 12 giờ):
 
 ```bash

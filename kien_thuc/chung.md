@@ -1,6 +1,6 @@
 # Thông tin chung Phúc An Express
 
-- Tuyến chính: TP.HCM ⇄ Nha Trang, TP.HCM ⇄ Vũng Tàu.
+- Tuyến chính: Sài Gòn ⇄ Khánh Hòa (Nha Trang, Cam Ranh, Ninh Hòa...) và Vũng Tàu ⇄ Khánh Hòa.
 - Loại xe: Xe 32 phòng (phòng tiêu chuẩn) và Xe VIP 22 phòng (nằm 1 hoặc 2 người/phòng). Xe có cổng sạc USB, nước suối, khăn lạnh, điều hòa, wifi.
 - Hotline: 1900 066 806
 - Giờ làm việc của nhân viên điều hành: [CẦN ĐIỀN, ví dụ 5h00–22h00 hằng ngày]

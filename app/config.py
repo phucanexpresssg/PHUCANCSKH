@@ -30,6 +30,8 @@ TELEGRAM_BOT_TOKEN = _get("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_ID = _get("TELEGRAM_CHAT_ID")
 
 ADMIN_TOKEN = _get("ADMIN_TOKEN")
+# Địa chỉ công khai của máy chủ bot, ví dụ https://bot.phucanexpress.vn (để gửi ảnh cho khách)
+PUBLIC_BASE_URL = _get("PUBLIC_BASE_URL")
 HANDOFF_PAUSE_HOURS = float(_get("HANDOFF_PAUSE_HOURS", "12"))
 CONVERSATION_RESET_HOURS = float(_get("CONVERSATION_RESET_HOURS", "24"))
 DB_PATH = str(ROOT / _get("DB_PATH", "data/phucan.db"))

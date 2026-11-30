@@ -88,13 +88,24 @@ class ZaloClient:
         for start in range(0, len(text), MAX_LEN):
             self._send_one(user_id, text[start:start + MAX_LEN])
 
-    def _send_one(self, user_id: str, text: str, retried: bool = False) -> None:
-        body = {"recipient": {"user_id": user_id}, "message": {"text": text}}
+    def send_image(self, user_id: str, url: str) -> None:
+        self._send_message(user_id, {
+            "attachment": {
+                "type": "template",
+                "payload": {"template_type": "media", "elements": [{"media_type": "image", "url": url}]},
+            }
+        })
+
+    def _send_one(self, user_id: str, text: str) -> None:
+        self._send_message(user_id, {"text": text})
+
+    def _send_message(self, user_id: str, message: dict, retried: bool = False) -> None:
+        body = {"recipient": {"user_id": user_id}, "message": message}
         r = httpx.post(SEND_URL, headers={"access_token": self._token()}, json=body, timeout=15)
         data = r.json()
         if data.get("error", 0) == 0:
             return
         if data.get("error") in TOKEN_ERRORS and not retried:
             self._refresh()
-            return self._send_one(user_id, text, retried=True)
+            return self._send_message(user_id, message, retried=True)
         raise RuntimeError(f"Zalo gửi tin lỗi: {data}")

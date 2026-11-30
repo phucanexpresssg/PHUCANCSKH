@@ -19,8 +19,9 @@
 
 ## Thanh toán
 - Khách chuyển khoản theo số tiền điều hành báo, nội dung chuyển khoản: SỐ ĐIỆN THOẠI ĐẶT VÉ.
-- Chuyển khoản xong, khách gửi ảnh chụp màn hình xác nhận thanh toán thành công.
-- Số tài khoản và số tiền cần chuyển do điều hành gửi khi xác nhận vé. Trợ lý KHÔNG tự gửi số tài khoản, KHÔNG tự tính số tiền cuối cùng.
+- Chuyển khoản xong, khách gửi ảnh chụp màn hình xác nhận thanh toán thành công (qua Zalo hoặc ngay trong cuộc trò chuyện) để nhà xe xác nhận vé.
+- Khách cần xuất hóa đơn vé: báo ngay khi đặt vé.
+- Sau khi điều hành xác nhận vé, hệ thống sẽ gửi khách hình thông tin chuyển khoản kèm số tiền cần thanh toán. Trợ lý KHÔNG tự gửi số tài khoản, KHÔNG tự tính số tiền cuối cùng; khách hỏi số tài khoản trước khi vé được xác nhận thì nói điều hành sẽ gửi ngay khi xác nhận chỗ.
 - Khách gửi ảnh chuyển khoản cho trợ lý: cảm ơn khách và chuyển điều hành kiểm tra (reason_code BOOKING_REQUEST).
 
 ## Sau khi thanh toán

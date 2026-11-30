@@ -217,3 +217,49 @@ def test_zalo_signature_and_parse(monkeypatch):
     evs = zalo.parse_events(payload)
     assert evs == [{"type": "message", "event_id": "zalo:z1", "user_id": "Z1", "text": "đặt vé"}]
     assert zalo.parse_events({"event_name": "follow"}) == []
+
+
+# ---------------- Gửi thông tin thanh toán ----------------
+def test_payment_message_format():
+    from app import payment
+    msg = payment.build_message(660000)
+    assert "thanh toán giúp em 660.000đ ạ" in msg and "SỐ ĐIỆN THOẠI ĐẶT VÉ" in msg
+
+
+def test_admin_send_payment(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    import app.main as main
+
+    monkeypatch.setattr(config, "ADMIN_TOKEN", "pw")
+    monkeypatch.setattr(config, "PUBLIC_BASE_URL", "https://bot.example.vn/")
+    sent = []
+    monkeypatch.setattr(facebook, "send_image", lambda u, url: sent.append(("img", u, url)))
+    monkeypatch.setattr(facebook, "send_message", lambda u, t: sent.append(("txt", u, t)))
+    c = TestClient(main.app)
+    assert c.post("/admin/send-payment/fb:U1", json={"amount": 660000}).status_code == 401
+    r = c.post("/admin/send-payment/fb:U1", json={"amount": 660000}, headers={"X-Admin-Token": "pw"})
+    assert r.status_code == 200
+    assert sent[0] == ("img", "U1", "https://bot.example.vn/static/thong_tin_chuyen_khoan.jpg")
+    assert sent[1][0] == "txt" and "660.000đ" in sent[1][2]
+    assert c.get("/static/thong_tin_chuyen_khoan.jpg").status_code == 200
+    bad = c.post("/admin/send-payment/fbc:C1", json={"amount": 1}, headers={"X-Admin-Token": "pw"})
+    assert bad.status_code == 400
+
+
+def test_zalo_image_payload(monkeypatch, tmp_path):
+    client = zalo.ZaloClient(Store(str(tmp_path / "z.db")))
+    captured = {}
+    monkeypatch.setattr(client, "_token", lambda: "tok")
+
+    class R:
+        def json(self):
+            return {"error": 0}
+
+    def fake_post(url, headers, json, timeout):
+        captured.update(json)
+        return R()
+
+    monkeypatch.setattr(zalo.httpx, "post", fake_post)
+    client.send_image("Z1", "https://x/y.jpg")
+    el = captured["message"]["attachment"]["payload"]["elements"][0]
+    assert captured["recipient"] == {"user_id": "Z1"} and el == {"media_type": "image", "url": "https://x/y.jpg"}

@@ -120,6 +120,17 @@ def send_message(psid: str, text: str) -> None:
         })
 
 
+def send_image(psid: str, url: str) -> None:
+    _post("me/messages", {
+        "recipient": {"id": psid},
+        "messaging_type": "RESPONSE",
+        "message": {
+            "attachment": {"type": "image", "payload": {"url": url, "is_reusable": True}},
+            "metadata": BOT_METADATA,
+        },
+    })
+
+
 def send_private_reply(comment_id: str, text: str) -> None:
     """Nhắn riêng cho người bình luận (Facebook chỉ cho gửi 1 tin riêng cho mỗi bình luận)."""
     _post("me/messages", {
