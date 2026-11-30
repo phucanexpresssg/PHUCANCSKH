@@ -13,7 +13,8 @@ from .. import config
 log = logging.getLogger("phucan.facebook")
 
 BOT_METADATA = "phucan-bot"  # đánh dấu tin do bot gửi, để phân biệt với tin nhân viên gõ tay
-MAX_LEN = 1900  # Messenger giới hạn 2000 ký tự mỗi tin
+MAX_LEN = 1900
+IMAGE_TEXT = "(Khách gửi một hình ảnh, không có chữ. Có thể là ảnh chụp chuyển khoản.)"  # Messenger giới hạn 2000 ký tự mỗi tin
 
 PUBLIC_COMMENT_REPLIES = [
     "Dạ Phúc An cảm ơn anh/chị đã quan tâm ạ. Em vừa nhắn tin riêng, anh/chị kiểm tra Inbox giúp em nhé!",
@@ -58,11 +59,13 @@ def parse_events(payload: dict) -> list[dict]:
                     "text": msg["text"],
                 })
             elif msg.get("attachments"):
+                is_image = any(a.get("type") == "image" for a in msg["attachments"])
                 events.append({
                     "type": "message",
                     "event_id": f"fb:{msg.get('mid')}",
                     "user_id": ev["sender"]["id"],
-                    "text": "(Khách gửi hình ảnh/tệp đính kèm, không có chữ)",
+                    "text": IMAGE_TEXT if is_image else "(Khách gửi tệp đính kèm, không có chữ)",
+                    "is_image": is_image,
                 })
         for change in entry.get("changes", []):
             val = change.get("value") or {}

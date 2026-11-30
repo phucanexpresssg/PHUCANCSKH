@@ -138,6 +138,17 @@ curl -X POST -H "X-Admin-Token: <ADMIN_TOKEN>" -H "Content-Type: application/jso
 
 Bot không bao giờ tự gửi số tài khoản; chỉ lệnh này mới gửi. Muốn đổi ảnh tài khoản, thay file `static/thong_tin_chuyen_khoan.jpg`.
 
+- Khách gửi ảnh chuyển khoản: nhóm Telegram nhận tin "🧾 Khách ... vừa gửi HÌNH ẢNH". Điều hành kiểm tra tiền đã vào tài khoản, xác nhận vé trên Vexere, rồi gửi khách tin "thanh toán thành công" kèm chính sách vé:
+
+```bash
+curl -X POST -H "X-Admin-Token: <ADMIN_TOKEN>" -H "Content-Type: application/json" -d '{"tickets": 2, "no_change": false, "transaction_time": "09:35 30/11/2026"}' https://<ten-mien>/admin/confirm-paid/zalo:456
+```
+
+  - `tickets`: số vé trong đơn. Từ 1 đến 3 vé gửi mẫu thường, từ 4 vé trở lên gửi mẫu vé đoàn (hủy trước 3 hoặc 5 ngày).
+  - `no_change`: `true` nếu là vé không hỗ trợ đổi/hủy (ví dụ vé khuyến mãi).
+  - `transaction_time`: giờ và ngày giao dịch trên ảnh chuyển khoản. Kết quả trả về có `ghi_chu_ve`, ví dụ `MB_09:35 30/11/2026`, để dán vào phần ghi chú của vé trên Vexere.
+
+
 - Tắt bot với một khách để tự chat (mặc định 12 giờ):
 
 ```bash

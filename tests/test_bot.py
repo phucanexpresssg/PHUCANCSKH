@@ -263,3 +263,43 @@ def test_zalo_image_payload(monkeypatch, tmp_path):
     client.send_image("Z1", "https://x/y.jpg")
     el = captured["message"]["attachment"]["payload"]["elements"][0]
     assert captured["recipient"] == {"user_id": "Z1"} and el == {"media_type": "image", "url": "https://x/y.jpg"}
+
+
+# ---------------- Xác nhận thanh toán ----------------
+def test_confirm_templates():
+    from app import confirm
+    assert confirm.pick_template(2, False) is confirm.STANDARD
+    assert confirm.pick_template(4, False) is confirm.GROUP
+    assert confirm.pick_template(10, True) is confirm.NO_CHANGE
+    assert "6 tiếng" in confirm.STANDARD and "03 ngày" in confirm.GROUP and "Không hỗ trợ đổi, hủy vé" in confirm.NO_CHANGE
+    for t in (confirm.STANDARD, confirm.GROUP, confirm.NO_CHANGE):
+        assert t.startswith("Vé đã được cập nhật thanh toán thành công") and len(t) < 1900
+    assert confirm.ticket_note(" 09:35 30/11/2026 ") == "MB_09:35 30/11/2026"
+
+
+def test_admin_confirm_paid(monkeypatch):
+    from fastapi.testclient import TestClient
+    import app.main as main
+    from app import confirm
+
+    monkeypatch.setattr(config, "ADMIN_TOKEN", "pw")
+    sent = []
+    monkeypatch.setattr(main.zalo_client, "send_text", lambda u, t: sent.append((u, t)))
+    c = TestClient(main.app)
+    r = c.post("/admin/confirm-paid/zalo:Z1", json={"tickets": 5, "transaction_time": "09:35 30/11/2026"},
+               headers={"X-Admin-Token": "pw"})
+    assert r.status_code == 200 and r.json()["ghi_chu_ve"] == "MB_09:35 30/11/2026"
+    assert sent == [("Z1", confirm.GROUP)]
+
+
+def test_image_while_paused_notifies_staff(monkeypatch, tmp_path):
+    import app.main as main
+
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "p.db")))
+    main.store.pause("zalo:Z9")
+    monkeypatch.setattr(main, "_agent", Agent(main.store, FakeClient([])))
+    alerts = []
+    monkeypatch.setattr(main, "notify_staff", lambda t: alerts.append(t))
+    evs = zalo.parse_events({"event_name": "user_send_image", "sender": {"id": "Z9"}, "message": {"msg_id": "i1"}})
+    main.handle_zalo_event(evs[0])
+    assert len(alerts) == 1 and "zalo:Z9" in alerts[0] and "chuyển khoản" in alerts[0]

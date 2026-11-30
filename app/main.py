@@ -11,8 +11,9 @@ from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, payment
+from . import config, confirm, payment
 from .agent import Agent
+from .notify import notify_staff
 from .channels import facebook, zalo
 from .store import Store
 
@@ -70,6 +71,8 @@ def handle_fb_event(ev: dict) -> None:
             answer = get_agent().reply(f"fb:{ev['user_id']}", "FB_INBOX", ev["text"])
             if answer:
                 facebook.send_message(ev["user_id"], answer)
+            elif ev.get("is_image"):
+                notify_image(f"fb:{ev['user_id']}")
         elif ev["type"] == "comment":
             facebook.reply_comment(ev["comment_id"], facebook.safe_public_text())
             # Phần tư vấn chi tiết gửi qua tin nhắn riêng.
@@ -81,6 +84,11 @@ def handle_fb_event(ev: dict) -> None:
                 facebook.send_private_reply(ev["comment_id"], answer)
     except Exception:
         log.exception("Lỗi xử lý sự kiện Facebook %s", ev.get("event_id"))
+
+
+def notify_image(conv_key: str) -> None:
+    """Khách đang được nhân viên xử lý (bot tạm dừng) gửi ảnh => báo ngay, thường là ảnh chuyển khoản."""
+    notify_staff(f"🧾 Khách {conv_key} vừa gửi HÌNH ẢNH (có thể là ảnh chuyển khoản). Vui lòng kiểm tra.")
 
 
 # ======================= ZALO OA =======================
@@ -101,6 +109,8 @@ def handle_zalo_event(ev: dict) -> None:
         answer = get_agent().reply(f"zalo:{ev['user_id']}", "ZALO_OA", ev["text"])
         if answer:
             zalo_client.send_text(ev["user_id"], answer)
+        elif ev.get("is_image"):
+            notify_image(f"zalo:{ev['user_id']}")
     except Exception:
         log.exception("Lỗi xử lý sự kiện Zalo %s", ev.get("event_id"))
 
@@ -157,4 +167,30 @@ def admin_send_payment(conv_key: str, req: PaymentRequest, x_admin_token: str | 
     else:
         raise HTTPException(400, "chỉ gửi được cho khách Facebook Inbox (fb:...) hoặc Zalo OA (zalo:...)")
     return {"ok": True, "conv_key": conv_key, "amount": req.amount}
+
+
+class ConfirmPaidRequest(BaseModel):
+    tickets: int = 1  # số vé trong đơn: 1–3 dùng mẫu thường, từ 4 dùng mẫu vé đoàn
+    no_change: bool = False  # vé không hỗ trợ đổi/hủy (ví dụ vé khuyến mãi)
+    transaction_time: str = ""  # giờ và ngày giao dịch trên ảnh chuyển khoản, ví dụ "09:35 30/11/2026"
+
+
+@app.post("/admin/confirm-paid/{conv_key}")
+def admin_confirm_paid(conv_key: str, req: ConfirmPaidRequest, x_admin_token: str | None = Header(default=None)):
+    """Điều hành đã kiểm tra chuyển khoản => gửi khách tin "thanh toán thành công" kèm chính sách vé."""
+    _check_admin(x_admin_token)
+    if req.tickets < 1:
+        raise HTTPException(400, "số vé không hợp lệ")
+    channel, _, user_id = conv_key.partition(":")
+    text = confirm.pick_template(req.tickets, req.no_change)
+    if channel == "fb":
+        facebook.send_message(user_id, text)
+    elif channel == "zalo":
+        zalo_client.send_text(user_id, text)
+    else:
+        raise HTTPException(400, "chỉ gửi được cho khách Facebook Inbox (fb:...) hoặc Zalo OA (zalo:...)")
+    result = {"ok": True, "conv_key": conv_key}
+    if req.transaction_time:
+        result["ghi_chu_ve"] = confirm.ticket_note(req.transaction_time)
+    return result
 

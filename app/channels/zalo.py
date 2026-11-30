@@ -44,12 +44,20 @@ def parse_events(payload: dict) -> list[dict]:
     msg = payload.get("message") or {}
     if name == "user_send_text" and sender and msg.get("text"):
         return [{"type": "message", "event_id": f"zalo:{msg.get('msg_id')}", "user_id": sender, "text": msg["text"]}]
-    if name in {"user_send_image", "user_send_file", "user_send_sticker", "user_send_audio"} and sender:
+    if name == "user_send_image" and sender:
         return [{
             "type": "message",
             "event_id": f"zalo:{msg.get('msg_id')}",
             "user_id": sender,
-            "text": "(Khách gửi hình ảnh/tệp/sticker, không có chữ)",
+            "text": "(Khách gửi một hình ảnh, không có chữ. Có thể là ảnh chụp chuyển khoản.)",
+            "is_image": True,
+        }]
+    if name in {"user_send_file", "user_send_sticker", "user_send_audio"} and sender:
+        return [{
+            "type": "message",
+            "event_id": f"zalo:{msg.get('msg_id')}",
+            "user_id": sender,
+            "text": "(Khách gửi tệp/sticker, không có chữ)",
         }]
     return []
 
