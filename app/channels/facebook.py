@@ -17,9 +17,9 @@ MAX_LEN = 1900
 IMAGE_TEXT = "(Khách gửi một hình ảnh, không có chữ. Có thể là ảnh chụp chuyển khoản.)"  # Messenger giới hạn 2000 ký tự mỗi tin
 
 PUBLIC_COMMENT_REPLIES = [
-    "Dạ thưa anh/chị, Phúc An cảm ơn anh/chị đã quan tâm ạ. Em vừa nhắn tin riêng, anh/chị kiểm tra Inbox giúp em nhé!",
-    "Dạ thưa anh/chị, em đã gửi thông tin chi tiết qua tin nhắn riêng, anh/chị xem Inbox giúp em ạ!",
-    "Dạ thưa anh/chị, Phúc An đã nhận được bình luận, anh/chị kiểm tra Inbox để em hỗ trợ chi tiết nhé ạ!",
+    "Dạ Phúc An cảm ơn anh/chị đã quan tâm ạ. Em vừa nhắn tin riêng, anh/chị kiểm tra Inbox giúp em nhé!",
+    "Dạ em đã gửi thông tin chi tiết qua tin nhắn riêng, anh/chị xem Inbox giúp em ạ!",
+    "Dạ Phúc An đã nhận được bình luận, anh/chị kiểm tra Inbox để em hỗ trợ chi tiết nhé ạ!",
 ]
 
 _PHONE_RE = re.compile(r"(\+?84|0)[\s.\-]?\d{2,3}[\s.\-]?\d{3}[\s.\-]?\d{3,4}")

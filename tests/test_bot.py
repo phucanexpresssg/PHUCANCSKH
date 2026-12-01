@@ -449,6 +449,6 @@ def test_routes_and_fixed_pickups_only():
 def test_polite_prefix_in_fixed_messages():
     from app.agent import MSG_SYSTEM_ERROR
     from app.prompt import SYSTEM_PROMPT
-    assert MSG_SYSTEM_ERROR.startswith("Dạ thưa anh/chị")
-    assert all(t.startswith("Dạ thưa anh/chị") for t in facebook.PUBLIC_COMMENT_REPLIES)
-    assert '"Dạ thưa anh/chị"' in SYSTEM_PROMPT
+    texts = [MSG_SYSTEM_ERROR, *facebook.PUBLIC_COMMENT_REPLIES]
+    assert all(t.startswith("Dạ ") and "Dạ thưa" not in t for t in texts)
+    assert 'mở đầu bằng "Dạ"' in SYSTEM_PROMPT and 'KHÔNG dùng "Dạ thưa"' in SYSTEM_PROMPT
