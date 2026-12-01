@@ -55,6 +55,12 @@
   .note code { font-size: 15px; font-weight: 700; flex: 1; word-break: break-all; }
   .msg { font-size: 13px; margin-top: 8px; min-height: 18px; }
   .msg.ok { color: var(--ok); } .msg.err { color: var(--danger); }
+  .booking { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 4px 0 12px;
+             background: var(--bg); }
+  .booking h3 { margin: 0 0 6px; font-size: 14px; color: var(--brand); display: flex; align-items: center; gap: 8px; }
+  .booking h3 button { margin-left: auto; padding: 5px 10px; font-size: 13px; }
+  .booking dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 0; font-size: 14px; }
+  .booking dt { color: var(--muted); } .booking dd { margin: 0; font-weight: 600; word-break: break-word; }
   .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
   #login { max-width: 380px; margin: 60px auto; }
   details summary { cursor: pointer; font-weight: 600; }
@@ -98,6 +104,10 @@
     </div>
     <div class="info contact"></div>
     <div class="summary"></div>
+    <div class="booking" hidden>
+      <h3>📋 Phiếu đặt vé <button class="btn-ghost a-copy-booking">Sao chép phiếu</button></h3>
+      <dl></dl>
+    </div>
     <div class="grid">
       <div class="manual-key" hidden><label>Mã khách</label><input type="text" class="f-key" placeholder="zalo:123..."></div>
       <div><label>Số tiền (đ)</label><input type="number" class="f-amount" min="0" step="1000" placeholder="660000"></div>
@@ -123,6 +133,20 @@
     LAST_MINUTE: "Sát giờ chạy", BOOKING_REQUEST: "Đặt vé", API_ERROR: "Lỗi hệ thống",
     CUSTOMER_REQUEST: "Gặp người thật", OUT_OF_SCOPE: "Ngoài phạm vi", INVOICE_REQUEST: "Xuất hóa đơn",
   };
+  const BOOKING_LABELS = [
+    ["customer_name", "Họ tên"], ["customer_phone", "SĐT"], ["route", "Chiều đi"],
+    ["travel_date", "Ngày đi"], ["departure_time", "Giờ chuyến"], ["vehicle_type", "Loại xe"],
+    ["rooms", "Số phòng/giường"], ["adults", "Người lớn"], ["children", "Trẻ em"],
+    ["pickup_point", "Điểm đón"], ["dropoff_point", "Điểm trả"], ["estimated_price", "Giá tạm tính"],
+    ["is_tet_deposit", "Cọc Tết"], ["invoice_needed", "Xuất hóa đơn"], ["notes", "Ghi chú"],
+  ];
+  function bookingRows(d) {
+    return BOOKING_LABELS.map(([k, label]) => {
+      let v = d[k];
+      if (typeof v === "boolean") v = v ? "Có" : "";
+      return [label, v];
+    }).filter(([, v]) => v);
+  }
   let token = "";
   try { token = localStorage.getItem("phucan_admin_token") || ""; } catch (e) {}
 
@@ -170,6 +194,29 @@
       parts.push("Kênh: " + h.channel);
       $(".contact", card).textContent = parts.join("  ·  ");
       $(".summary", card).textContent = h.summary;
+      if (h.details) {
+        const box = $(".booking", card); box.hidden = false;
+        const dl = $("dl", box);
+        const rows = bookingRows(h.details);
+        rows.forEach(([label, v]) => {
+          const dt = document.createElement("dt"); dt.textContent = label;
+          const dd = document.createElement("dd"); dd.textContent = v;
+          dl.append(dt, dd);
+        });
+        $(".a-copy-booking", card).onclick = async () => {
+          const text = rows.map(([l, v]) => `${l}: ${v}`).join("\n");
+          try { await navigator.clipboard.writeText(text); setMsg(card, "Đã sao chép phiếu đặt vé.", true); }
+          catch (e) { setMsg(card, "Không sao chép được, hãy bôi đen để chép tay.", false); }
+        };
+        if (h.details.estimated_price) {
+          const digits = String(h.details.estimated_price).replace(/[^0-9]/g, "");
+          if (digits) $(".f-amount", card).placeholder = digits;
+        }
+        if (h.details.adults) {
+          const n = parseInt(h.details.rooms, 10);
+          if (n > 0) $(".f-tickets", card).value = n;
+        }
+      }
     }
     const key = () => manual ? $(".f-key", card).value.trim() : h.conv_key;
     const busy = (on) => card.querySelectorAll("button").forEach(b => b.disabled = on);

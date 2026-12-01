@@ -90,6 +90,44 @@ TOOLS = [
         },
         "strict": True,
     },
+    {
+        "name": "submit_booking_request",
+        "description": (
+            "Gửi PHIẾU ĐẶT VÉ cho điều hành khi khách đã chốt chuyến/loại xe và đã xác nhận lại thông tin. "
+            "Điều hành sẽ kiểm tra giường trống, giữ chỗ và gửi thông tin thanh toán. "
+            "Trường nào khách chưa cung cấp thì để chuỗi rỗng. Sau khi gửi, bot tạm ngừng trả lời khách này."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "customer_name": {"type": "string", "description": "Họ tên khách."},
+                "customer_phone": {"type": "string", "description": "SĐT đặt vé."},
+                "route": {"type": "string", "description": "Chiều đi, ví dụ 'Sài Gòn → Nha Trang', 'Ninh Hòa → Vũng Tàu'."},
+                "travel_date": {"type": "string", "description": "Ngày đi dạng DD/MM/YYYY."},
+                "departure_time": {"type": "string", "description": "Giờ chuyến khách muốn, ví dụ '20h00' hoặc 'tối'."},
+                "vehicle_type": {
+                    "type": "string",
+                    "enum": ["Xe 32 giường", "Xe VIP - 1 người/phòng", "Xe VIP - phòng đôi", "Chưa chọn"],
+                },
+                "rooms": {"type": "string", "description": "Số giường/phòng cần đặt."},
+                "adults": {"type": "string", "description": "Số người lớn."},
+                "children": {"type": "string", "description": "Trẻ em và tuổi từng bé, ví dụ '1 bé 8 tuổi'; không có thì để rỗng."},
+                "pickup_point": {"type": "string", "description": "Điểm đón (phải có trong danh sách điểm đón)."},
+                "dropoff_point": {"type": "string", "description": "Điểm trả nếu khách nói."},
+                "estimated_price": {"type": "string", "description": "Giá/tiền cọc tạm tính theo bảng giá, ví dụ '700.000đ'."},
+                "is_tet_deposit": {"type": "boolean", "description": "Có phải đặt cọc vé Tết không."},
+                "invoice_needed": {"type": "boolean", "description": "Khách có cần xuất hóa đơn không."},
+                "notes": {"type": "string", "description": "Ghi chú thêm (hành lý nhiều, gửi kèm xe máy...)."},
+            },
+            "required": [
+                "customer_name", "customer_phone", "route", "travel_date", "departure_time", "vehicle_type",
+                "rooms", "adults", "children", "pickup_point", "dropoff_point", "estimated_price",
+                "is_tet_deposit", "invoice_needed", "notes",
+            ],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
 ]
 
 
@@ -177,8 +215,7 @@ class Agent:
             results = []
             for block in tool_uses:
                 content, is_error = self._execute(conv_key, channel, block.name, block.input)
-                if block.name == "handoff_to_human" and not is_error \
-                        and block.input.get("reason_code") not in NO_PAUSE_REASONS:
+                if not is_error and self._should_pause(block.name, block.input):
                     handed_off = True
                 results.append({
                     "type": "tool_result",
@@ -191,8 +228,26 @@ class Agent:
         # Quá số vòng cho phép: không lưu lượt dở dang, chuyển người thật.
         raise _Refused("quá số vòng gọi công cụ")
 
+    @staticmethod
+    def _should_pause(name: str, args: dict) -> bool:
+        """Sau công cụ này bot có tạm dừng để nhân viên xử lý không."""
+        if name == "submit_booking_request":
+            return True
+        return name == "handoff_to_human" and args.get("reason_code") not in NO_PAUSE_REASONS
+
     def _execute(self, conv_key: str, channel: str, name: str, args: dict) -> tuple[str, bool]:
         try:
+            if name == "submit_booking_request":
+                hid = self._handoff(conv_key, channel, {
+                    "reason_code": "BOOKING_REQUEST",
+                    "priority": "NORMAL",
+                    "customer_phone": args.get("customer_phone", ""),
+                    "summary": booking_summary(args),
+                }, details=args)
+                return (
+                    f"OK: đã gửi phiếu đặt vé #{hid} cho điều hành. Báo khách: điều hành sẽ kiểm tra giường trống, "
+                    "xác nhận chỗ và gửi thông tin thanh toán; vé CHƯA được xác nhận cho tới lúc đó."
+                ), False
             if name == "query_knowledge_base":
                 return kb.query(args["category"], args["question"]), False
             if name == "handoff_to_human":
@@ -205,11 +260,23 @@ class Agent:
             log.exception("Lỗi công cụ %s", name)
             return f"KB_ERROR: {e}", True
 
-    def _handoff(self, conv_key: str, channel: str, data: dict) -> int:
+    def _handoff(self, conv_key: str, channel: str, data: dict, details: dict | None = None) -> int:
         data = {k: v for k, v in data.items() if v not in ("", None)}
-        hid = self.store.add_handoff(conv_key, channel, data)
-        notify_staff(format_handoff(hid, conv_key, channel, data))
+        hid = self.store.add_handoff(conv_key, channel, data, details)
+        notify_staff(format_handoff(hid, conv_key, channel, data, details))
         return hid
+
+
+def booking_summary(b: dict) -> str:
+    people = f"{b.get('adults') or '?'} người lớn" + (f", {b['children']}" if b.get("children") else "")
+    parts = [
+        f"Đặt vé {b.get('route', '')}",
+        f"ngày {b.get('travel_date', '')} {b.get('departure_time', '')}".strip(),
+        b.get("vehicle_type", ""),
+        people,
+        f"đón {b.get('pickup_point')}" if b.get("pickup_point") else "",
+    ]
+    return ", ".join(p for p in parts if p)
 
 
 def create_agent(store: Store) -> "Agent":

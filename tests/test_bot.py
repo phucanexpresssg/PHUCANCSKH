@@ -452,3 +452,52 @@ def test_polite_prefix_in_fixed_messages():
     texts = [MSG_SYSTEM_ERROR, *facebook.PUBLIC_COMMENT_REPLIES]
     assert all(t.startswith("Dạ ") and "Dạ thưa" not in t for t in texts)
     assert 'mở đầu bằng "Dạ"' in SYSTEM_PROMPT and 'KHÔNG dùng "Dạ thưa"' in SYSTEM_PROMPT
+
+
+# ---------------- Phiếu đặt vé ----------------
+BOOKING = {
+    "customer_name": "Nguyễn Văn A", "customer_phone": "0901234567", "route": "Sài Gòn → Nha Trang",
+    "travel_date": "31/12/2026", "departure_time": "20h00", "vehicle_type": "Xe VIP - phòng đôi",
+    "rooms": "1", "adults": "2", "children": "", "pickup_point": "Ngã 4 Thủ Đức",
+    "dropoff_point": "", "estimated_price": "700.000đ", "is_tet_deposit": False,
+    "invoice_needed": False, "notes": "",
+}
+
+
+def test_booking_request_creates_ticket_and_pauses(store, monkeypatch):
+    import app.agent as agent_mod
+    alerts = []
+    monkeypatch.setattr(agent_mod, "notify_staff", lambda t: alerts.append(t))
+    client = FakeClient([tool("submit_booking_request", BOOKING), text("Dạ em đã gửi điều hành ạ.")])
+    agent = Agent(store, client)
+    agent.reply("zalo:B1", "ZALO_OA", "ok chốt giúp em")
+    assert store.is_paused("zalo:B1")
+    h = store.list_handoffs()[0]
+    assert h["reason_code"] == "BOOKING_REQUEST" and h["details"]["pickup_point"] == "Ngã 4 Thủ Đức"
+    assert "Sài Gòn → Nha Trang" in h["summary"] and "2 người lớn" in h["summary"]
+    assert "📋 PHIẾU ĐẶT VÉ" in alerts[0] and "Loại xe: Xe VIP - phòng đôi" in alerts[0]
+    assert "Cọc Tết" not in alerts[0]  # trường False không hiện
+    assert "CHƯA được xác nhận" in client.calls[1][-1]["content"][0]["content"]
+
+
+def test_booking_request_openai(store):
+    from app.agent_openai import OpenAIAgent
+    agent = OpenAIAgent(store, FakeOpenAI([oa_tool("submit_booking_request", BOOKING), oa_text("Dạ em đã gửi ạ.")]))
+    agent.reply("fb:B2", "FB_INBOX", "chốt")
+    assert store.is_paused("fb:B2") and store.list_handoffs()[0]["details"]["rooms"] == "1"
+
+
+def test_old_database_is_upgraded(tmp_path):
+    import sqlite3
+    path = str(tmp_path / "old.db")
+    db = sqlite3.connect(path)
+    db.execute("""CREATE TABLE handoffs (id INTEGER PRIMARY KEY AUTOINCREMENT, conv_key TEXT NOT NULL,
+        channel TEXT NOT NULL, reason_code TEXT NOT NULL, priority TEXT NOT NULL, customer_phone TEXT,
+        booking_code TEXT, summary TEXT NOT NULL, created_at REAL NOT NULL, resolved INTEGER NOT NULL DEFAULT 0)""")
+    db.execute("INSERT INTO handoffs (conv_key, channel, reason_code, priority, summary, created_at) "
+               "VALUES ('fb:1','FB_INBOX','COMPLAINT','HIGH','cũ',1)")
+    db.commit(); db.close()
+    s = Store(path)
+    assert s.list_handoffs()[0]["details"] is None
+    s.add_handoff("fb:2", "FB_INBOX", {"reason_code": "BOOKING_REQUEST", "summary": "mới"}, {"route": "x"})
+    assert s.list_handoffs()[0]["details"] == {"route": "x"}

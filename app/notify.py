@@ -21,7 +21,27 @@ REASON_LABELS = {
 }
 
 
-def format_handoff(handoff_id: int, conv_key: str, channel: str, data: dict) -> str:
+BOOKING_LABELS = [
+    ("customer_name", "Họ tên"), ("customer_phone", "SĐT"), ("route", "Chiều đi"),
+    ("travel_date", "Ngày đi"), ("departure_time", "Giờ chuyến"), ("vehicle_type", "Loại xe"),
+    ("rooms", "Số phòng/giường"), ("adults", "Người lớn"), ("children", "Trẻ em"),
+    ("pickup_point", "Điểm đón"), ("dropoff_point", "Điểm trả"), ("estimated_price", "Giá tạm tính"),
+    ("is_tet_deposit", "Cọc Tết"), ("invoice_needed", "Xuất hóa đơn"), ("notes", "Ghi chú"),
+]
+
+
+def format_booking(details: dict) -> str:
+    lines = []
+    for key, label in BOOKING_LABELS:
+        v = details.get(key)
+        if isinstance(v, bool):
+            v = "Có" if v else ""
+        if v:
+            lines.append(f"{label}: {v}")
+    return "\n".join(lines)
+
+
+def format_handoff(handoff_id: int, conv_key: str, channel: str, data: dict, details: dict | None = None) -> str:
     lines = [
         f"🔔 CHUYỂN ĐIỀU HÀNH #{handoff_id} [{data.get('priority', 'NORMAL')}]",
         f"Lý do: {REASON_LABELS.get(data.get('reason_code'), data.get('reason_code'))}",
@@ -32,6 +52,8 @@ def format_handoff(handoff_id: int, conv_key: str, channel: str, data: dict) -> 
     if data.get("booking_code"):
         lines.append(f"Mã vé/vận đơn: {data['booking_code']}")
     lines.append(f"Tóm tắt: {data.get('summary', '')}")
+    if details:
+        lines.append("📋 PHIẾU ĐẶT VÉ\n" + format_booking(details))
     if data.get("reason_code") == "INVOICE_REQUEST":
         lines.append("👉 Việc cần làm: chụp thông tin vé trên Vexere, gửi kèm họ tên + năm sinh khách lên nhóm Zalo XUẤT HÓA ĐƠN; hóa đơn gửi qua Zalo của khách.")
     return "\n".join(lines)

@@ -9,7 +9,7 @@ import logging
 import openai
 
 from . import config
-from .agent import MAX_TOOL_ROUNDS, NO_PAUSE_REASONS, TOOLS, Agent, _Refused
+from .agent import MAX_TOOL_ROUNDS, TOOLS, Agent, _Refused
 from .prompt import SYSTEM_PROMPT
 from .store import Store
 
@@ -70,8 +70,7 @@ class OpenAIAgent(Agent):
                     content, is_error = "KB_ERROR: tham số công cụ không hợp lệ (JSON lỗi).", True
                 else:
                     content, is_error = self._execute(conv_key, channel, tc.function.name, args)
-                    if tc.function.name == "handoff_to_human" and not is_error \
-                            and args.get("reason_code") not in NO_PAUSE_REASONS:
+                    if not is_error and self._should_pause(tc.function.name, args):
                         handed_off = True
                 messages.append({"role": "tool", "tool_call_id": tc.id, "content": content})
 

@@ -44,6 +44,10 @@ class Store:
         self._lock = threading.Lock()
         with self._lock:
             self._db.executescript(_SCHEMA)
+            cols = {r["name"] for r in self._db.execute("PRAGMA table_info(handoffs)")}
+            if "details" not in cols:  # nâng cấp cơ sở dữ liệu cũ
+                self._db.execute("ALTER TABLE handoffs ADD COLUMN details TEXT")
+                self._db.commit()
 
     # ---------- hội thoại ----------
     def load_messages(self, conv_key: str) -> list:
@@ -93,11 +97,11 @@ class Store:
         return bool(row) and row["paused_until"] > time.time()
 
     # ---------- chuyển giao ----------
-    def add_handoff(self, conv_key: str, channel: str, data: dict) -> int:
+    def add_handoff(self, conv_key: str, channel: str, data: dict, details: dict | None = None) -> int:
         with self._lock:
             cur = self._db.execute(
                 """INSERT INTO handoffs (conv_key, channel, reason_code, priority, customer_phone,
-                   booking_code, summary, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                   booking_code, summary, created_at, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     conv_key,
                     channel,
@@ -107,6 +111,7 @@ class Store:
                     data.get("booking_code"),
                     data.get("summary", ""),
                     time.time(),
+                    json.dumps(details, ensure_ascii=False) if details else None,
                 ),
             )
             self._db.commit()
@@ -118,7 +123,12 @@ class Store:
             sql += " WHERE resolved=0"
         with self._lock:
             rows = self._db.execute(sql + " ORDER BY created_at DESC LIMIT 200").fetchall()
-        return [dict(r) for r in rows]
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["details"] = json.loads(d["details"]) if d.get("details") else None
+            out.append(d)
+        return out
 
     # ---------- chống xử lý trùng sự kiện webhook ----------
     def first_time_seen(self, event_id: str) -> bool:
