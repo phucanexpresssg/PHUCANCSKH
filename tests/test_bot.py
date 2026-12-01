@@ -342,3 +342,98 @@ def test_zalo_domain_verification(monkeypatch):
     assert 'content="ABC123"' in c.get("/").text
     assert 'content="ABC123"' in c.get("/zalo_verifierABC123.html").text
     assert c.get("/zalo_verifierXYZ.html").status_code == 404
+
+
+# ---------------- Bản chạy bằng OpenAI ----------------
+from types import SimpleNamespace as NS
+
+
+def oa_text(t, finish="stop"):
+    return NS(choices=[NS(finish_reason=finish, message=NS(content=t, tool_calls=None, refusal=None))])
+
+
+def oa_tool(name, args, tid="call_1"):
+    tc = NS(id=tid, type="function", function=NS(name=name, arguments=json.dumps(args, ensure_ascii=False)))
+    return NS(choices=[NS(finish_reason="tool_calls", message=NS(content=None, tool_calls=[tc], refusal=None))])
+
+
+class FakeOpenAI:
+    def __init__(self, script):
+        self.script, self.calls = list(script), []
+        outer = self
+
+        class _Completions:
+            def create(self, **kw):
+                outer.calls.append(json.loads(json.dumps(kw["messages"])))
+                return outer.script.pop(0)
+
+        self.chat = NS(completions=_Completions())
+
+
+def test_openai_agent_kb_and_handoff(store):
+    from app.agent_openai import OpenAIAgent
+    client = FakeOpenAI([
+        oa_tool("query_knowledge_base", {"category": "TICKET_BOOKING", "question": "giá vé"}),
+        oa_text("Dạ xe 32 giường 330.000đ ạ."),
+        oa_tool("handoff_to_human", {"reason_code": "BOOKING_REQUEST", "priority": "NORMAL",
+                                     "customer_phone": "0901234567", "booking_code": "", "summary": "Đặt 1 vé"}),
+        oa_text("Dạ em đã chuyển điều hành ạ."),
+    ])
+    agent = OpenAIAgent(store, client)
+    assert agent.reply("zalo:O1", "ZALO_OA", "giá vé?") == "Dạ xe 32 giường 330.000đ ạ."
+    sent = client.calls[1]
+    assert sent[0]["role"] == "system"
+    assert sent[-2]["tool_calls"][0]["function"]["name"] == "query_knowledge_base"
+    assert sent[-1]["role"] == "tool" and "330.000đ" in sent[-1]["content"]
+    agent.reply("zalo:O1", "ZALO_OA", "đặt giúp em")
+    assert store.is_paused("zalo:O1")
+    # lịch sử OpenAI lưu riêng, không lẫn với lịch sử Claude
+    assert store.load_messages("zalo:O1") == [] and len(store.load_messages("openai|zalo:O1")) == 8
+
+
+def test_openai_agent_refusal_and_api_error(store):
+    import openai
+    from app.agent_openai import OpenAIAgent
+    agent = OpenAIAgent(store, FakeOpenAI([oa_text(None, finish="content_filter")]))
+    assert agent.reply("fb:O2", "FB_INBOX", "x") == MSG_SYSTEM_ERROR and store.is_paused("fb:O2")
+
+    class Boom:
+        chat = NS(completions=NS(create=lambda **kw: (_ for _ in ()).throw(
+            openai.APIConnectionError(request=__import__("httpx").Request("POST", "https://x")))))
+    agent2 = OpenAIAgent(store, Boom())
+    assert agent2.reply("fb:O3", "FB_INBOX", "x") == MSG_SYSTEM_ERROR
+
+
+def test_openai_real_sdk_request_shape(store, monkeypatch):
+    """Dùng SDK OpenAI thật với transport giả để chắc request gửi đi đúng định dạng."""
+    import httpx
+    import openai
+    from app.agent_openai import OpenAIAgent
+    monkeypatch.setattr(config, "OPENAI_MODEL", "gpt-test")
+    seen = {}
+
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        return httpx.Response(200, json={
+            "id": "c1", "object": "chat.completion", "created": 1, "model": "gpt-test",
+            "choices": [{"index": 0, "finish_reason": "stop",
+                         "message": {"role": "assistant", "content": "Dạ em chào anh/chị ạ!"}}],
+        })
+
+    client = openai.OpenAI(api_key="sk-test", http_client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert OpenAIAgent(store, client).reply("cli:O4", "FB_INBOX", "alo") == "Dạ em chào anh/chị ạ!"
+    b = seen["body"]
+    assert b["model"] == "gpt-test" and b["messages"][0]["role"] == "system"
+    fn = b["tools"][0]["function"]
+    assert fn["name"] == "query_knowledge_base" and fn["strict"] is True
+    assert fn["parameters"]["additionalProperties"] is False
+
+
+def test_create_agent_picks_provider(store, monkeypatch):
+    from app.agent import create_agent
+    from app.agent_openai import OpenAIAgent
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setattr(config, "PROVIDER", "openai")
+    assert isinstance(create_agent(store), OpenAIAgent)
+    monkeypatch.setattr(config, "PROVIDER", "claude")
+    assert type(create_agent(store)) is Agent

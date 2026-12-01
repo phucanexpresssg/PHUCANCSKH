@@ -71,7 +71,7 @@ python -m pytest -q tests
 1. Cài **Python 3.12** từ https://www.python.org/downloads/ (khi cài, **tick ô "Add python.exe to PATH"**).
 2. Trên GitHub, mở kho PHUCANCSKH, bấm **Code → Download ZIP**, giải nén vào `C:\phucan-bot`.
 3. Bấm đúp **`cai_dat.bat`**: cài thư viện và tạo file `.env`.
-4. Mở `.env` bằng Notepad, điền `ANTHROPIC_API_KEY`, `ADMIN_TOKEN` (tự đặt mật khẩu), `PHUCAN_MODEL`; lưu lại.
+4. Mở `.env` bằng Notepad, chọn AI và điền khóa: dùng ChatGPT API thì đặt `PHUCAN_PROVIDER=openai` và điền `OPENAI_API_KEY`; dùng Claude API thì để `PHUCAN_PROVIDER=claude` và điền `ANTHROPIC_API_KEY`. Đặt thêm `ADMIN_TOKEN` (tự đặt mật khẩu); lưu lại.
 5. Bấm đúp **`chat_thu.bat`** để chat thử với bot ngay trên máy (chưa cần Zalo).
 6. Bấm đúp **`chay_bot.bat`** để bật bot (giữ cửa sổ mở).
 7. Tải **cloudflared** cho Windows: https://github.com/cloudflare/cloudflared/releases/latest (file `cloudflared-windows-amd64.exe`), đổi tên thành `cloudflared.exe`, để vào `C:\phucan-bot`.

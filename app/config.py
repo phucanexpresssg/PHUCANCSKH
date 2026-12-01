@@ -11,8 +11,12 @@ def _get(name: str, default: str = "") -> str:
     return os.getenv(name, default).strip()
 
 
+# Nhà cung cấp AI: "claude" (mặc định) hoặc "openai"
+PROVIDER = _get("PHUCAN_PROVIDER", "claude").lower()
 CLAUDE_MODEL = _get("PHUCAN_MODEL", "claude-opus-5-5")
 CLAUDE_EFFORT = _get("PHUCAN_EFFORT", "low")
+# Model OpenAI (khi PHUCAN_PROVIDER=openai). Đổi sang model tài khoản OpenAI của nhà xe dùng được.
+OPENAI_MODEL = _get("PHUCAN_OPENAI_MODEL", "gpt-5-mini")
 
 FB_PAGE_ID = _get("FB_PAGE_ID")
 FB_PAGE_ACCESS_TOKEN = _get("FB_PAGE_ACCESS_TOKEN")

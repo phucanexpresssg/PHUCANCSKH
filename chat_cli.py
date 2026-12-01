@@ -11,27 +11,31 @@ import sys
 import uuid
 
 from app import config
-from app.agent import Agent
+from app.agent import create_agent
 from app.store import Store
 
 
 def check_setup() -> bool:
-    key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+    if config.PROVIDER == "openai":
+        key_name, prefix, model = "OPENAI_API_KEY", "sk-", config.OPENAI_MODEL
+    else:
+        key_name, prefix, model = "ANTHROPIC_API_KEY", "sk-ant-", config.CLAUDE_MODEL
+    key = os.getenv(key_name, "").strip()
     if not key:
         if not (config.ROOT / ".env").exists():
             print("LỖI: không tìm thấy file .env trong thư mục", config.ROOT)
             if (config.ROOT / ".env.txt").exists():
                 print("Notepad đã lưu nhầm thành .env.txt. Hãy đổi tên file đó thành .env (bỏ đuôi .txt).")
             else:
-                print("Hãy chạy cai_dat.bat để tạo file .env, rồi điền ANTHROPIC_API_KEY.")
+                print(f"Hãy chạy cai_dat.bat để tạo file .env, rồi điền {key_name}.")
             return False
-        print("LỖI: chưa có khóa Claude API. Mở file .env bằng Notepad, điền vào dòng")
-        print("ANTHROPIC_API_KEY=sk-ant-...   (dán liền sau dấu =, không có dấu cách, không có ngoặc kép)")
+        print(f"LỖI: chưa có khóa API. Mở file .env bằng Notepad, điền vào dòng")
+        print(f"{key_name}={prefix}...   (dán liền sau dấu =, không có dấu cách, không có ngoặc kép)")
         print("rồi bấm Ctrl+S để lưu và chạy lại.")
         return False
-    if not key.startswith("sk-ant-"):
-        print("CẢNH BÁO: khóa API thường bắt đầu bằng 'sk-ant-'. Kiểm tra lại đã dán đúng khóa chưa.")
-    print(f"Model: {config.CLAUDE_MODEL} | Khóa API: {key[:10]}...{key[-4:]}")
+    if not key.startswith(prefix):
+        print(f"CẢNH BÁO: khóa {key_name} thường bắt đầu bằng '{prefix}'. Kiểm tra lại đã dán đúng khóa chưa.")
+    print(f"AI: {config.PROVIDER} | Model: {model} | Khóa API: {key[:8]}...{key[-4:]}")
     return True
 
 
@@ -40,7 +44,7 @@ def main() -> None:
         return
     channel = sys.argv[1] if len(sys.argv) > 1 else "FB_INBOX"
     store = Store("data/chat_cli.db")
-    agent = Agent(store)
+    agent = create_agent(store)
     conv = f"cli:{uuid.uuid4().hex[:8]}"
     print(f"Kênh giả lập: {channel}. Gõ /moi để đổi khách, /thoat để thoát.\n")
     while True:

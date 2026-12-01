@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import config, confirm, payment
-from .agent import Agent
+from .agent import Agent, create_agent
 from .notify import notify_staff
 from .channels import facebook, zalo
 from .store import Store
@@ -30,7 +30,7 @@ zalo_client = zalo.ZaloClient(store)
 def get_agent() -> Agent:
     global _agent
     if _agent is None:
-        _agent = Agent(store)
+        _agent = create_agent(store)
     return _agent
 
 

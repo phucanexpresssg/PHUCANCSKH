@@ -98,10 +98,18 @@ class _Refused(Exception):
 
 
 class Agent:
+    """Trợ lý chạy bằng Claude API (mặc định)."""
+
+    API_ERRORS: tuple = (anthropic.APIError,)
+    HISTORY_PREFIX = ""  # lịch sử hội thoại của mỗi nhà cung cấp AI lưu riêng (định dạng khác nhau)
+
     def __init__(self, store: Store, client=None):
         self.store = store
         self.client = client or anthropic.Anthropic()
         self._locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
+
+    def _history_key(self, conv_key: str) -> str:
+        return self.HISTORY_PREFIX + conv_key
 
     # ------------------------------------------------------------------
     def reply(self, conv_key: str, channel: str, text: str) -> str | None:
@@ -109,13 +117,13 @@ class Agent:
         with self._locks[conv_key]:  # mỗi khách xử lý tuần tự, tránh ghi đè lịch sử
             if self.store.is_paused(conv_key):
                 return None
-            messages = self.store.load_messages(conv_key)
+            messages = self.store.load_messages(self._history_key(conv_key))
             today = dt.datetime.now(VN_TZ).strftime("%Y-%m-%d")
             messages.append({"role": "user", "content": f"[Kênh: {channel} | Hôm nay: {today}]\n{text}"})
             handed_off = False
             try:
                 answer, handed_off = self._run(conv_key, channel, messages)
-            except (anthropic.APIError, _Refused) as e:
+            except (*self.API_ERRORS, _Refused) as e:
                 # Không lưu lượt dở dang vào lịch sử; chuyển người thật và tạm dừng bot với khách này.
                 log.exception("Không trả lời được: %r", e)
                 self._handoff(conv_key, channel, {
@@ -125,7 +133,7 @@ class Agent:
                 })
                 self.store.pause(conv_key)
                 return MSG_SYSTEM_ERROR
-            self.store.save_messages(conv_key, messages)
+            self.store.save_messages(self._history_key(conv_key), messages)
             if handed_off:
                 self.store.pause(conv_key)
             return answer
@@ -202,6 +210,14 @@ class Agent:
         hid = self.store.add_handoff(conv_key, channel, data)
         notify_staff(format_handoff(hid, conv_key, channel, data))
         return hid
+
+
+def create_agent(store: Store) -> "Agent":
+    """Chọn trợ lý theo PHUCAN_PROVIDER: 'claude' (mặc định) hoặc 'openai'."""
+    if config.PROVIDER == "openai":
+        from .agent_openai import OpenAIAgent
+        return OpenAIAgent(store)
+    return Agent(store)
 
 
 def _text_of(response) -> str:
