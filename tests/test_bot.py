@@ -340,6 +340,7 @@ def test_zalo_domain_verification(monkeypatch):
     assert c.get("/zalo_verifierABC123.html").status_code == 404
     monkeypatch.setattr(config, "ZALO_SITE_VERIFICATION", "ABC123")
     assert 'content="ABC123"' in c.get("/").text
+    assert '<meta name="zalo-platform-site-verification" content="ABC123"' in c.get("/").text
     assert 'content="ABC123"' in c.get("/zalo_verifierABC123.html").text
     assert c.get("/zalo_verifierXYZ.html").status_code == 404
 
@@ -577,3 +578,15 @@ def test_check_receiver_cases():
     wrong = check_receiver({"receiver": "TRAN VAN B", "receiver_account": "123456789", "receiver_bank": "ACB"})
     assert wrong[0] == "SAI" and "tên người nhận" in wrong[1] and "0978253953" in wrong[1]
     assert check_receiver({"receiver": "", "receiver_account": "", "receiver_bank": ""})[0] == "KHONG_RO"
+
+
+def test_zalo_verifier_file_from_static(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    import app.main as main
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    (tmp_path / "static").mkdir()
+    (tmp_path / "static" / "zalo_verifierXYZ789.html").write_text("<html>noi dung tu Zalo</html>", encoding="utf-8")
+    c = TestClient(main.app)
+    r = c.get("/zalo_verifierXYZ789.html")
+    assert r.status_code == 200 and "noi dung tu Zalo" in r.text
+    assert c.get("/zalo_verifier..%2Fsecret.html").status_code == 404

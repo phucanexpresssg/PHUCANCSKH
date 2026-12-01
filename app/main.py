@@ -36,7 +36,11 @@ def get_agent() -> Agent:
 
 def _zalo_meta() -> str:
     code = config.ZALO_SITE_VERIFICATION
-    return f'<meta property="zalo-platform-site-verification" content="{code}" />' if code else ""
+    if not code:
+        return ""
+    # Zalo yêu cầu thuộc tính name=; thêm cả property= để chắc chắn công cụ đọc nào cũng nhận.
+    return (f'<meta name="zalo-platform-site-verification" content="{code}" />'
+            f'<meta property="zalo-platform-site-verification" content="{code}" />')
 
 
 @app.get("/")
@@ -50,7 +54,16 @@ def home():
 
 @app.get("/zalo_verifier{code}.html")
 def zalo_verifier_file(code: str):
-    """File xác thực tên miền của Zalo (cách 'tải file HTML lên thư mục gốc')."""
+    """File xác thực tên miền của Zalo (cách 'tải tệp HTML lên trang web').
+
+    Ưu tiên phục vụ đúng file tải về từ Zalo nếu đã chép vào thư mục static/;
+    nếu không có file, tự tạo nội dung chứa thẻ meta từ ZALO_SITE_VERIFICATION.
+    """
+    if not code.replace("-", "").replace("_", "").isalnum():
+        raise HTTPException(404)
+    file = config.ROOT / "static" / f"zalo_verifier{code}.html"
+    if file.exists():
+        return FileResponse(file, media_type="text/html")
     if not config.ZALO_SITE_VERIFICATION or code != config.ZALO_SITE_VERIFICATION:
         raise HTTPException(404)
     return HTMLResponse(f"<!doctype html><html><head>{_zalo_meta()}</head><body>"
