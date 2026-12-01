@@ -9,6 +9,11 @@ Hướng dẫn cho trợ lý:
 - Khách ở nơi không có trong danh sách: nói rõ nhà xe chỉ đón tại các điểm cố định, gợi ý khách ra điểm gần nhất trong danh sách nếu rõ ràng; không chắc điểm nào gần thì chuyển điều hành.
 - Các tuyến (và chiều ngược lại): Sài Gòn ⇄ Ninh Hòa, Vũng Tàu ⇄ Ninh Hòa. Các đoạn bên dưới là điểm đón trên đường đi của 2 tuyến này.
 
+## Điểm trả khách
+- Khách muốn xuống ở đâu thì BÁO TÀI XẾ KHI LÊN XE.
+- Ở Sài Gòn, xe thường trả khách tại bãi xe (264 Mai Chí Thọ hoặc bãi Hồng Đức 368 Mai Chí Thọ, Q2 cũ) và văn phòng Quận 1 (171 Nguyễn Cư Trinh, P. Cầu Ông Lãnh).
+- Điểm trả ở Vũng Tàu hoặc nơi khác dọc đường: khách báo tài xế khi lên xe; cần chắc chắn trước thì chuyển điều hành xác nhận.
+
 ## Chiều Sài Gòn → Nha Trang – Ninh Hòa
 
 ### Giờ có mặt khi lên xe ở Sài Gòn
