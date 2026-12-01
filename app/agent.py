@@ -100,8 +100,9 @@ TOOLS = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "customer_name": {"type": "string", "description": "Họ tên khách."},
-                "customer_phone": {"type": "string", "description": "SĐT đặt vé."},
+                "customer_name": {"type": "string", "description": "Họ tên khách (bắt buộc)."},
+                "birth_year": {"type": "string", "description": "Năm sinh của khách, ví dụ '1990' (bắt buộc)."},
+                "customer_phone": {"type": "string", "description": "SĐT đặt vé (bắt buộc)."},
                 "route": {"type": "string", "description": "Chiều đi, ví dụ 'Sài Gòn → Nha Trang', 'Ninh Hòa → Vũng Tàu'."},
                 "travel_date": {"type": "string", "description": "Ngày đi dạng DD/MM/YYYY."},
                 "departure_time": {"type": "string", "description": "Giờ chuyến khách muốn, ví dụ '20h00' hoặc 'tối'."},
@@ -120,7 +121,7 @@ TOOLS = [
                 "notes": {"type": "string", "description": "Ghi chú thêm (hành lý nhiều, gửi kèm xe máy...)."},
             },
             "required": [
-                "customer_name", "customer_phone", "route", "travel_date", "departure_time", "vehicle_type",
+                "customer_name", "birth_year", "customer_phone", "route", "travel_date", "departure_time", "vehicle_type",
                 "rooms", "adults", "children", "pickup_point", "dropoff_point", "estimated_price",
                 "is_tet_deposit", "invoice_needed", "notes",
             ],
@@ -269,8 +270,11 @@ class Agent:
 
 def booking_summary(b: dict) -> str:
     people = f"{b.get('adults') or '?'} người lớn" + (f", {b['children']}" if b.get("children") else "")
+    who = " ".join(x for x in (b.get("customer_name", ""), f"({b['birth_year']})" if b.get("birth_year") else "",
+                               b.get("customer_phone", "")) if x)
     parts = [
-        f"Đặt vé {b.get('route', '')}",
+        f"Khách {who}" if who else "",
+        f"đặt vé {b.get('route', '')}",
         f"ngày {b.get('travel_date', '')} {b.get('departure_time', '')}".strip(),
         b.get("vehicle_type", ""),
         people,

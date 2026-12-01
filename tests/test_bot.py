@@ -456,7 +456,7 @@ def test_polite_prefix_in_fixed_messages():
 
 # ---------------- Phiếu đặt vé ----------------
 BOOKING = {
-    "customer_name": "Nguyễn Văn A", "customer_phone": "0901234567", "route": "Sài Gòn → Nha Trang",
+    "customer_name": "Nguyễn Văn A", "birth_year": "1990", "customer_phone": "0901234567", "route": "Sài Gòn → Nha Trang",
     "travel_date": "31/12/2026", "departure_time": "20h00", "vehicle_type": "Xe VIP - phòng đôi",
     "rooms": "1", "adults": "2", "children": "", "pickup_point": "Ngã 4 Thủ Đức",
     "dropoff_point": "", "estimated_price": "700.000đ", "is_tet_deposit": False,
@@ -476,6 +476,7 @@ def test_booking_request_creates_ticket_and_pauses(store, monkeypatch):
     assert h["reason_code"] == "BOOKING_REQUEST" and h["details"]["pickup_point"] == "Ngã 4 Thủ Đức"
     assert "Sài Gòn → Nha Trang" in h["summary"] and "2 người lớn" in h["summary"]
     assert "📋 PHIẾU ĐẶT VÉ" in alerts[0] and "Loại xe: Xe VIP - phòng đôi" in alerts[0]
+    assert "Năm sinh: 1990" in alerts[0] and "Nguyễn Văn A (1990) 0901234567" in h["summary"]
     assert "Cọc Tết" not in alerts[0]  # trường False không hiện
     assert "CHƯA được xác nhận" in client.calls[1][-1]["content"][0]["content"]
 
@@ -501,3 +502,78 @@ def test_old_database_is_upgraded(tmp_path):
     assert s.list_handoffs()[0]["details"] is None
     s.add_handoff("fb:2", "FB_INBOX", {"reason_code": "BOOKING_REQUEST", "summary": "mới"}, {"route": "x"})
     assert s.list_handoffs()[0]["details"] == {"route": "x"}
+
+
+# ---------------- Đọc ảnh chuyển khoản ----------------
+def test_receipt_note_and_json_parsing():
+    from app import receipt
+    assert receipt.note_from({"time": "09:35", "date": "30/11/2026"}) == "MB_09:35 30/11/2026"
+    assert receipt.note_from({"time": "", "date": ""}) == ""
+    assert receipt._parse_json('Kết quả: {"is_receipt": true, "amount": "700.000đ"} xong')["amount"] == "700.000đ"
+    assert receipt._parse_json("không phải json") is None
+
+
+def test_read_receipt_with_fake_model(monkeypatch):
+    from app import receipt
+    monkeypatch.setattr(receipt, "download", lambda url: (b"img", "image/jpeg"))
+    monkeypatch.setattr(config, "PROVIDER", "openai")
+    monkeypatch.setattr(receipt, "_ask_openai", lambda d, m: json.dumps({
+        "is_receipt": True, "amount": "700.000đ", "time": "09:35", "date": "30/11/2026",
+        "content": "0901234567", "receiver": "NGUYEN THI PHUONG DUNG", "receiver_account": "0978253953",
+        "receiver_bank": "MB Bank", "bank": "Vietcombank"}))
+    info = receipt.read_receipt("https://x/img.jpg")
+    assert info["note"] == "MB_09:35 30/11/2026" and info["content"] == "0901234567"
+    assert info["account_check"] == "OK"
+    monkeypatch.setattr(receipt, "_ask_openai", lambda d, m: '{"is_receipt": false}')
+    assert receipt.read_receipt("https://x/img.jpg") is None
+
+
+def test_receipt_image_flow_zalo(monkeypatch, tmp_path):
+    import app.main as main
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "r.db")))
+    monkeypatch.setattr(main, "_agent", Agent(main.store, FakeClient([])))  # không được gọi tới AI
+    monkeypatch.setattr(main.receipt, "read_receipt", lambda url: {
+        "amount": "700.000đ", "time": "09:35", "date": "30/11/2026", "content": "0901234567",
+        "receiver": "", "receiver_account": "", "receiver_bank": "", "bank": "MB",
+        "note": "MB_09:35 30/11/2026", "account_check": "SAI",
+        "account_check_text": "⚠️ KHÔNG KHỚP tài khoản nhà xe: số tài khoản."})
+    alerts, sent = [], []
+    monkeypatch.setattr(main, "notify_staff", lambda t: alerts.append(t))
+    monkeypatch.setattr(main.zalo_client, "send_text", lambda u, t: sent.append((u, t)))
+    ev = zalo.parse_events({"event_name": "user_send_image", "sender": {"id": "Z5"},
+                            "message": {"msg_id": "i5", "attachments": [{"payload": {"url": "https://x/a.jpg"}}]}})[0]
+    assert ev["image_url"] == "https://x/a.jpg"
+    main.handle_zalo_event(ev)
+    assert sent == [("Z5", main.RECEIPT_ACK)]
+    assert "📝 Ghi chú vé: MB_09:35 30/11/2026" in alerts[0] and "Số tiền: 700.000đ" in alerts[0]
+    h = main.store.list_handoffs()[0]
+    assert h["reason_code"] == "PAYMENT_PROOF" and h["details"]["note"] == "MB_09:35 30/11/2026"
+    assert h["priority"] == "URGENT" and h["summary"].startswith("⚠️ SAI TÀI KHOẢN NHẬN")
+    assert "⚠️ KHÔNG KHỚP" in alerts[0]
+    assert main.store.is_paused("zalo:Z5")
+
+
+def test_non_receipt_image_falls_back(monkeypatch, tmp_path):
+    import app.main as main
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "n.db")))
+    monkeypatch.setattr(main, "_agent", Agent(main.store, FakeClient([text("Dạ em xem ảnh rồi ạ.")])))
+    monkeypatch.setattr(main.receipt, "read_receipt", lambda url: None)
+    sent = []
+    monkeypatch.setattr(facebook, "send_message", lambda u, t: sent.append(t))
+    payload = {"object": "page", "entry": [{"messaging": [{"sender": {"id": "U7"}, "recipient": {"id": "P"},
+               "message": {"mid": "m7", "attachments": [{"type": "image", "payload": {"url": "https://x/b.jpg"}}]}}]}]}
+    ev = facebook.parse_events(payload)[0]
+    assert ev["image_url"] == "https://x/b.jpg"
+    main.handle_fb_event(ev)
+    assert sent == ["Dạ em xem ảnh rồi ạ."]
+
+
+def test_check_receiver_cases():
+    from app.receipt import check_receiver
+    ok = check_receiver({"receiver": "Nguyễn Thị Phương Dung", "receiver_account": "0978 253 953", "receiver_bank": "MBBank"})
+    assert ok[0] == "OK"
+    masked = check_receiver({"receiver": "NGUYEN THI PHUONG DUNG", "receiver_account": "****3953", "receiver_bank": ""})
+    assert masked[0] == "OK"
+    wrong = check_receiver({"receiver": "TRAN VAN B", "receiver_account": "123456789", "receiver_bank": "ACB"})
+    assert wrong[0] == "SAI" and "tên người nhận" in wrong[1] and "0978253953" in wrong[1]
+    assert check_receiver({"receiver": "", "receiver_account": "", "receiver_bank": ""})[0] == "KHONG_RO"

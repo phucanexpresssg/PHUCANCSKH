@@ -36,6 +36,10 @@ TELEGRAM_BOT_TOKEN = _get("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_ID = _get("TELEGRAM_CHAT_ID")
 
 ADMIN_TOKEN = _get("ADMIN_TOKEN")
+# Tài khoản nhận tiền của nhà xe, dùng để đối chiếu ảnh chuyển khoản khách gửi
+PAYMENT_BANK = _get("PAYMENT_BANK", "MB")
+PAYMENT_ACCOUNT_NAME = _get("PAYMENT_ACCOUNT_NAME", "NGUYEN THI PHUONG DUNG")
+PAYMENT_ACCOUNT_NUMBER = _get("PAYMENT_ACCOUNT_NUMBER", "0978253953")
 # Địa chỉ công khai của máy chủ bot, ví dụ https://bot.phucanexpress.vn (để gửi ảnh cho khách)
 PUBLIC_BASE_URL = _get("PUBLIC_BASE_URL")
 HANDOFF_PAUSE_HOURS = float(_get("HANDOFF_PAUSE_HOURS", "12"))

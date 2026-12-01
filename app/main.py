@@ -11,9 +11,9 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, confirm, payment
+from . import config, confirm, payment, receipt
 from .agent import Agent, create_agent
-from .notify import notify_staff
+from .notify import format_handoff, notify_staff
 from .channels import facebook, zalo
 from .store import Store
 
@@ -86,11 +86,15 @@ async def fb_webhook(request: Request, background: BackgroundTasks,
 def handle_fb_event(ev: dict) -> None:
     try:
         if ev["type"] == "message":
-            answer = get_agent().reply(f"fb:{ev['user_id']}", "FB_INBOX", ev["text"])
+            conv = f"fb:{ev['user_id']}"
+            if ev.get("is_image") and handle_receipt(conv, "FB_INBOX", ev.get("image_url", ""),
+                                                     lambda t: facebook.send_message(ev["user_id"], t)):
+                return
+            answer = get_agent().reply(conv, "FB_INBOX", ev["text"])
             if answer:
                 facebook.send_message(ev["user_id"], answer)
             elif ev.get("is_image"):
-                notify_image(f"fb:{ev['user_id']}")
+                notify_image(conv)
         elif ev["type"] == "comment":
             facebook.reply_comment(ev["comment_id"], facebook.safe_public_text())
             # Phần tư vấn chi tiết gửi qua tin nhắn riêng.
@@ -102,6 +106,39 @@ def handle_fb_event(ev: dict) -> None:
                 facebook.send_private_reply(ev["comment_id"], answer)
     except Exception:
         log.exception("Lỗi xử lý sự kiện Facebook %s", ev.get("event_id"))
+
+
+RECEIPT_ACK = "Dạ em đã nhận ảnh chuyển khoản của anh/chị. Bên em kiểm tra và xác nhận vé ngay ạ."
+
+
+def handle_receipt(conv_key: str, channel: str, image_url: str, send) -> bool:
+    """Ảnh là biên lai chuyển khoản => tạo ghi chú MB_..., báo điều hành, trả lời khách. Trả về True nếu đã xử lý."""
+    if not image_url:
+        return False
+    info = receipt.read_receipt(image_url)
+    if not info:
+        return False
+    summary = "Khách gửi ảnh chuyển khoản" + (f" {info['amount']}" if info["amount"] else "") + \
+        (f" lúc {info['time']} {info['date']}".rstrip() if info["time"] or info["date"] else "") + \
+        ". KIỂM TRA TIỀN ĐÃ VÀO TÀI KHOẢN trước khi xác nhận vé."
+    if info["account_check"] == "SAI":
+        summary = "⚠️ SAI TÀI KHOẢN NHẬN. " + summary
+    data = {"reason_code": "PAYMENT_PROOF", "priority": "URGENT" if info["account_check"] == "SAI" else "HIGH",
+            "summary": summary}
+    hid = store.add_handoff(conv_key, channel, data, info)
+    lines = [format_handoff(hid, conv_key, channel, data)]
+    lines.append(info["account_check_text"])
+    for label, key in (("Số tiền", "amount"), ("Thời gian GD", "time"), ("Ngày GD", "date"),
+                       ("Nội dung CK", "content"), ("Người nhận", "receiver"), ("STK nhận", "receiver_account"),
+                       ("NH nhận", "receiver_bank"), ("NH chuyển", "bank")):
+        if info.get(key):
+            lines.append(f"{label}: {info[key]}")
+    if info["note"]:
+        lines.append(f"📝 Ghi chú vé: {info['note']}")
+    notify_staff("\n".join(lines))
+    store.pause(conv_key)
+    send(RECEIPT_ACK)
+    return True
 
 
 def notify_image(conv_key: str) -> None:
@@ -124,11 +161,15 @@ async def zalo_webhook(request: Request, background: BackgroundTasks,
 
 def handle_zalo_event(ev: dict) -> None:
     try:
-        answer = get_agent().reply(f"zalo:{ev['user_id']}", "ZALO_OA", ev["text"])
+        conv = f"zalo:{ev['user_id']}"
+        if ev.get("is_image") and handle_receipt(conv, "ZALO_OA", ev.get("image_url", ""),
+                                                 lambda t: zalo_client.send_text(ev["user_id"], t)):
+            return
+        answer = get_agent().reply(conv, "ZALO_OA", ev["text"])
         if answer:
             zalo_client.send_text(ev["user_id"], answer)
         elif ev.get("is_image"):
-            notify_image(f"zalo:{ev['user_id']}")
+            notify_image(conv)
     except Exception:
         log.exception("Lỗi xử lý sự kiện Zalo %s", ev.get("event_id"))
 

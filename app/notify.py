@@ -18,11 +18,12 @@ REASON_LABELS = {
     "CUSTOMER_REQUEST": "Khách muốn gặp người thật",
     "OUT_OF_SCOPE": "Ngoài phạm vi",
     "INVOICE_REQUEST": "Xuất hóa đơn",
+    "PAYMENT_PROOF": "Ảnh chuyển khoản",
 }
 
 
 BOOKING_LABELS = [
-    ("customer_name", "Họ tên"), ("customer_phone", "SĐT"), ("route", "Chiều đi"),
+    ("customer_name", "Họ tên"), ("birth_year", "Năm sinh"), ("customer_phone", "SĐT"), ("route", "Chiều đi"),
     ("travel_date", "Ngày đi"), ("departure_time", "Giờ chuyến"), ("vehicle_type", "Loại xe"),
     ("rooms", "Số phòng/giường"), ("adults", "Người lớn"), ("children", "Trẻ em"),
     ("pickup_point", "Điểm đón"), ("dropoff_point", "Điểm trả"), ("estimated_price", "Giá tạm tính"),

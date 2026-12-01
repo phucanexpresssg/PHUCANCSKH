@@ -38,6 +38,14 @@ def verify_signature(raw_body: bytes, header: str | None) -> bool:
     return hmac.compare_digest(expected, header.removeprefix("mac="))
 
 
+def _first_attachment_url(msg: dict) -> str:
+    for a in msg.get("attachments") or []:
+        url = (a.get("payload") or {}).get("url")
+        if url:
+            return url
+    return ""
+
+
 def parse_events(payload: dict) -> list[dict]:
     name = payload.get("event_name")
     sender = (payload.get("sender") or {}).get("id")
@@ -51,6 +59,7 @@ def parse_events(payload: dict) -> list[dict]:
             "user_id": sender,
             "text": "(Khách gửi một hình ảnh, không có chữ. Có thể là ảnh chụp chuyển khoản.)",
             "is_image": True,
+            "image_url": _first_attachment_url(msg),
         }]
     if name in {"user_send_file", "user_send_sticker", "user_send_audio"} and sender:
         return [{

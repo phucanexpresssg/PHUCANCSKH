@@ -105,7 +105,7 @@
     <div class="info contact"></div>
     <div class="summary"></div>
     <div class="booking" hidden>
-      <h3>📋 Phiếu đặt vé <button class="btn-ghost a-copy-booking">Sao chép phiếu</button></h3>
+      <h3><span class="b-title">📋 Phiếu đặt vé</span> <button class="btn-ghost a-copy-booking">Sao chép</button></h3>
       <dl></dl>
     </div>
     <div class="grid">
@@ -132,16 +132,23 @@
     COMPLAINT: "Khiếu nại", CARGO_INCIDENT: "Sự cố hàng hóa", GROUP_BOOKING: "Đặt đoàn",
     LAST_MINUTE: "Sát giờ chạy", BOOKING_REQUEST: "Đặt vé", API_ERROR: "Lỗi hệ thống",
     CUSTOMER_REQUEST: "Gặp người thật", OUT_OF_SCOPE: "Ngoài phạm vi", INVOICE_REQUEST: "Xuất hóa đơn",
+    PAYMENT_PROOF: "Ảnh chuyển khoản",
   };
   const BOOKING_LABELS = [
-    ["customer_name", "Họ tên"], ["customer_phone", "SĐT"], ["route", "Chiều đi"],
+    ["customer_name", "Họ tên"], ["birth_year", "Năm sinh"], ["customer_phone", "SĐT"], ["route", "Chiều đi"],
     ["travel_date", "Ngày đi"], ["departure_time", "Giờ chuyến"], ["vehicle_type", "Loại xe"],
     ["rooms", "Số phòng/giường"], ["adults", "Người lớn"], ["children", "Trẻ em"],
     ["pickup_point", "Điểm đón"], ["dropoff_point", "Điểm trả"], ["estimated_price", "Giá tạm tính"],
     ["is_tet_deposit", "Cọc Tết"], ["invoice_needed", "Xuất hóa đơn"], ["notes", "Ghi chú"],
   ];
-  function bookingRows(d) {
-    return BOOKING_LABELS.map(([k, label]) => {
+  const RECEIPT_LABELS = [
+    ["account_check_text", "Tài khoản nhận"],
+    ["amount", "Số tiền"], ["time", "Giờ giao dịch"], ["date", "Ngày giao dịch"], ["content", "Nội dung CK"],
+    ["receiver", "Người nhận"], ["receiver_account", "STK nhận"], ["receiver_bank", "NH nhận"],
+    ["bank", "NH chuyển"], ["note", "Ghi chú vé"],
+  ];
+  function bookingRows(d, labels = BOOKING_LABELS) {
+    return labels.map(([k, label]) => {
       let v = d[k];
       if (typeof v === "boolean") v = v ? "Có" : "";
       return [label, v];
@@ -197,7 +204,16 @@
       if (h.details) {
         const box = $(".booking", card); box.hidden = false;
         const dl = $("dl", box);
-        const rows = bookingRows(h.details);
+        const isReceipt = h.reason_code === "PAYMENT_PROOF";
+        const rows = bookingRows(h.details, isReceipt ? RECEIPT_LABELS : BOOKING_LABELS);
+        if (isReceipt) {
+          $(".b-title", box).textContent = "🧾 Thông tin đọc từ ảnh chuyển khoản (kiểm tra lại với tài khoản)";
+          const when = [h.details.time, h.details.date].filter(Boolean).join(" ");
+          if (when) $(".f-time", card).value = when;
+          if (h.details.note) {
+            const note = $(".note", card); $("code", note).textContent = h.details.note; note.style.display = "flex";
+          }
+        }
         rows.forEach(([label, v]) => {
           const dt = document.createElement("dt"); dt.textContent = label;
           const dd = document.createElement("dd"); dd.textContent = v;
@@ -208,7 +224,7 @@
           try { await navigator.clipboard.writeText(text); setMsg(card, "Đã sao chép phiếu đặt vé.", true); }
           catch (e) { setMsg(card, "Không sao chép được, hãy bôi đen để chép tay.", false); }
         };
-        if (h.details.estimated_price) {
+        if (!isReceipt && h.details.estimated_price) {
           const digits = String(h.details.estimated_price).replace(/[^0-9]/g, "");
           if (digits) $(".f-amount", card).placeholder = digits;
         }
@@ -219,6 +235,7 @@
       }
     }
     const key = () => manual ? $(".f-key", card).value.trim() : h.conv_key;
+    card.querySelectorAll("input").forEach(i => i.addEventListener("input", () => { card.dataset.dirty = "1"; }));
     const busy = (on) => card.querySelectorAll("button").forEach(b => b.disabled = on);
 
     $(".a-pay", card).onclick = async () => {
@@ -247,7 +264,7 @@
                             { tickets, no_change, transaction_time });
         const note = $(".note", card);
         $("code", note).textContent = r.ghi_chu_ve || "";
-        note.style.display = "flex";
+        note.style.display = "flex"; card.dataset.dirty = "1";
         setMsg(card, "Đã gửi tin xác nhận. Dán ghi chú vào vé trên Vexere.", true);
       } catch (e) { if (e.message !== "401") setMsg(card, "Không gửi được: " + e.message, false); }
       busy(false);
@@ -303,8 +320,7 @@
   setInterval(() => {
     const a = document.activeElement;
     const typing = a && a.tagName === "INPUT";
-    const dirty = [...document.querySelectorAll("#list .f-amount, #list .f-time")].some(i => i.value)
-      || [...document.querySelectorAll("#list .note")].some(n => n.style.display === "flex");
+    const dirty = document.querySelector("#list [data-dirty]") !== null;
     if (!$("#app").hidden && !typing && !dirty) load();
   }, 30000);
 })();
