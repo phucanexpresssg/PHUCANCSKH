@@ -4,6 +4,7 @@ Chạy:  uvicorn app.main:app --host 0.0.0.0 --port 8000
 """
 
 import hmac
+import json
 import logging
 
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
@@ -190,8 +191,16 @@ async def zalo_webhook(request: Request, background: BackgroundTasks,
                        x_zevent_signature: str | None = Header(default=None)):
     raw = await request.body()
     if not zalo.verify_signature(raw, x_zevent_signature):
-        raise HTTPException(403, "chữ ký sai")
-    for ev in zalo.parse_events(await request.json()):
+        # Luôn trả 200 để Zalo chấp nhận webhook (Zalo chỉ lưu webhook khi nhận 200),
+        # nhưng KHÔNG xử lý yêu cầu sai/thiếu chữ ký.
+        log.warning("Bỏ qua yêu cầu Zalo không hợp lệ chữ ký (header=%r, đã có ZALO_OA_SECRET: %s)",
+                    x_zevent_signature, bool(config.ZALO_OA_SECRET))
+        return {"ok": True, "ignored": True}
+    try:
+        payload = json.loads(raw or b"{}")
+    except ValueError:
+        return {"ok": True, "ignored": True}
+    for ev in zalo.parse_events(payload):
         if store.first_time_seen(ev["event_id"]):
             background.add_task(handle_zalo_event, ev)
     return {"ok": True}

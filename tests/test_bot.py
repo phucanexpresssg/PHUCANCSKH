@@ -590,3 +590,20 @@ def test_zalo_verifier_file_from_static(tmp_path, monkeypatch):
     r = c.get("/zalo_verifierXYZ789.html")
     assert r.status_code == 200 and "noi dung tu Zalo" in r.text
     assert c.get("/zalo_verifier..%2Fsecret.html").status_code == 404
+
+
+def test_zalo_webhook_bad_signature_returns_200_but_ignored(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    import app.main as main
+    monkeypatch.setattr(config, "ZALO_VERIFY_SIGNATURE", True)
+    monkeypatch.setattr(config, "ZALO_OA_SECRET", "")
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "w.db")))
+    called = []
+    monkeypatch.setattr(main, "handle_zalo_event", lambda ev: called.append(ev))
+    c = TestClient(main.app)
+    body = {"event_name": "user_send_text", "sender": {"id": "Z1"}, "message": {"msg_id": "1", "text": "hi"}}
+    r = c.post("/webhook/zalo", json=body)
+    assert r.status_code == 200 and r.json().get("ignored") is True and called == []
+    assert c.post("/webhook/zalo", content=b"", headers={"Content-Type": "application/json"}).status_code == 200
+    monkeypatch.setattr(config, "ZALO_VERIFY_SIGNATURE", False)
+    assert c.post("/webhook/zalo", json=body).status_code == 200 and len(called) == 1
