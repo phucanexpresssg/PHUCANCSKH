@@ -58,7 +58,8 @@
   .booking { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 4px 0 12px;
              background: var(--bg); }
   .booking h3 { margin: 0 0 6px; font-size: 14px; color: var(--brand); display: flex; align-items: center; gap: 8px; }
-  .booking h3 button { margin-left: auto; padding: 5px 10px; font-size: 13px; }
+  .booking h3 button { padding: 5px 10px; font-size: 13px; }
+  .booking h3 .b-title { margin-right: auto; }
   .booking dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 0; font-size: 14px; }
   .booking dt { color: var(--muted); } .booking dd { margin: 0; font-weight: 600; word-break: break-word; }
   .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
@@ -105,7 +106,9 @@
     <div class="info contact"></div>
     <div class="summary"></div>
     <div class="booking" hidden>
-      <h3><span class="b-title">📋 Phiếu đặt vé</span> <button class="btn-ghost a-copy-booking">Sao chép</button></h3>
+      <h3><span class="b-title">📋 Phiếu đặt vé</span>
+        <button class="btn-ghost a-copy-claude" hidden title="Dán vào Claude in Chrome đang mở trang Vexere">Lệnh cho Claude</button>
+        <button class="btn-ghost a-copy-booking">Sao chép</button></h3>
       <dl></dl>
     </div>
     <div class="grid">
@@ -224,6 +227,23 @@
           try { await navigator.clipboard.writeText(text); setMsg(card, "Đã sao chép phiếu đặt vé.", true); }
           catch (e) { setMsg(card, "Không sao chép được, hãy bôi đen để chép tay.", false); }
         };
+        if (!isReceipt) {
+          const btn = $(".a-copy-claude", card); btn.hidden = false;
+          btn.onclick = async () => {
+            const lines = rows.map(([l, v]) => `- ${l}: ${v}`).join("\n");
+            const prompt = `Trên tab Vexere đang mở (tôi đã đăng nhập sẵn), hãy đặt vé theo phiếu sau:
+${lines}
+
+Quy tắc bắt buộc:
+1. Chỉ thao tác trên trang quản lý bán vé Vexere của nhà xe Phúc An, không mở trang khác.
+2. Tìm đúng chuyến theo chiều đi, ngày và giờ. Nếu không có chuyến đúng giờ hoặc không còn đủ giường/phòng đúng loại xe: DỪNG LẠI và báo tôi, không tự chọn chuyến khác.
+3. Chọn đúng số giường/phòng, nhập họ tên, năm sinh, SĐT, điểm đón, ghi chú như phiếu.
+4. DỪNG LẠI TRƯỚC khi bấm nút xác nhận/lưu/đặt vé cuối cùng. Chụp màn hình, tóm tắt lại chuyến, giường đã chọn và thông tin khách để tôi kiểm tra. Chỉ bấm xác nhận khi tôi trả lời "đồng ý".
+5. Không thay đổi, hủy hay sửa bất kỳ vé nào khác.`;
+            try { await navigator.clipboard.writeText(prompt); setMsg(card, "Đã sao chép lệnh. Dán vào Claude in Chrome trên tab Vexere.", true); }
+            catch (e) { setMsg(card, "Không sao chép được.", false); }
+          };
+        }
         if (!isReceipt && h.details.estimated_price) {
           const digits = String(h.details.estimated_price).replace(/[^0-9]/g, "");
           if (digits) $(".f-amount", card).placeholder = digits;

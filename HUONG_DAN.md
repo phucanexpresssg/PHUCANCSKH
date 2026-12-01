@@ -181,6 +181,17 @@ curl -X POST -H "X-Admin-Token: <ADMIN_TOKEN>" "https://<ten-mien>/admin/pause/z
 
 Không gọi lệnh bật lại thì bot cũng tự bật lại sau `HANDOFF_PAUSE_HOURS` giờ.
 
+## Thử: để Claude in Chrome đặt vé trên Vexere (bán tự động)
+
+Bot trên máy chủ KHÔNG đăng nhập Vexere và không giữ mật khẩu. Cách thử là để Claude thao tác trên Chrome của nhân viên, có người giám sát:
+1. Trên máy văn phòng, cài tiện ích **Claude** (Claude in Chrome) cho Google Chrome, đăng nhập bằng tài khoản Claude (gói Max).
+2. Nhân viên tự đăng nhập trang quản lý bán vé Vexere trên Chrome.
+3. Trên trang `/admin`, ở phiếu đặt vé, bấm **Lệnh cho Claude** để sao chép câu lệnh.
+4. Mở khung Claude trên tab Vexere, dán câu lệnh. Claude tìm chuyến, chọn giường, nhập thông tin rồi **dừng trước bước xác nhận cuối** để nhân viên kiểm tra.
+5. Nhân viên kiểm tra đúng chuyến, đúng giường, đúng thông tin rồi trả lời "đồng ý" (hoặc tự bấm xác nhận).
+
+Khi cài tiện ích, để chế độ **hỏi trước khi thao tác** và chỉ cho phép trên trang Vexere. Đây là cách thử tạm thời; cách lâu dài là API Vexere.
+
 ## Thứ tự chạy thật đề xuất
 
 1. Điền xong kho kiến thức, chat thử bằng `chat_cli.py` khoảng 30–50 câu hỏi thật của khách cũ.
