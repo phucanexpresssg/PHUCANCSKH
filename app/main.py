@@ -20,6 +20,31 @@ from .store import Store
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("phucan")
 
+def _startup_report() -> None:
+    """In cấu hình đang dùng khi bot khởi động (không in giá trị khóa bí mật)."""
+    import os
+
+    def co(v: str) -> str:
+        return "CÓ" if v else "CHƯA CÓ"
+
+    key = os.getenv("OPENAI_API_KEY" if config.PROVIDER == "openai" else "ANTHROPIC_API_KEY", "")
+    lines = [
+        "========== CẤU HÌNH BOT PHÚC AN ==========",
+        f"Thư mục bot     : {config.ROOT}",
+        f"File .env       : {co((config.ROOT / '.env').exists())}",
+        f"AI              : {config.PROVIDER} | khóa API: {co(key)}",
+        f"PUBLIC_BASE_URL : {config.PUBLIC_BASE_URL or 'CHƯA CÓ'}",
+        f"Mã xác thực Zalo: {config.ZALO_SITE_VERIFICATION or 'CHƯA CÓ'}",
+        f"Zalo OA         : APP_ID {co(config.ZALO_APP_ID)}, OA_SECRET {co(config.ZALO_OA_SECRET)}, "
+        f"REFRESH_TOKEN {co(config.ZALO_REFRESH_TOKEN)}",
+        f"Telegram        : {co(config.TELEGRAM_BOT_TOKEN and config.TELEGRAM_CHAT_ID)}",
+        "==========================================",
+    ]
+    print("\n".join(lines), flush=True)
+
+
+_startup_report()
+
 app = FastAPI(title="Phuc An CSKH Bot")
 app.mount("/static", StaticFiles(directory=str(config.ROOT / "static")), name="static")
 store = Store()
