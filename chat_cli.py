@@ -6,14 +6,38 @@ Cách dùng:
 Gõ /moi để bắt đầu hội thoại mới, /thoat để thoát.
 """
 
+import os
 import sys
 import uuid
 
+from app import config
 from app.agent import Agent
 from app.store import Store
 
 
+def check_setup() -> bool:
+    key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+    if not key:
+        if not (config.ROOT / ".env").exists():
+            print("LỖI: không tìm thấy file .env trong thư mục", config.ROOT)
+            if (config.ROOT / ".env.txt").exists():
+                print("Notepad đã lưu nhầm thành .env.txt. Hãy đổi tên file đó thành .env (bỏ đuôi .txt).")
+            else:
+                print("Hãy chạy cai_dat.bat để tạo file .env, rồi điền ANTHROPIC_API_KEY.")
+            return False
+        print("LỖI: chưa có khóa Claude API. Mở file .env bằng Notepad, điền vào dòng")
+        print("ANTHROPIC_API_KEY=sk-ant-...   (dán liền sau dấu =, không có dấu cách, không có ngoặc kép)")
+        print("rồi bấm Ctrl+S để lưu và chạy lại.")
+        return False
+    if not key.startswith("sk-ant-"):
+        print("CẢNH BÁO: khóa API thường bắt đầu bằng 'sk-ant-'. Kiểm tra lại đã dán đúng khóa chưa.")
+    print(f"Model: {config.CLAUDE_MODEL} | Khóa API: {key[:10]}...{key[-4:]}")
+    return True
+
+
 def main() -> None:
+    if not check_setup():
+        return
     channel = sys.argv[1] if len(sys.argv) > 1 else "FB_INBOX"
     store = Store("data/chat_cli.db")
     agent = Agent(store)
@@ -32,7 +56,12 @@ def main() -> None:
             conv = f"cli:{uuid.uuid4().hex[:8]}"
             print("--- Hội thoại mới ---\n")
             continue
-        answer = agent.reply(conv, channel, text)
+        try:
+            answer = agent.reply(conv, channel, text)
+        except Exception as e:  # hiện lỗi ngắn gọn thay vì cả trang lỗi kỹ thuật
+            print(f"\nLỖI: {type(e).__name__}: {e}\n")
+            print("Chụp màn hình dòng LỖI ở trên gửi cho người hỗ trợ kỹ thuật.\n")
+            continue
         if answer is None:
             print("Bot: (đang tạm dừng, chờ nhân viên điều hành. Gõ /moi để thử khách khác)\n")
         else:
