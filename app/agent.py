@@ -23,7 +23,7 @@ NO_PAUSE_REASONS = {"INVOICE_REQUEST"}
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"}
 
 MSG_SYSTEM_ERROR = (
-    "Dạ hệ thống bên em đang bận một chút. Em đã chuyển thông tin cho nhân viên điều hành, "
+    "Dạ thưa anh/chị, hệ thống bên em đang bận một chút. Em đã chuyển thông tin cho nhân viên điều hành, "
     "anh/chị vui lòng chờ trong giây lát sẽ có người hỗ trợ ạ."
 )
 

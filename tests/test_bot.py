@@ -444,3 +444,11 @@ def test_routes_and_fixed_pickups_only():
     assert "Sài Gòn ⇄ Ninh Hòa" in out and "Vũng Tàu ⇄ Ninh Hòa" in out
     assert "KHÔNG đón tận nhà" in out and "5–7 km" not in out and "Ngã 4 67" in out
     assert "BÁO TÀI XẾ KHI LÊN XE" in out
+
+
+def test_polite_prefix_in_fixed_messages():
+    from app.agent import MSG_SYSTEM_ERROR
+    from app.prompt import SYSTEM_PROMPT
+    assert MSG_SYSTEM_ERROR.startswith("Dạ thưa anh/chị")
+    assert all(t.startswith("Dạ thưa anh/chị") for t in facebook.PUBLIC_COMMENT_REPLIES)
+    assert '"Dạ thưa anh/chị"' in SYSTEM_PROMPT
