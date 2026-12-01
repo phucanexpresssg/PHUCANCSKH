@@ -66,6 +66,20 @@ Kiểm thử tự động (không tốn tiền API):
 python -m pytest -q tests
 ```
 
+## Bước 3b: Chạy trên máy tính Windows ở văn phòng (miễn phí, để thử)
+
+1. Cài **Python 3.12** từ https://www.python.org/downloads/ (khi cài, **tick ô "Add python.exe to PATH"**).
+2. Trên GitHub, mở kho PHUCANCSKH, bấm **Code → Download ZIP**, giải nén vào `C:\phucan-bot`.
+3. Bấm đúp **`cai_dat.bat`**: cài thư viện và tạo file `.env`.
+4. Mở `.env` bằng Notepad, điền `ANTHROPIC_API_KEY`, `ADMIN_TOKEN` (tự đặt mật khẩu), `PHUCAN_MODEL`; lưu lại.
+5. Bấm đúp **`chat_thu.bat`** để chat thử với bot ngay trên máy (chưa cần Zalo).
+6. Bấm đúp **`chay_bot.bat`** để bật bot (giữ cửa sổ mở).
+7. Tải **cloudflared** cho Windows: https://github.com/cloudflare/cloudflared/releases/latest (file `cloudflared-windows-amd64.exe`), đổi tên thành `cloudflared.exe`, để vào `C:\phucan-bot`.
+8. Bấm đúp **`mo_duong_ham.bat`**, chép địa chỉ `https://....trycloudflare.com` hiện ra, điền vào `PUBLIC_BASE_URL` trong `.env`, rồi tắt và bật lại `chay_bot.bat`.
+9. Dùng địa chỉ đó cho bước Xác thực domain và Webhook trên Zalo (Bước 6).
+
+Lưu ý: địa chỉ trycloudflare **đổi mỗi lần mở lại đường hầm**, khi đó phải cập nhật lại `PUBLIC_BASE_URL`, xác thực domain và Webhook trên Zalo. Máy phải bật suốt. Chạy ổn rồi nên chuyển sang Railway (Bước 4) hoặc gắn tên miền riêng.
+
 ## Bước 4: Thuê máy chủ có HTTPS
 
 Facebook và Zalo chỉ gửi tin tới địa chỉ **HTTPS công khai**. Chọn một trong các cách:
