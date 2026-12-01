@@ -437,3 +437,9 @@ def test_create_agent_picks_provider(store, monkeypatch):
     assert isinstance(create_agent(store), OpenAIAgent)
     monkeypatch.setattr(config, "PROVIDER", "claude")
     assert type(create_agent(store)) is Agent
+
+
+def test_routes_and_fixed_pickups_only():
+    out = kb.query("TICKET_BOOKING", "đón tận nhà được không")
+    assert "Sài Gòn ⇄ Ninh Hòa" in out and "Vũng Tàu ⇄ Ninh Hòa" in out
+    assert "KHÔNG đón tận nhà" in out and "5–7 km" not in out and "Ngã 4 67" in out

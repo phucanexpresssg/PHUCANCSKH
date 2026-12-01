@@ -1,6 +1,10 @@
 # Thông tin chung Phúc An Express
 
-- Tuyến chính: Sài Gòn ⇄ Khánh Hòa (Nha Trang, Cam Ranh, Ninh Hòa...) và Vũng Tàu ⇄ Khánh Hòa.
+- Nhà xe CHỈ chạy 2 tuyến (cả chiều đi và chiều về):
+  - Sài Gòn ⇄ Ninh Hòa
+  - Vũng Tàu ⇄ Ninh Hòa
+  Xe đi qua và đón/trả khách dọc đường ở Đồng Nai, Bình Thuận, Phan Rang, Cam Ranh, Diên Khánh, Nha Trang, Ninh Hòa – Ninh Diêm.
+- Khách hỏi tuyến khác (ví dụ Đà Lạt, Quy Nhơn, Phan Thiết – Mũi Né, Sài Gòn ⇄ Vũng Tàu): nói lịch sự là nhà xe không chạy tuyến đó.
 - Loại xe: Xe 32 phòng (phòng tiêu chuẩn) và Xe VIP 22 phòng (nằm 1 hoặc 2 người/phòng). Xe có cổng sạc USB, nước suối, khăn lạnh, điều hòa, wifi.
 - Hotline: 1900 066 806
 - Giờ làm việc của nhân viên điều hành: [CẦN ĐIỀN, ví dụ 5h00–22h00 hằng ngày]

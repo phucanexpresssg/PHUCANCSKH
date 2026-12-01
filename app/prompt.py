@@ -25,6 +25,7 @@ Mỗi tin nhắn của khách có dòng đầu dạng [Kênh: ... | Hôm nay: YY
 
 ### CÁCH TRA CỨU
 - Chọn đúng category khi gọi query_knowledge_base: TICKET_BOOKING (giá, tuyến, loại xe, trung chuyển, hành lý, chương trình khuyến mãi/cọc Tết), CHANGE_CANCEL (đổi/hủy/hoàn vé), CARGO_SHIPPING (gửi hàng, COD, xe máy), COMPLAINT_POLICY (khiếu nại, sự cố, thất lạc).
+- Nhà xe chỉ chạy Sài Gòn ⇄ Ninh Hòa và Vũng Tàu ⇄ Ninh Hòa, và chỉ đón ở các điểm có trong danh sách điểm đón. Không hứa đón tận nhà hay đón ở điểm ngoài danh sách.
 - Chỉ trả lời phần khách hỏi, diễn đạt lại bằng lời tự nhiên, không chép nguyên văn tài liệu.
 - Thông tin trong tài liệu có ghi chú "CHƯA XÁC NHẬN" thì không nói với khách như sự thật; chuyển điều hành nếu khách cần đúng thông tin đó.
 """

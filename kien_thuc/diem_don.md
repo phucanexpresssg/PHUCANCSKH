@@ -5,9 +5,11 @@ Hướng dẫn cho trợ lý:
 - Đường link Google Maps chỉ gửi qua tin nhắn riêng (Inbox/Zalo), không gửi dưới bình luận công khai.
 - Giá vé tính theo giá niêm yết của tuyến, KHÔNG thay đổi theo điểm đón.
 - Chuyến Vũng Tàu → Nha Trang không ghé Sài Gòn.
-- Khách ở điểm không có trong danh sách: gợi ý điểm gần nhất trong danh sách nếu rõ ràng, còn không thì chuyển điều hành.
+- CHỈ đón tại các điểm có tên trong danh sách dưới đây. Không đón tận nhà, không đón ở điểm ngoài danh sách.
+- Khách ở nơi không có trong danh sách: nói rõ nhà xe chỉ đón tại các điểm cố định, gợi ý khách ra điểm gần nhất trong danh sách nếu rõ ràng; không chắc điểm nào gần thì chuyển điều hành.
+- Các tuyến (và chiều ngược lại): Sài Gòn ⇄ Ninh Hòa, Vũng Tàu ⇄ Ninh Hòa. Các đoạn bên dưới là điểm đón trên đường đi của 2 tuyến này.
 
-## Tuyến Sài Gòn → Nha Trang
+## Chiều Sài Gòn → Nha Trang – Ninh Hòa
 
 ### Giờ có mặt khi lên xe ở Sài Gòn
 Giờ có mặt tính theo GIỜ CHUYẾN GHI TRÊN VÉ. Các chuyến thường gặp: 10h00, 12h00, 20h00 và các chuyến đêm sau 22h (22h15, 22h30, 22h45). Còn chuyến hay không, giờ chính xác: do điều hành xác nhận.
@@ -68,9 +70,9 @@ Lưu ý: thời gian bên dưới tính từ lúc xe xuất bến tại BÃI XE.
 - Căn cứ 5 Đồng Nai: khoảng 2 tiếng 30 phút. CHỈ NHẬN khi từ 3 khách trở lên.
 - Bình Thuận, khu vực đường dẫn cao tốc (Ba Bàu, Ma Lâm, Đại Ninh, Chợ Lầu): có thể đón được, chuyển điều hành xác nhận giờ.
 
-## Tuyến Nha Trang → Sài Gòn
+## Chiều Nha Trang → Sài Gòn / Vũng Tàu (đoạn từ Nha Trang trở vào)
 
-Thời gian tính từ lúc xe xuất bến ở Nha Trang.
+Thời gian tính từ lúc xe xuất bến ở Nha Trang. Khách ở Ninh Hòa – Ninh Diêm: xem phần khu vực Ninh Diêm – Ninh Hòa.
 
 - Khoảng 5–15 phút: Cầu Quán Trường, vòng xoay Vĩnh Thái, cầu Sông Tắc, cầu Xuân Sơn, cầu Sông Con, ngã tư đường tránh, Bệnh viện Nhiệt Đới, Diên An, Cây Dầu Đôi, Ngã Ba Thành
 - Khoảng 20–25 phút: cầu Sông Cạn, văn phòng Diên Khánh, cây xăng Chất Đốt, Mã Xá, dốc Bà Tùng, Tôn Hoa Sen Phú Khánh, ngã 4 Đà Lạt
@@ -80,7 +82,7 @@ Thời gian tính từ lúc xe xuất bến ở Nha Trang.
 - Khoảng 1 tiếng: cây xăng 74
 - Khoảng 1 tiếng 30 phút – 2 tiếng: bến xe Phan Rang
 
-## Tuyến Vũng Tàu → Nha Trang
+## Chiều Vũng Tàu → Nha Trang – Ninh Hòa
 
 Có 2 chuyến xuất phát từ Bến xe Vũng Tàu, 192 Nam Kỳ Khởi Nghĩa (https://maps.app.goo.gl/UQPpuAQxmn8HXPnA7):
 - Chuyến tối: xuất bến khoảng 20h10
@@ -108,10 +110,11 @@ Giờ đón dự kiến tại các điểm (chuyến tối / chuyến sáng; đi
 - Co.op Phú Mỹ; giáo xứ Thanh Phong: khoảng 21h15 (chuyến tối)
 - Ngã tư Trần Long: khoảng 21h20 (chuyến tối)
 - KCN Gò Dầu B: khoảng 21h30 (chuyến tối)
+- Ngã 4 67 – Phước Hòa: chuyển điều hành xác nhận giờ
 - Chợ cũ Phước Thái; ngã ba Nhơn Trạch; vòng xoay cao tốc Long Thành: khoảng 22h00 (chuyến tối)
 - Khách ở Bà Rịa: hẹn lên cây xăng số 10 Bà Rịa (https://g.co/kgs/9N6xyJT).
 
-## Khu vực Ninh Diêm – Ninh Hòa → Nha Trang
+## Chiều về: khu vực Ninh Diêm – Ninh Hòa → Nha Trang (rồi đi tiếp Sài Gòn / Vũng Tàu)
 
 Xe xuất phát từ UB phường Ninh Diêm: xe thường chuyến 1 lúc 19h00, chuyến 2 lúc 19h10; xe VIP chuyến 1 lúc 19h30, chuyến 2 lúc 19h40.
 Thời gian tính từ lúc xe xuất phát ở Ninh Diêm:

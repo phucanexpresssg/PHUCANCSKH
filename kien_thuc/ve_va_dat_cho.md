@@ -1,9 +1,8 @@
 # Vé và đặt chỗ
 
-## Trung chuyển
-- Hỗ trợ đón/trả trong bán kính trung tâm khoảng 5–7 km, tùy điểm.
-- Khách có mặt tại điểm đón trước giờ chạy ít nhất 30 phút.
-- Điểm đón dọc đường từng tuyến: xem phần ĐIỂM ĐÓN DỌC ĐƯỜNG.
+## Điểm đón
+- Nhà xe CHỈ đón khách tại các điểm có trong danh sách ĐIỂM ĐÓN DỌC ĐƯỜNG. KHÔNG đón tận nhà, KHÔNG có xe trung chuyển đi đón theo địa chỉ riêng.
+- Giờ có mặt: xem phần giờ có mặt ở Sài Gòn và giờ đón dự kiến từng điểm trong danh sách điểm đón.
 
 ## Hành lý
 - Miễn phí hành lý đi kèm: 1 vali dưới 10kg và 1 balo nhỏ mỗi khách.
