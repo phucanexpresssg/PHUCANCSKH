@@ -8,14 +8,19 @@ if "%NGROK_DOMAIN%"=="" (
   pause
   exit /b
 )
+set "NGROK=ngrok.exe"
 if not exist ngrok.exe (
-  echo LOI: chua co file ngrok.exe trong thu muc bot
-  pause
-  exit /b
+  where ngrok >nul 2>nul
+  if errorlevel 1 (
+    echo LOI: khong tim thay ngrok. Chep file ngrok.exe vao thu muc bot, hoac cai ngrok tu Microsoft Store.
+    pause
+    exit /b
+  )
+  set "NGROK=ngrok"
 )
 echo === Duong ham ngrok co dinh: https://%NGROK_DOMAIN% (dong cua so nay de tat) ===
 :lap
-ngrok.exe http --url=%NGROK_DOMAIN% 8000
+%NGROK% http --url=%NGROK_DOMAIN% 8000
 echo Mat ket noi ngrok, tu thu lai sau 10 giay... (Ctrl+C de dung)
 timeout /t 10 /nobreak >nul
 goto lap
