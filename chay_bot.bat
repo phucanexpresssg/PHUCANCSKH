@@ -1,4 +1,5 @@
 @echo off
+title Bot Phuc An
 chcp 65001 >nul
 cd /d "%~dp0"
 set PYTHONIOENCODING=utf-8
