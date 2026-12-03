@@ -20,6 +20,21 @@ OPENAI_MODEL = _get("PHUCAN_OPENAI_MODEL", "gpt-5-mini")
 
 FB_PAGE_ID = _get("FB_PAGE_ID")
 FB_PAGE_ACCESS_TOKEN = _get("FB_PAGE_ACCESS_TOKEN")
+# Nhiều Page: FB_PAGE_TOKENS=ID_PAGE_1:TOKEN_1,ID_PAGE_2:TOKEN_2
+FB_PAGES: dict[str, str] = {}
+for _item in _get("FB_PAGE_TOKENS").split(","):
+    _pid, _, _tok = _item.strip().partition(":")
+    if _pid.strip() and _tok.strip():
+        FB_PAGES[_pid.strip()] = _tok.strip()
+if FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN:
+    FB_PAGES.setdefault(FB_PAGE_ID, FB_PAGE_ACCESS_TOKEN)
+
+
+def fb_token(page_id: str = "") -> str:
+    """Token của đúng Page; không rõ Page thì dùng token mặc định / Page đầu tiên."""
+    if page_id and page_id in FB_PAGES:
+        return FB_PAGES[page_id]
+    return FB_PAGE_ACCESS_TOKEN or next(iter(FB_PAGES.values()), "")
 FB_APP_SECRET = _get("FB_APP_SECRET")
 FB_VERIFY_TOKEN = _get("FB_VERIFY_TOKEN")
 FB_GRAPH_VERSION = _get("FB_GRAPH_VERSION", "v21.0")

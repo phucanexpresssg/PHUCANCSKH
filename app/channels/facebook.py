@@ -44,12 +44,13 @@ def parse_events(payload: dict) -> list[dict]:
     if payload.get("object") != "page":
         return events
     for entry in payload.get("entry", []):
+        page_id = str(entry.get("id", ""))
         for ev in entry.get("messaging", []):
             msg = ev.get("message") or {}
             if msg.get("is_echo"):
                 # Tin do Page gửi đi. Không phải bot gửi => nhân viên đang trả lời tay.
                 if msg.get("metadata") != BOT_METADATA:
-                    events.append({"type": "staff_reply", "user_id": ev["recipient"]["id"]})
+                    events.append({"type": "staff_reply", "user_id": ev["recipient"]["id"], "page_id": page_id})
                 continue
             if msg.get("text"):
                 events.append({
@@ -57,6 +58,7 @@ def parse_events(payload: dict) -> list[dict]:
                     "event_id": f"fb:{msg.get('mid')}",
                     "user_id": ev["sender"]["id"],
                     "text": msg["text"],
+                    "page_id": page_id,
                 })
             elif msg.get("attachments"):
                 images = [a for a in msg["attachments"] if a.get("type") == "image"]
@@ -68,13 +70,14 @@ def parse_events(payload: dict) -> list[dict]:
                     "text": IMAGE_TEXT if is_image else "(Khách gửi tệp đính kèm, không có chữ)",
                     "is_image": is_image,
                     "image_url": ((images[0].get("payload") or {}).get("url", "")) if images else "",
+                    "page_id": page_id,
                 })
         for change in entry.get("changes", []):
             val = change.get("value") or {}
             if change.get("field") != "feed" or val.get("item") != "comment" or val.get("verb") != "add":
                 continue
             sender = (val.get("from") or {}).get("id")
-            if not sender or sender == config.FB_PAGE_ID:
+            if not sender or sender == page_id or sender in config.FB_PAGES or sender == config.FB_PAGE_ID:
                 continue  # bỏ qua bình luận của chính Page
             events.append({
                 "type": "comment",
@@ -82,6 +85,7 @@ def parse_events(payload: dict) -> list[dict]:
                 "comment_id": val.get("comment_id"),
                 "user_id": sender,
                 "text": val.get("message", ""),
+                "page_id": page_id,
             })
     return events
 
@@ -97,8 +101,8 @@ def _graph(path: str) -> str:
     return f"https://graph.facebook.com/{config.FB_GRAPH_VERSION}/{path}"
 
 
-def _post(path: str, body: dict) -> None:
-    r = httpx.post(_graph(path), params={"access_token": config.FB_PAGE_ACCESS_TOKEN}, json=body, timeout=15)
+def _post(path: str, body: dict, page_id: str = "") -> None:
+    r = httpx.post(_graph(path), params={"access_token": config.fb_token(page_id)}, json=body, timeout=15)
     if r.status_code >= 400:
         log.error("Facebook API lỗi %s: %s", r.status_code, r.text[:500])
     r.raise_for_status()
@@ -116,16 +120,16 @@ def _chunks(text: str) -> list[str]:
     return [p[:MAX_LEN] for p in parts]
 
 
-def send_message(psid: str, text: str) -> None:
+def send_message(psid: str, text: str, page_id: str = "") -> None:
     for part in _chunks(text):
         _post("me/messages", {
             "recipient": {"id": psid},
             "messaging_type": "RESPONSE",
             "message": {"text": part, "metadata": BOT_METADATA},
-        })
+        }, page_id)
 
 
-def send_image(psid: str, url: str) -> None:
+def send_image(psid: str, url: str, page_id: str = "") -> None:
     _post("me/messages", {
         "recipient": {"id": psid},
         "messaging_type": "RESPONSE",
@@ -133,16 +137,16 @@ def send_image(psid: str, url: str) -> None:
             "attachment": {"type": "image", "payload": {"url": url, "is_reusable": True}},
             "metadata": BOT_METADATA,
         },
-    })
+    }, page_id)
 
 
-def send_private_reply(comment_id: str, text: str) -> None:
+def send_private_reply(comment_id: str, text: str, page_id: str = "") -> None:
     """Nhắn riêng cho người bình luận (Facebook chỉ cho gửi 1 tin riêng cho mỗi bình luận)."""
     _post("me/messages", {
         "recipient": {"comment_id": comment_id},
         "message": {"text": _chunks(text)[0], "metadata": BOT_METADATA},
-    })
+    }, page_id)
 
 
-def reply_comment(comment_id: str, text: str) -> None:
-    _post(f"{comment_id}/comments", {"message": text})
+def reply_comment(comment_id: str, text: str, page_id: str = "") -> None:
+    _post(f"{comment_id}/comments", {"message": text}, page_id)

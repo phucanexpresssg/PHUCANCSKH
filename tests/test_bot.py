@@ -188,7 +188,7 @@ def test_fb_webhook_end_to_end(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "store", Store(str(tmp_path / "e2e.db")))
     monkeypatch.setattr(main, "_agent", Agent(main.store, FakeClient([text("Dạ em chào anh/chị ạ!")])))
     sent = []
-    monkeypatch.setattr(facebook, "send_message", lambda psid, t: sent.append((psid, t)))
+    monkeypatch.setattr(facebook, "send_message", lambda psid, t, page_id="": sent.append((psid, t)))
 
     body = json.dumps({"object": "page", "entry": [{"messaging": [
         {"sender": {"id": "U1"}, "recipient": {"id": "PAGE"}, "message": {"mid": "m1", "text": "alo"}}]}]}).encode()
@@ -233,8 +233,8 @@ def test_admin_send_payment(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "ADMIN_TOKEN", "pw")
     monkeypatch.setattr(config, "PUBLIC_BASE_URL", "https://bot.example.vn/")
     sent = []
-    monkeypatch.setattr(facebook, "send_image", lambda u, url: sent.append(("img", u, url)))
-    monkeypatch.setattr(facebook, "send_message", lambda u, t: sent.append(("txt", u, t)))
+    monkeypatch.setattr(facebook, "send_image", lambda u, url, page_id="": sent.append(("img", u, url)))
+    monkeypatch.setattr(facebook, "send_message", lambda u, t, page_id="": sent.append(("txt", u, t)))
     c = TestClient(main.app)
     assert c.post("/admin/send-payment/fb:U1", json={"amount": 660000}).status_code == 401
     r = c.post("/admin/send-payment/fb:U1", json={"amount": 660000}, headers={"X-Admin-Token": "pw"})
@@ -560,7 +560,7 @@ def test_non_receipt_image_falls_back(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "_agent", Agent(main.store, FakeClient([text("Dạ em xem ảnh rồi ạ.")])))
     monkeypatch.setattr(main.receipt, "read_receipt", lambda url: None)
     sent = []
-    monkeypatch.setattr(facebook, "send_message", lambda u, t: sent.append(t))
+    monkeypatch.setattr(facebook, "send_message", lambda u, t, page_id="": sent.append(t))
     payload = {"object": "page", "entry": [{"messaging": [{"sender": {"id": "U7"}, "recipient": {"id": "P"},
                "message": {"mid": "m7", "attachments": [{"type": "image", "payload": {"url": "https://x/b.jpg"}}]}}]}]}
     ev = facebook.parse_events(payload)[0]
@@ -616,3 +616,35 @@ def test_privacy_page():
     for path in ("/privacy", "/chinh-sach-bao-mat"):
         r = c.get(path)
         assert r.status_code == 200 and "Chính sách quyền riêng tư" in r.text and "Yêu cầu xóa dữ liệu" in r.text
+
+
+def test_two_facebook_pages_use_own_tokens(monkeypatch, tmp_path):
+    import app.main as main
+    monkeypatch.setattr(config, "FB_PAGES", {"P1": "TOKEN_ONE", "P2": "TOKEN_TWO"})
+    monkeypatch.setattr(config, "FB_PAGE_ACCESS_TOKEN", "")
+    assert config.fb_token("P2") == "TOKEN_TWO" and config.fb_token("") == "TOKEN_ONE"
+    used = []
+
+    class R:
+        status_code = 200
+        text = ""
+
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(facebook.httpx, "post", lambda url, params, json, timeout: (used.append((url, params["access_token"])), R())[1])
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "p.db")))
+    monkeypatch.setattr(main, "_agent", Agent(main.store, FakeClient([text("Dạ chào anh/chị ạ."), text("Dạ em nhắn riêng ạ.")])))
+    payload = {"object": "page", "entry": [
+        {"id": "P2", "messaging": [{"sender": {"id": "U9"}, "recipient": {"id": "P2"}, "message": {"mid": "m9", "text": "alo"}}]},
+        {"id": "P1", "changes": [
+            {"field": "feed", "value": {"item": "comment", "verb": "add", "comment_id": "C9", "from": {"id": "U8"}, "message": "giá?"}},
+            {"field": "feed", "value": {"item": "comment", "verb": "add", "comment_id": "C10", "from": {"id": "P2"}, "message": "page 2 tự bình luận"}},
+        ]},
+    ]}
+    evs = facebook.parse_events(payload)
+    assert [(e["type"], e["page_id"]) for e in evs] == [("message", "P2"), ("comment", "P1")]
+    for ev in evs:
+        main.handle_fb_event(ev)
+    assert [t for _, t in used] == ["TOKEN_TWO", "TOKEN_ONE", "TOKEN_ONE"]
+    assert main.store.get_kv("fbpage:U9") == "P2"

@@ -38,6 +38,8 @@ def _startup_report() -> None:
         f"Mã xác thực Zalo: {config.ZALO_SITE_VERIFICATION or 'CHƯA CÓ'}",
         f"Zalo OA         : APP_ID {co(config.ZALO_APP_ID)}, OA_SECRET {co(config.ZALO_OA_SECRET)}, "
         f"REFRESH_TOKEN {co(config.ZALO_REFRESH_TOKEN)}",
+        f"Facebook        : {len(config.FB_PAGES)} Page, APP_SECRET {co(config.FB_APP_SECRET)}, "
+        f"VERIFY_TOKEN {co(config.FB_VERIFY_TOKEN)}",
         f"Telegram        : {co(config.TELEGRAM_BOT_TOKEN and config.TELEGRAM_CHAT_ID)}",
         "==========================================",
     ]
@@ -154,26 +156,30 @@ async def fb_webhook(request: Request, background: BackgroundTasks,
 
 
 def handle_fb_event(ev: dict) -> None:
+    page = ev.get("page_id", "")
     try:
         if ev["type"] == "message":
             conv = f"fb:{ev['user_id']}"
-            if ev.get("is_image") and handle_receipt(conv, "FB_INBOX", ev.get("image_url", ""),
-                                                     lambda t: facebook.send_message(ev["user_id"], t)):
+            if page:
+                store.set_kv(f"fbpage:{ev['user_id']}", page)  # nhớ khách nhắn vào Page nào
+            if ev.get("is_image") and handle_receipt(
+                    conv, "FB_INBOX", ev.get("image_url", ""),
+                    lambda t: facebook.send_message(ev["user_id"], t, page_id=page)):
                 return
             answer = get_agent().reply(conv, "FB_INBOX", ev["text"])
             if answer:
-                facebook.send_message(ev["user_id"], answer)
+                facebook.send_message(ev["user_id"], answer, page_id=page)
             elif ev.get("is_image"):
                 notify_image(conv)
         elif ev["type"] == "comment":
-            facebook.reply_comment(ev["comment_id"], facebook.safe_public_text())
+            facebook.reply_comment(ev["comment_id"], facebook.safe_public_text(), page_id=page)
             # Phần tư vấn chi tiết gửi qua tin nhắn riêng.
             answer = get_agent().reply(
                 f"fbc:{ev['comment_id']}", "FB_INBOX",
                 f"(Khách bình luận dưới bài viết của Page, em đang nhắn riêng cho khách) {ev['text']}",
             )
             if answer:
-                facebook.send_private_reply(ev["comment_id"], answer)
+                facebook.send_private_reply(ev["comment_id"], answer, page_id=page)
     except Exception:
         log.exception("Lỗi xử lý sự kiện Facebook %s", ev.get("event_id"))
 
@@ -302,8 +308,9 @@ def admin_send_payment(conv_key: str, req: PaymentRequest, x_admin_token: str | 
     channel, _, user_id = conv_key.partition(":")
     text = payment.build_message(req.amount)
     if channel == "fb":
-        facebook.send_image(user_id, payment.image_url())
-        facebook.send_message(user_id, text)
+        page = store.get_kv(f"fbpage:{user_id}") or ""
+        facebook.send_image(user_id, payment.image_url(), page_id=page)
+        facebook.send_message(user_id, text, page_id=page)
     elif channel == "zalo":
         zalo_client.send_image(user_id, payment.image_url())
         zalo_client.send_text(user_id, text)
@@ -327,7 +334,7 @@ def admin_confirm_paid(conv_key: str, req: ConfirmPaidRequest, x_admin_token: st
     channel, _, user_id = conv_key.partition(":")
     text = confirm.pick_template(req.tickets, req.no_change)
     if channel == "fb":
-        facebook.send_message(user_id, text)
+        facebook.send_message(user_id, text, page_id=store.get_kv(f"fbpage:{user_id}") or "")
     elif channel == "zalo":
         zalo_client.send_text(user_id, text)
     else:
