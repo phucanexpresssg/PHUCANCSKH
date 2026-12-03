@@ -18,7 +18,7 @@ log = logging.getLogger("phucan.agent")
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 MAX_TOOL_ROUNDS = 6
 # Các lý do chuyển giao mà bot vẫn tiếp tục trò chuyện với khách (không tạm dừng)
-NO_PAUSE_REASONS = {"INVOICE_REQUEST"}
+NO_PAUSE_REASONS = {"INVOICE_REQUEST", "INVOICE_FOLLOWUP"}
 # Các model có hỗ trợ chuyển model dự phòng phía máy chủ khi bị từ chối
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"}
 
@@ -71,6 +71,7 @@ TOOLS = [
                         "CUSTOMER_REQUEST",
                         "OUT_OF_SCOPE",
                         "INVOICE_REQUEST",
+                        "INVOICE_FOLLOWUP",
                     ],
                 },
                 "priority": {

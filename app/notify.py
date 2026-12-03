@@ -18,6 +18,7 @@ REASON_LABELS = {
     "CUSTOMER_REQUEST": "Khách muốn gặp người thật",
     "OUT_OF_SCOPE": "Ngoài phạm vi",
     "INVOICE_REQUEST": "Xuất hóa đơn",
+    "INVOICE_FOLLOWUP": "Khách lấy hóa đơn",
     "PAYMENT_PROOF": "Ảnh chuyển khoản",
 }
 
@@ -55,6 +56,8 @@ def format_handoff(handoff_id: int, conv_key: str, channel: str, data: dict, det
     lines.append(f"Tóm tắt: {data.get('summary', '')}")
     if details:
         lines.append("📋 PHIẾU ĐẶT VÉ\n" + format_booking(details))
+    if data.get("reason_code") == "INVOICE_FOLLOWUP":
+        lines.append("👉 Việc cần làm: kiểm tra hóa đơn theo SĐT trên và gửi hóa đơn cho khách qua Zalo.")
     if data.get("reason_code") == "INVOICE_REQUEST":
         lines.append("👉 Việc cần làm: chụp thông tin vé trên Vexere, gửi kèm họ tên + năm sinh khách lên nhóm Zalo XUẤT HÓA ĐƠN; hóa đơn gửi qua Zalo của khách.")
     return "\n".join(lines)

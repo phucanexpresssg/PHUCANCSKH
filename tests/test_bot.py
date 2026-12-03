@@ -673,3 +673,19 @@ def test_openai_short_reply_settings(store, monkeypatch):
     assert seen["body"]["verbosity"] == "low" and seen["body"]["reasoning_effort"] == "low"
     from app.prompt import SYSTEM_PROMPT
     assert "NGẮN và ĐÚNG TRỌNG TÂM" in SYSTEM_PROMPT
+
+
+def test_invoice_followup_notifies_without_pausing(store, monkeypatch):
+    import app.agent as agent_mod
+    alerts = []
+    monkeypatch.setattr(agent_mod, "notify_staff", lambda t: alerts.append(t))
+    client = FakeClient([
+        tool("handoff_to_human", {"reason_code": "INVOICE_FOLLOWUP", "priority": "HIGH", "customer_phone": "0901234567",
+                                  "booking_code": "", "summary": "Khách chưa nhận hóa đơn đã báo xuất"}),
+        text("Dạ em đã báo nhân viên gửi hóa đơn qua Zalo cho anh/chị ạ."),
+    ])
+    Agent(store, client).reply("zalo:H2", "ZALO_OA", "chị chưa nhận được hóa đơn")
+    assert not store.is_paused("zalo:H2")
+    assert "Khách lấy hóa đơn" in alerts[0] and "gửi hóa đơn cho khách qua Zalo" in alerts[0]
+    from app.prompt import SYSTEM_PROMPT
+    assert "HỌ VÀ TÊN + NĂM SINH + SỐ ĐIỆN THOẠI" in SYSTEM_PROMPT and "INVOICE_FOLLOWUP" in SYSTEM_PROMPT
