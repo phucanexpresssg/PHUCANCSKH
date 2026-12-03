@@ -53,7 +53,7 @@ Lưu ý: thời gian bên dưới tính từ lúc xe xuất bến tại BÃI XE.
 - Chân cầu vượt Long Thạnh Mỹ, bước xuống đường Xa lộ Hà Nội (https://maps.app.goo.gl/wskA51ggQGHppwKY7): khoảng 15 phút
 - Ngã 3 Tân Vạn (nhà thờ Nghĩa Sơn): khoảng 30 phút
 - Cầu Đồng Nai: khoảng 30 phút
-- Ngã 3 Vũng Tàu: khoảng 30 phút
+- Ngã 3 Vũng Tàu (Biên Hòa, Đồng Nai; khách hay gọi là "Ngã 4 Vũng Tàu" – cùng một điểm): khoảng 30 phút
 - Nhà chờ Hoàng Long (ngã 3 Tam Hiệp); cây xăng Suối Linh (hẹn ra ngã 3 Tam Hiệp): khoảng 40 phút
 - Amata (qua cầu vượt 100m, nhà chờ xe khách trước cổng nhà máy bia Đồng Nai): khoảng 40 phút
 - Bệnh viện Nhi Đồng Nai: khoảng 40 phút

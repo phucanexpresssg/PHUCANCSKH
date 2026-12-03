@@ -648,3 +648,8 @@ def test_two_facebook_pages_use_own_tokens(monkeypatch, tmp_path):
         main.handle_fb_event(ev)
     assert [t for _, t in used] == ["TOKEN_TWO", "TOKEN_ONE", "TOKEN_ONE"]
     assert main.store.get_kv("fbpage:U9") == "P2"
+
+
+def test_pay_on_board_and_nga4_vung_tau_alias():
+    assert "lên xe rồi mới thanh toán" in kb.query("CHANGE_CANCEL", "lên xe thanh toán được không")
+    assert "Ngã 4 Vũng Tàu" in kb.query("TICKET_BOOKING", "đón ngã 4 vũng tàu")

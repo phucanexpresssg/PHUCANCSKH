@@ -18,6 +18,9 @@
 - Vé đã chuyển/đổi thì không được hoàn tiền nữa.
 
 ## Thanh toán
+- Nhà xe CHO PHÉP lên xe rồi mới thanh toán. Khách vẫn nhắn đặt vé trước (gửi đủ thông tin) để nhà xe giữ chỗ, đến lúc lên xe thì trả tiền.
+- Riêng vé dịp Tết theo chương trình nhận cọc thì phải cọc trước để giữ chỗ (xem phần cọc Tết).
+- Khách muốn trả trước thì chuyển khoản như bên dưới.
 - Khách chuyển khoản theo số tiền điều hành báo, nội dung chuyển khoản: SỐ ĐIỆN THOẠI ĐẶT VÉ.
 - Chuyển khoản xong, khách gửi ảnh chụp màn hình xác nhận thanh toán thành công (qua Zalo hoặc ngay trong cuộc trò chuyện) để nhà xe xác nhận vé.
 - Khách cần xuất hóa đơn vé: báo ngay khi đặt vé.
