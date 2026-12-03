@@ -607,3 +607,12 @@ def test_zalo_webhook_bad_signature_returns_200_but_ignored(monkeypatch, tmp_pat
     assert c.post("/webhook/zalo", content=b"", headers={"Content-Type": "application/json"}).status_code == 200
     monkeypatch.setattr(config, "ZALO_VERIFY_SIGNATURE", False)
     assert c.post("/webhook/zalo", json=body).status_code == 200 and len(called) == 1
+
+
+def test_privacy_page():
+    from fastapi.testclient import TestClient
+    import app.main as main
+    c = TestClient(main.app)
+    for path in ("/privacy", "/chinh-sach-bao-mat"):
+        r = c.get(path)
+        assert r.status_code == 200 and "Chính sách quyền riêng tư" in r.text and "Yêu cầu xóa dữ liệu" in r.text

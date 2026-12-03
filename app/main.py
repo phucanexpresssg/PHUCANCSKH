@@ -96,6 +96,37 @@ def zalo_verifier_file(code: str):
                         f"There Is No Limit To What You Can Accomplish Using Zalo!</body></html>")
 
 
+PRIVACY_HTML = """<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chính sách quyền riêng tư - Phúc An Express</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#1b2333}
+h1{font-size:24px}h2{font-size:18px;margin-top:24px}</style></head><body>
+<h1>Chính sách quyền riêng tư – Phúc An Express</h1>
+<p>Trợ lý tự động của nhà xe Phúc An Express trả lời tin nhắn và bình luận của khách hàng trên Facebook và Zalo
+để tư vấn vé xe, điểm đón, gửi hàng và hỗ trợ đặt vé.</p>
+<h2>Thông tin chúng tôi thu thập</h2>
+<p>Nội dung tin nhắn/bình luận khách gửi, mã định danh tài khoản do Facebook/Zalo cung cấp, và thông tin khách tự
+cung cấp khi đặt vé (họ tên, năm sinh, số điện thoại, chuyến đi, điểm đón), ảnh chụp chuyển khoản nếu khách gửi.</p>
+<h2>Mục đích sử dụng</h2>
+<p>Chỉ dùng để trả lời khách, đặt vé, xác nhận thanh toán, xuất hóa đơn và chăm sóc khách hàng. Nội dung hội thoại
+được xử lý bởi dịch vụ AI để soạn câu trả lời. Chúng tôi không bán thông tin khách hàng cho bên thứ ba.</p>
+<h2>Lưu trữ</h2>
+<p>Lịch sử hội thoại được lưu trên máy chủ của nhà xe để phục vụ khách và được xóa khi không còn cần thiết.</p>
+<h2>Yêu cầu xóa dữ liệu</h2>
+<p>Khách hàng có thể yêu cầu xóa dữ liệu của mình bằng cách nhắn tin cho Fanpage/Zalo OA Phúc An Express hoặc gọi
+hotline 1900 066 806. Chúng tôi sẽ xóa trong vòng 30 ngày.</p>
+<h2>Liên hệ</h2>
+<p>Phúc An Express – Hotline 1900 066 806 – VP: 171 Nguyễn Cư Trinh, P. Cầu Ông Lãnh, TP. Hồ Chí Minh.</p>
+</body></html>"""
+
+
+@app.get("/chinh-sach-bao-mat")
+@app.get("/privacy")
+def privacy_policy():
+    """Trang chính sách quyền riêng tư (Facebook yêu cầu khi bật ứng dụng ở chế độ Live)."""
+    return HTMLResponse(PRIVACY_HTML)
+
+
 # ======================= FACEBOOK =======================
 @app.get("/webhook/facebook")
 def fb_verify(request: Request):
