@@ -29,6 +29,13 @@ OPENAI_TOOLS = [
 ]
 
 
+def _style_kwargs(model: str) -> dict:
+    """Model gpt-5 trở lên: trả lời ngắn (verbosity low), suy nghĩ ít cho nhanh."""
+    if model.startswith("gpt-5"):
+        return {"verbosity": "low", "reasoning_effort": "low"}
+    return {}
+
+
 class OpenAIAgent(Agent):
     API_ERRORS = (openai.APIError,)
     HISTORY_PREFIX = "openai|"
@@ -41,6 +48,7 @@ class OpenAIAgent(Agent):
             model=config.OPENAI_MODEL,
             messages=[{"role": "system", "content": SYSTEM_PROMPT}, *messages],
             tools=OPENAI_TOOLS,
+            **_style_kwargs(config.OPENAI_MODEL),
         )
 
     def _run(self, conv_key: str, channel: str, messages: list) -> tuple[str, bool]:

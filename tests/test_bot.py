@@ -653,3 +653,23 @@ def test_two_facebook_pages_use_own_tokens(monkeypatch, tmp_path):
 def test_pay_on_board_and_nga4_vung_tau_alias():
     assert "lên xe rồi mới thanh toán" in kb.query("CHANGE_CANCEL", "lên xe thanh toán được không")
     assert "Ngã 4 Vũng Tàu" in kb.query("TICKET_BOOKING", "đón ngã 4 vũng tàu")
+
+
+def test_openai_short_reply_settings(store, monkeypatch):
+    import httpx
+    import openai
+    from app.agent_openai import OpenAIAgent
+    monkeypatch.setattr(config, "OPENAI_MODEL", "gpt-5-mini")
+    seen = {}
+
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        return httpx.Response(200, json={"id": "c", "object": "chat.completion", "created": 1, "model": "gpt-5-mini",
+                                         "choices": [{"index": 0, "finish_reason": "stop",
+                                                      "message": {"role": "assistant", "content": "Dạ được ạ."}}]})
+
+    client = openai.OpenAI(api_key="sk-test", http_client=httpx.Client(transport=httpx.MockTransport(handler)))
+    OpenAIAgent(store, client).reply("cli:V", "ZALO_OA", "lên xe trả tiền được ko")
+    assert seen["body"]["verbosity"] == "low" and seen["body"]["reasoning_effort"] == "low"
+    from app.prompt import SYSTEM_PROMPT
+    assert "NGẮN và ĐÚNG TRỌNG TÂM" in SYSTEM_PROMPT
