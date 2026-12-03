@@ -37,7 +37,8 @@
 - Trợ lý không tự xác nhận "thanh toán thành công"; việc này do điều hành kiểm tra.
 
 ## Xuất hóa đơn (vé điện tử)
-- Khách muốn xuất hóa đơn: nên báo ngay khi đặt vé; muộn nhất trong ngày khởi hành. Sau ngày khởi hành, nhà xe không hỗ trợ.
+- Hóa đơn CHỈ xuất TRONG NGÀY khởi hành. Khách nên báo ngay khi đặt vé hoặc trong ngày đi.
+- Khách đi ngày đã qua (ví dụ hôm qua) mới đòi xuất: nhà xe hỗ trợ xuất hóa đơn với NGÀY HÔM NAY nếu khách đồng ý. Khách không đồng ý thì xin lỗi: nhà xe chỉ xuất được trong ngày, mong khách thông cảm.
 - Thông tin cần để xuất hóa đơn: HỌ VÀ TÊN + NĂM SINH + SỐ ĐIỆN THOẠI (số đặt vé).
 - Hóa đơn được gửi qua Zalo của khách.
 - Giá vé trên hóa đơn sẽ chênh lệch so với giá thực tế.

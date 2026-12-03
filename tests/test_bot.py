@@ -689,3 +689,9 @@ def test_invoice_followup_notifies_without_pausing(store, monkeypatch):
     assert "Khách lấy hóa đơn" in alerts[0] and "gửi hóa đơn cho khách qua Zalo" in alerts[0]
     from app.prompt import SYSTEM_PROMPT
     assert "HỌ VÀ TÊN + NĂM SINH + SỐ ĐIỆN THOẠI" in SYSTEM_PROMPT and "INVOICE_FOLLOWUP" in SYSTEM_PROMPT
+
+
+def test_invoice_same_day_rule():
+    from app.prompt import SYSTEM_PROMPT
+    assert "chỉ xuất TRONG NGÀY" in SYSTEM_PROMPT and "đồng ý xuất hóa đơn ngày hôm nay" in SYSTEM_PROMPT
+    assert "NGÀY HÔM NAY nếu khách đồng ý" in kb.query("CHANGE_CANCEL", "xuất hóa đơn hôm qua")
