@@ -694,4 +694,5 @@ def test_invoice_followup_notifies_without_pausing(store, monkeypatch):
 def test_invoice_same_day_rule():
     from app.prompt import SYSTEM_PROMPT
     assert "chỉ xuất TRONG NGÀY" in SYSTEM_PROMPT and "đồng ý xuất hóa đơn ngày hôm nay" in SYSTEM_PROMPT
+    assert '"Dạ em xác nhận ạ."' in SYSTEM_PROMPT
     assert "NGÀY HÔM NAY nếu khách đồng ý" in kb.query("CHANGE_CANCEL", "xuất hóa đơn hôm qua")
