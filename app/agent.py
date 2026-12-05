@@ -54,7 +54,7 @@ TOOLS = [
         "name": "handoff_to_human",
         "description": (
             "Chuyển hội thoại cho nhân viên điều hành: khiếu nại, sự cố hàng, yêu cầu đặt vé/giữ chỗ, "
-            "đặt đoàn >= 5 vé, sát giờ chạy < 60 phút, tài liệu NOT_FOUND/lỗi, ngoài phạm vi, "
+            "đặt đoàn >= 5 vé, sát giờ chạy < 60 phút, tài liệu NOT_FOUND/lỗi, câu hỏi về nhà xe mà tài liệu không có, "
             "hoặc khách muốn gặp người thật. Sau khi gọi, bot tạm ngừng trả lời khách này."
         ),
         "input_schema": {

@@ -916,3 +916,8 @@ def test_strict_pickup_points():
     from app.prompt import SYSTEM_PROMPT
     assert "ĐIỂM ĐÓN – QUY TẮC CỨNG" in SYSTEM_PROMPT and "TUYỆT ĐỐI KHÔNG nhận/hứa đón" in SYSTEM_PROMPT
     assert "TUYỆT ĐỐI không nhận đón ở nơi khác" in kb.query("TICKET_BOOKING", "đón ở nhà")
+
+
+def test_unrelated_message_rule():
+    from app.prompt import SYSTEM_PROMPT
+    assert "TIN KHÔNG LIÊN QUAN" in SYSTEM_PROMPT and '"Dạ anh/chị cần hỗ trợ gì ạ?"' in SYSTEM_PROMPT
