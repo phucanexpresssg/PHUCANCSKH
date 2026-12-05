@@ -177,6 +177,10 @@ class Store:
             out.append(d)
         return out
 
+    def count_handoffs(self, conv_key: str) -> int:
+        with self._lock:
+            return self._db.execute("SELECT COUNT(*) FROM handoffs WHERE conv_key=?", (conv_key,)).fetchone()[0]
+
     def count_pending(self) -> int:
         with self._lock:
             return self._db.execute("SELECT COUNT(*) FROM handoffs WHERE resolved=0").fetchone()[0]

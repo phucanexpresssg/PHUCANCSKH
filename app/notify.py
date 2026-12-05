@@ -19,6 +19,7 @@ REASON_LABELS = {
     "OUT_OF_SCOPE": "Ngoài phạm vi",
     "INVOICE_REQUEST": "Xuất hóa đơn",
     "INVOICE_FOLLOWUP": "Khách lấy hóa đơn",
+    "BOT_PROMISED": "Bot đã hứa báo nhân viên",
     "PAYMENT_PROOF": "Ảnh chuyển khoản",
 }
 

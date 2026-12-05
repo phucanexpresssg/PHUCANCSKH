@@ -2,6 +2,7 @@
 
 import datetime as dt
 import logging
+import re
 import threading
 from collections import defaultdict
 from zoneinfo import ZoneInfo
@@ -161,6 +162,7 @@ class Agent:
             today = dt.datetime.now(VN_TZ).strftime("%Y-%m-%d")
             messages.append({"role": "user", "content": f"[Kênh: {channel} | Hôm nay: {today}]\n{text}"})
             handed_off = False
+            handoffs_before = self.store.count_handoffs(conv_key)
             try:
                 answer, handed_off = self._run(conv_key, channel, messages)
             except (*self.API_ERRORS, _Refused) as e:
@@ -176,6 +178,14 @@ class Agent:
             self.store.save_messages(self._history_key(conv_key), messages)
             if handed_off:
                 self.store.pause(conv_key)
+            elif promises_staff(answer) and self.store.count_handoffs(conv_key) == handoffs_before:
+                # Bot nói sẽ báo điều hành nhưng không gửi yêu cầu => tự tạo để nhân viên không bỏ sót.
+                log.warning("Bot hứa báo điều hành nhưng chưa gửi yêu cầu, tự tạo yêu cầu cho %s", conv_key)
+                self._handoff(conv_key, channel, {
+                    "reason_code": "BOT_PROMISED",
+                    "priority": "NORMAL",
+                    "summary": f"Khách: {text[:250]} | Bot đã trả lời: {answer[:250]}",
+                })
             return answer
 
     # ------------------------------------------------------------------
@@ -267,6 +277,18 @@ class Agent:
         hid = self.store.add_handoff(conv_key, channel, data, details)
         notify_staff(format_handoff(hid, conv_key, channel, data, details))
         return hid
+
+
+_PROMISE_RE = re.compile(
+    r"(báo|chuyển|nhắc|gửi|chuyển lời|chuyển thông tin)[^.?!\n]{0,25}(điều hành|nhân viên|bộ phận|kế toán|quản lý)"
+    r"|(điều hành|nhân viên|bộ phận|kế toán)[^.?!\n]{0,40}(liên hệ|gọi lại|gọi cho|kiểm tra|xác nhận|phản hồi|gửi|báo lại|hỗ trợ)",
+    re.IGNORECASE,
+)
+
+
+def promises_staff(answer: str | None) -> bool:
+    """Câu trả lời có hứa chuyển cho người thật xử lý không."""
+    return bool(answer) and bool(_PROMISE_RE.search(answer))
 
 
 def booking_summary(b: dict) -> str:

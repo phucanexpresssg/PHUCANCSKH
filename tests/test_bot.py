@@ -860,3 +860,35 @@ def test_booking_asks_less_and_schedule():
 def test_greeting_rule():
     from app.prompt import SYSTEM_PROMPT
     assert "CHÀO HỎI / MỞ ĐẦU" in SYSTEM_PROMPT and '"hú"' in SYSTEM_PROMPT and "alo" in SYSTEM_PROMPT
+
+
+def test_promise_without_tool_creates_handoff(store, monkeypatch):
+    import app.agent as agent_mod
+    alerts = []
+    monkeypatch.setattr(agent_mod, "notify_staff", lambda t: alerts.append(t))
+    agent = Agent(store, FakeClient([text("Dạ em sẽ báo điều hành kiểm tra giúp anh/chị ạ."),
+                                     text("Dạ giá xe 32 giường là 330.000đ ạ.")]))
+    agent.reply("zalo:P1", "ZALO_OA", "chuyến 12h thứ 3 có không em")
+    h = store.list_handoffs()
+    assert len(h) == 1 and h[0]["reason_code"] == "BOT_PROMISED" and "chuyến 12h" in h[0]["summary"]
+    assert not store.is_paused("zalo:P1") and "Bot đã hứa báo nhân viên" in alerts[0]
+    agent.reply("zalo:P1", "ZALO_OA", "giá bao nhiêu")
+    assert len(store.list_handoffs()) == 1  # câu thường không tạo thêm
+
+
+def test_promise_with_real_tool_no_duplicate(store):
+    client = FakeClient([
+        tool("handoff_to_human", {"reason_code": "COMPLAINT", "priority": "HIGH", "customer_phone": "",
+                                  "booking_code": "", "summary": "Xe trễ"}),
+        text("Dạ em đã báo điều hành, nhân viên sẽ liên hệ anh/chị ạ."),
+    ])
+    Agent(store, client).reply("zalo:P2", "ZALO_OA", "xe trễ quá")
+    assert [h["reason_code"] for h in store.list_handoffs()] == ["COMPLAINT"]
+
+
+def test_promises_staff_detection():
+    from app.agent import promises_staff
+    assert promises_staff("Dạ em chuyển thông tin cho bộ phận điều hành ạ")
+    assert promises_staff("Nhân viên bên em sẽ liên hệ lại anh/chị")
+    assert not promises_staff("Dạ giá vé VIP là 450.000đ ạ.")
+    assert not promises_staff(None)
