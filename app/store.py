@@ -1,6 +1,7 @@
 """Lưu hội thoại, trạng thái tạm dừng bot, danh sách chuyển giao và token (SQLite)."""
 
 import json
+import re
 import sqlite3
 import threading
 import time
@@ -35,6 +36,14 @@ CREATE TABLE IF NOT EXISTS kv (
     value TEXT NOT NULL
 );
 """
+
+
+def normalize_phone(text: str) -> str:
+    """'+84 901 234 567' / '84901234567' / '0901.234.567' -> '0901234567'."""
+    d = re.sub(r"\D", "", text or "")
+    if d.startswith("84") and len(d) == 11:
+        d = "0" + d[2:]
+    return d if len(d) == 10 and d.startswith("0") else ""
 
 
 class Store:
@@ -116,6 +125,26 @@ class Store:
             )
             self._db.commit()
             return cur.lastrowid
+
+    def find_conv_by_phone(self, phone: str) -> str | None:
+        """Tìm khách (conv_key) gần nhất đã cung cấp SĐT này cho bot (qua yêu cầu chuyển điều hành / phiếu đặt vé)."""
+        want = normalize_phone(phone)
+        if not want:
+            return None
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT conv_key, customer_phone, details FROM handoffs ORDER BY created_at DESC LIMIT 2000"
+            ).fetchall()
+        for r in rows:
+            cands = [r["customer_phone"] or ""]
+            if r["details"]:
+                try:
+                    cands.append(str(json.loads(r["details"]).get("customer_phone", "")))
+                except ValueError:
+                    pass
+            if any(normalize_phone(c) == want for c in cands):
+                return r["conv_key"]
+        return None
 
     def list_handoffs(self, include_resolved: bool = False) -> list[dict]:
         sql = "SELECT * FROM handoffs"

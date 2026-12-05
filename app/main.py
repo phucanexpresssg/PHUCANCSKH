@@ -348,34 +348,66 @@ def admin_confirm_paid(conv_key: str, req: ConfirmPaidRequest, x_admin_token: st
 MAX_FILE_BYTES = 5 * 1024 * 1024
 
 
-@app.post("/admin/send-file/{conv_key}")
-async def admin_send_file(conv_key: str, file: UploadFile = File(...), message: str = Form(""),
-                          x_admin_token: str | None = Header(default=None)):
-    """Nhân viên tải file (ví dụ PDF hóa đơn lấy từ nhóm Zalo) lên, bot gửi thẳng cho khách."""
-    _check_admin(x_admin_token)
+def _deliver_file(conv_key: str, name: str, content: bytes, mime: str, text: str) -> None:
+    channel, _, user_id = conv_key.partition(":")
+    if channel == "zalo":
+        zalo_client.send_file(user_id, name, content)
+        zalo_client.send_text(user_id, text)
+    elif channel == "fb":
+        page = store.get_kv(f"fbpage:{user_id}") or ""
+        facebook.send_file(user_id, name, content, mime, page_id=page)
+        facebook.send_message(user_id, text, page_id=page)
+    else:
+        raise HTTPException(400, "chỉ gửi được cho khách Facebook Inbox (fb:...) hoặc Zalo OA (zalo:...)")
+
+
+async def _read_upload(file: UploadFile) -> tuple[str, bytes, str]:
     content = await file.read()
     if not content:
         raise HTTPException(400, "file trống")
     if len(content) > MAX_FILE_BYTES:
         raise HTTPException(400, "file quá 5MB")
-    name = file.filename or "hoa_don.pdf"
-    mime = file.content_type or "application/pdf"
-    channel, _, user_id = conv_key.partition(":")
-    text = message.strip() or "Dạ em gửi anh/chị hóa đơn ạ."
+    return file.filename or "hoa_don.pdf", content, file.content_type or "application/pdf"
+
+
+@app.post("/admin/send-file/{conv_key}")
+async def admin_send_file(conv_key: str, file: UploadFile = File(...), message: str = Form(""),
+                          x_admin_token: str | None = Header(default=None)):
+    """Nhân viên tải file (ví dụ PDF hóa đơn lấy từ nhóm Zalo) lên, bot gửi thẳng cho khách."""
+    _check_admin(x_admin_token)
+    name, content, mime = await _read_upload(file)
     try:
-        if channel == "zalo":
-            zalo_client.send_file(user_id, name, content)
-            zalo_client.send_text(user_id, text)
-        elif channel == "fb":
-            page = store.get_kv(f"fbpage:{user_id}") or ""
-            facebook.send_file(user_id, name, content, mime, page_id=page)
-            facebook.send_message(user_id, text, page_id=page)
-        else:
-            raise HTTPException(400, "chỉ gửi được cho khách Facebook Inbox (fb:...) hoặc Zalo OA (zalo:...)")
+        _deliver_file(conv_key, name, content, mime, message.strip() or "Dạ em gửi anh/chị hóa đơn ạ.")
     except HTTPException:
         raise
     except Exception as e:
         log.exception("Gửi file cho %s lỗi", conv_key)
         raise HTTPException(502, f"gửi file lỗi: {e}")
     return {"ok": True, "conv_key": conv_key, "file": name}
+
+
+@app.post("/admin/send-file-by-phone")
+async def admin_send_file_by_phone(file: UploadFile = File(...), phone: str = Form(""), message: str = Form(""),
+                                   x_admin_token: str | None = Header(default=None)):
+    """Tải file hóa đơn lên, bot tự tìm khách theo SĐT (ô nhập > tên file > nội dung PDF) rồi gửi."""
+    _check_admin(x_admin_token)
+    name, content, mime = await _read_upload(file)
+    from .invoice_files import find_phones
+    from .store import normalize_phone
+    phones = [normalize_phone(phone)] if normalize_phone(phone) else find_phones(name, content)
+    if not phones:
+        raise HTTPException(400, "không thấy số điện thoại trong tên file hay nội dung file, hãy nhập SĐT")
+    for ph in phones:
+        conv = store.find_conv_by_phone(ph)
+        if conv:
+            try:
+                _deliver_file(conv, name, content, mime, message.strip() or "Dạ em gửi anh/chị hóa đơn ạ.")
+            except HTTPException:
+                raise
+            except Exception as e:
+                log.exception("Gửi file cho %s lỗi", conv)
+                raise HTTPException(502, f"gửi file lỗi: {e}")
+            return {"ok": True, "phone": ph, "conv_key": conv, "file": name}
+    raise HTTPException(404, f"không tìm thấy khách đã nhắn tin với SĐT {', '.join(phones)}. "
+                             "Khách cần nhắn Zalo OA/Facebook và cho bot SĐT trước, hoặc nhân viên gửi tay.")
 

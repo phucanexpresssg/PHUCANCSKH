@@ -744,3 +744,54 @@ def test_zalo_send_file_payload(monkeypatch, tmp_path):
     client.send_file("Z1", "hd.pdf", b"%PDF")
     assert calls[0][0] == zalo.UPLOAD_FILE_URL and calls[0][2]["file"][0] == "hd.pdf"
     assert calls[1][1]["message"] == {"attachment": {"type": "file", "payload": {"token": "FILETOKEN"}}}
+
+
+def _pdf_with_text(text: str) -> bytes:
+    """Tạo file PDF tối giản có chữ, để thử đọc SĐT trong nội dung."""
+    stream = f"BT /F1 12 Tf 50 750 Td ({text}) Tj ET".encode()
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offs = b"%PDF-1.4\n", []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out)); out += f"{i} 0 obj\n".encode() + o + b"\nendobj\n"
+    x = len(out)
+    out += f"xref\n0 {len(objs)+1}\n0000000000 65535 f \n".encode()
+    out += b"".join(f"{o:010d} 00000 n \n".encode() for o in offs)
+    out += f"trailer\n<< /Size {len(objs)+1} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF".encode()
+    return out
+
+
+def test_find_phones_in_filename_and_pdf():
+    from app.invoice_files import find_phones
+    from app.store import normalize_phone
+    assert normalize_phone("+84 901 234 567") == "0901234567" and normalize_phone("123") == ""
+    assert find_phones("HD_Nguyen Van A_0901.234.567.pdf", b"") == ["0901234567"]
+    assert find_phones("hoadon.pdf", _pdf_with_text("Khach hang: Tran B  SDT: 0912345678")) == ["0912345678"]
+    assert find_phones("hoadon.pdf", _pdf_with_text("khong co so")) == []
+
+
+def test_admin_send_file_by_phone(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    import app.main as main
+    monkeypatch.setattr(config, "ADMIN_TOKEN", "pw")
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "bp.db")))
+    main.store.add_handoff("zalo:Z77", "ZALO_OA", {"reason_code": "INVOICE_FOLLOWUP", "customer_phone": "0901 234 567", "summary": "x"})
+    main.store.add_handoff("fb:U88", "FB_INBOX", {"reason_code": "BOOKING_REQUEST", "summary": "y"}, {"customer_phone": "+84912345678"})
+    sent = []
+    monkeypatch.setattr(main.zalo_client, "send_file", lambda u, n, c: sent.append(("z", u, n)))
+    monkeypatch.setattr(main.zalo_client, "send_text", lambda u, t: None)
+    monkeypatch.setattr(facebook, "send_file", lambda u, n, c, m, page_id="": sent.append(("f", u, n)))
+    monkeypatch.setattr(facebook, "send_message", lambda u, t, page_id="": None)
+    c = TestClient(main.app)
+    h = {"X-Admin-Token": "pw"}
+    r = c.post("/admin/send-file-by-phone", files={"file": ("HD_0901234567.pdf", b"%PDF-1.4", "application/pdf")}, headers=h)
+    assert r.status_code == 200 and r.json()["conv_key"] == "zalo:Z77" and sent[-1] == ("z", "Z77", "HD_0901234567.pdf")
+    r = c.post("/admin/send-file-by-phone", files={"file": ("hd.pdf", _pdf_with_text("SDT 0912345678"), "application/pdf")}, headers=h)
+    assert r.status_code == 200 and r.json()["conv_key"] == "fb:U88"
+    r = c.post("/admin/send-file-by-phone", files={"file": ("hd.pdf", b"%PDF-1.4", "application/pdf")},
+               data={"phone": "0999999999"}, headers=h)
+    assert r.status_code == 404 and "0999999999" in r.json()["detail"]
+    r = c.post("/admin/send-file-by-phone", files={"file": ("hd.pdf", b"%PDF-1.4", "application/pdf")}, headers=h)
+    assert r.status_code == 400

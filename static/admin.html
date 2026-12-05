@@ -88,6 +88,16 @@
   </section>
 
   <section id="app" hidden>
+    <section class="card" id="byphone">
+      <h3 style="margin:0 0 6px">📄 Gửi hóa đơn theo số điện thoại</h3>
+      <p class="info">Chọn 1 hoặc nhiều file hóa đơn. Bot tự tìm SĐT trong tên file hoặc trong file PDF rồi gửi cho đúng khách đã nhắn tin. Có thể nhập SĐT nếu chỉ gửi 1 file.</p>
+      <div class="grid">
+        <div><label>SĐT khách (không bắt buộc)</label><input type="text" id="bp-phone" placeholder="0901234567"></div>
+        <div style="grid-column: span 2"><label>File hóa đơn</label><input type="file" id="bp-files" accept=".pdf,image/*" multiple></div>
+        <div><button class="btn-pay" id="bp-send">Gửi hóa đơn</button></div>
+      </div>
+      <div class="msg" id="bp-msg" style="white-space:pre-line"></div>
+    </section>
     <details class="card">
       <summary>Gửi cho khách không có trong danh sách</summary>
       <p class="info">Nhập mã khách (dạng <span class="key">zalo:...</span> hoặc <span class="key">fb:...</span>, lấy trong tin Telegram).</p>
@@ -360,6 +370,31 @@ Quy tắc bắt buộc:
   };
   $("#refresh").onclick = load;
   $("#manual").append(buildCard(null));
+
+  $("#bp-send").onclick = async () => {
+    const files = [...$("#bp-files").files];
+    const phone = $("#bp-phone").value.trim();
+    const msg = $("#bp-msg");
+    if (!files.length) { msg.className = "msg err"; msg.textContent = "Chọn file hóa đơn."; return; }
+    if (phone && files.length > 1) { msg.className = "msg err"; msg.textContent = "Nhập SĐT thì chỉ chọn 1 file (nhiều file thì để trống SĐT)."; return; }
+    if (!confirm(`Gửi ${files.length} file hóa đơn cho khách?`)) return;
+    $("#bp-send").disabled = true;
+    const lines = [];
+    let allOk = true;
+    for (const f of files) {
+      const fd = new FormData(); fd.append("file", f); if (phone) fd.append("phone", phone);
+      try {
+        const res = await fetch("/admin/send-file-by-phone", { method: "POST", headers: { "X-Admin-Token": token }, body: fd });
+        const d = await res.json().catch(() => ({}));
+        if (res.status === 401) { showLogin("Sai mật khẩu hoặc phiên đã hết."); break; }
+        if (!res.ok) throw new Error(d.detail || ("Lỗi " + res.status));
+        lines.push(`✅ ${f.name} → SĐT ${d.phone} (${d.conv_key})`);
+      } catch (e) { allOk = false; lines.push(`❌ ${f.name}: ${e.message}`); }
+    }
+    msg.className = "msg " + (allOk ? "ok" : "err"); msg.textContent = lines.join("\n");
+    $("#bp-send").disabled = false;
+    if (allOk) { $("#bp-files").value = ""; $("#bp-phone").value = ""; }
+  };
 
   if (token) load(); else showLogin("");
   // Tự tải lại mỗi 30 giây, trừ khi đang nhập dở hoặc đang hiện ghi chú vé
