@@ -36,10 +36,13 @@
 - Nếu yêu cầu đã quá hạn theo quy định, trợ lý nói rõ quy định một cách nhẹ nhàng và vẫn chuyển điều hành xem xét; không tự hứa ngoại lệ.
 - Trợ lý không tự xác nhận "thanh toán thành công"; việc này do điều hành kiểm tra.
 
-## Xuất hóa đơn (vé điện tử)
+## Hóa đơn (vé điện tử)
+### Khách LẤY hóa đơn đã báo xuất (chưa nhận được, xin lại)
+- Chỉ cần SỐ ĐIỆN THOẠI đặt vé. Nhân viên kiểm tra và gửi hóa đơn qua Zalo của khách.
+- Không hỏi ngày đi, không xin họ tên/năm sinh.
+
+### Khách muốn XUẤT hóa đơn mới
 - Hóa đơn CHỈ xuất TRONG NGÀY khởi hành. Khách nên báo ngay khi đặt vé hoặc trong ngày đi.
-- Khách đi ngày đã qua (ví dụ hôm qua) mới đòi xuất: nhà xe hỗ trợ xuất hóa đơn với NGÀY HÔM NAY nếu khách đồng ý. Khách không đồng ý thì xin lỗi: nhà xe chỉ xuất được trong ngày, mong khách thông cảm.
-- Thông tin cần để xuất hóa đơn: HỌ VÀ TÊN + NĂM SINH + SỐ ĐIỆN THOẠI (số đặt vé).
-- Hóa đơn được gửi qua Zalo của khách.
-- Giá vé trên hóa đơn sẽ chênh lệch so với giá thực tế.
-- Khách đã báo xuất rồi, giờ hỏi lấy hóa đơn / chưa nhận được: chỉ cần xin SỐ ĐIỆN THOẠI để nhân viên kiểm tra và gửi hóa đơn qua Zalo.
+- Thông tin cần: HỌ VÀ TÊN + NĂM SINH + SỐ ĐIỆN THOẠI (số đặt vé).
+- Khách đi ngày đã qua (ví dụ hôm qua): nhà xe hỗ trợ xuất hóa đơn với NGÀY HÔM NAY nếu khách đồng ý. Khách không đồng ý thì xin lỗi: nhà xe chỉ xuất được trong ngày, mong khách thông cảm.
+- Hóa đơn được gửi qua Zalo của khách. Giá vé trên hóa đơn sẽ chênh lệch so với giá thực tế.

@@ -696,3 +696,10 @@ def test_invoice_same_day_rule():
     assert "chỉ xuất TRONG NGÀY" in SYSTEM_PROMPT and "đồng ý xuất hóa đơn ngày hôm nay" in SYSTEM_PROMPT
     assert '"Dạ em xác nhận ạ."' in SYSTEM_PROMPT
     assert "NGÀY HÔM NAY nếu khách đồng ý" in kb.query("CHANGE_CANCEL", "xuất hóa đơn hôm qua")
+
+
+def test_invoice_followup_checked_first():
+    from app.prompt import SYSTEM_PROMPT
+    a = SYSTEM_PROMPT.index("(A) LẤY HÓA ĐƠN ĐÃ XUẤT")
+    b = SYSTEM_PROMPT.index("(B) MUỐN XUẤT HÓA ĐƠN MỚI")
+    assert a < b and "KHÔNG hỏi ngày đi" in SYSTEM_PROMPT
