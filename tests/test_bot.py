@@ -842,3 +842,8 @@ def test_handoff_done_reopen_delete(monkeypatch, tmp_path):
 def test_prompt_understands_slang():
     from app.prompt import SYSTEM_PROMPT
     assert "VIẾT TẮT" in SYSTEM_PROMPT and "ntrang" in SYSTEM_PROMPT and "khum" in SYSTEM_PROMPT
+
+
+def test_tet_am_duong():
+    out = kb.query("TICKET_BOOKING", "vé tết")
+    assert "Tết Dương lịch (Tết Tây) hay Tết Âm lịch" in out and "CHƯA mở giữ chỗ" in out and "cọc 380.000đ" in out

@@ -35,6 +35,11 @@ Xe phòng VIP:
 - 2 bé có tổng số tuổi dưới 20 có thể mua chung 1 vé (1 phòng).
 - KHÔNG nằm 3 người 1 phòng. Ví dụ 2 người lớn + 1 bé thì phải đặt 2 phòng; trường hợp này hoặc trường hợp chưa rõ cách xếp phòng thì báo khách và chuyển điều hành sắp xếp.
 
+## Vé Tết
+Khách hỏi "vé Tết" mà không nói rõ thì HỎI LẠI: "Dạ anh/chị hỏi vé Tết Dương lịch (Tết Tây) hay Tết Âm lịch (Tết Nguyên đán) ạ?"
+- Tết Dương lịch (Tết Tây): ĐANG nhận cọc giữ chỗ, theo chương trình bên dưới.
+- Tết Âm lịch (Tết Nguyên đán): CHƯA mở giữ chỗ. Dự kiến mở khoảng giữa tháng 12/2026 (khoảng 2 tuần nữa tính từ 05/12/2026). Nói khách: "Dạ vé Tết Âm lịch bên em chưa mở giữ chỗ, dự kiến khoảng 2 tuần nữa mới mở, anh/chị nhắn lại bên em lúc đó giúp em nhé ạ." Không nhận đặt, không nhận cọc, không báo giá Tết Âm lịch.
+
 ## Chương trình nhận cọc vé Tết Dương lịch (Tết Tây)
 - Đang nhận cọc trước vé dịp Tết Dương lịch.
 - Chiều đi Nha Trang (từ Sài Gòn, Vũng Tàu): các ngày từ 30/11/2026 đến 01/01/2027.
