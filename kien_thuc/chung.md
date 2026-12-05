@@ -14,7 +14,7 @@
 
 ## Địa chỉ văn phòng
 1. VP Quận 1: 171 Nguyễn Cư Trinh, P. Cầu Ông Lãnh (Quận 1), TP Hồ Chí Minh
-2. VP Quận 5: 258 Lê Hồng Phong, P. Chợ Quán (Quận 5), TP Hồ Chí Minh
+2. VP Quận 5: 258 Lê Hồng Phong, P. Chợ Quán (Quận 5), TP Hồ Chí Minh – CHỈ NHẬN HÀNG, KHÔNG đón khách lên xe (khách ở Quận 5 ra VP Quận 1 – 171 Nguyễn Cư Trinh).
 3. VP Cam Ranh: 2387 Đại lộ Hùng Vương, P. Cam Linh, TP Cam Ranh – ĐT 0888 036 766
 4. VP Nha Trang (VĂN PHÒNG CHÍNH): 94 Lê Hồng Phong, P. Nam Nha Trang, TP Nha Trang
 5. VP Diên Khánh: 89 Lạc Long Quân, Diên Khánh
