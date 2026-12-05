@@ -1,7 +1,9 @@
 # Vé và đặt chỗ
 
 ## Điểm đón
-- Nhà xe CHỈ đón khách tại các điểm có trong danh sách ĐIỂM ĐÓN DỌC ĐƯỜNG. KHÔNG đón tận nhà, KHÔNG có xe trung chuyển đi đón theo địa chỉ riêng.
+- Nhà xe đón khách tại các điểm có trong danh sách ĐIỂM ĐÓN DỌC ĐƯỜNG, KHÔNG đón tận nhà.
+- RIÊNG NHA TRANG: có xe TRUNG CHUYỂN đón/trả tận nơi trong bán kính khoảng 5 km tính từ văn phòng chính 94 Lê Hồng Phong, P. Nam Nha Trang. Khách ở Nha Trang thì xin địa chỉ cụ thể; địa chỉ rõ ràng ở trung tâm Nha Trang thì báo có trung chuyển; không chắc trong 5 km thì nói điều hành sẽ xác nhận. Ngoài 5 km thì ra điểm đón gần nhất trong danh sách. 
+- Phí trung chuyển Nha Trang: [CẦN ĐIỀN]
 - Giờ có mặt: xem phần giờ có mặt ở Sài Gòn và giờ đón dự kiến từng điểm trong danh sách điểm đón.
 
 ## Hành lý

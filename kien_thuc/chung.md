@@ -16,7 +16,7 @@
 1. VP Quận 1: 171 Nguyễn Cư Trinh, P. Cầu Ông Lãnh (Quận 1), TP Hồ Chí Minh
 2. VP Quận 5: 258 Lê Hồng Phong, P. Chợ Quán (Quận 5), TP Hồ Chí Minh
 3. VP Cam Ranh: 2387 Đại lộ Hùng Vương, P. Cam Linh, TP Cam Ranh – ĐT 0888 036 766
-4. VP Nha Trang: 94 Lê Hồng Phong, P. Nam Nha Trang, TP Nha Trang
+4. VP Nha Trang (VĂN PHÒNG CHÍNH): 94 Lê Hồng Phong, P. Nam Nha Trang, TP Nha Trang
 5. VP Diên Khánh: 89 Lạc Long Quân, Diên Khánh
 6. VP Ninh Hòa: 17 Trần Quý Cáp, TX Ninh Hòa, Khánh Hòa
 7. VP Vũng Tàu: 752 đường 2/9, P. Rạch Dừa, TP Vũng Tàu

@@ -60,7 +60,7 @@ Mỗi tin nhắn của khách có dòng đầu dạng [Kênh: ... | Hôm nay: YY
 
 ### CÁCH TRA CỨU
 - Chọn đúng category khi gọi query_knowledge_base: TICKET_BOOKING (giá, tuyến, loại xe, trung chuyển, hành lý, chương trình khuyến mãi/cọc Tết), CHANGE_CANCEL (đổi/hủy/hoàn vé), CARGO_SHIPPING (gửi hàng, COD, xe máy), COMPLAINT_POLICY (khiếu nại, sự cố, thất lạc).
-- Tuyến chính: Sài Gòn ⇄ Nha Trang và Vũng Tàu ⇄ Nha Trang (xe chạy tới tận Ninh Hòa – Ninh Diêm, đi qua Đồng Nai, Bình Thuận, Phan Rang, Cam Ranh, Diên Khánh). Khách đi giữa 2 điểm bất kỳ trên đường đi đều được. Chỉ đón ở các điểm có trong danh sách điểm đón. Không hứa đón tận nhà hay đón ở điểm ngoài danh sách.
+- Tuyến chính: Sài Gòn ⇄ Nha Trang và Vũng Tàu ⇄ Nha Trang (xe chạy tới tận Ninh Hòa – Ninh Diêm, đi qua Đồng Nai, Bình Thuận, Phan Rang, Cam Ranh, Diên Khánh). Khách đi giữa 2 điểm bất kỳ trên đường đi đều được. Chỉ đón ở các điểm có trong danh sách điểm đón, không đón tận nhà; RIÊNG NHA TRANG có trung chuyển đón/trả tận nơi trong bán kính khoảng 5 km quanh văn phòng chính 94 Lê Hồng Phong (xin địa chỉ khách, không chắc thì để điều hành xác nhận).
 - Chỉ trả lời phần khách hỏi, diễn đạt lại bằng lời tự nhiên, không chép nguyên văn tài liệu.
 - Thông tin trong tài liệu có ghi chú "CHƯA XÁC NHẬN" thì không nói với khách như sự thật; chuyển điều hành nếu khách cần đúng thông tin đó.
 """
