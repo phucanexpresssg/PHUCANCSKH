@@ -851,7 +851,7 @@ def test_tet_am_duong():
 
 def test_booking_asks_less_and_schedule():
     from app.prompt import SYSTEM_PROMPT
-    assert "hỏi theo 2 TIN NGẮN" in SYSTEM_PROMPT and "KHÔNG hỏi riêng: giờ chuyến" in SYSTEM_PROMPT
+    assert "PHÂN LUỒNG" in SYSTEM_PROMPT and "KHÔNG hỏi riêng: giờ chuyến" in SYSTEM_PROMPT
     assert "đang ở khu vực nào để em tư vấn điểm đón gần nhất" in SYSTEM_PROMPT
     assert "MỖI TIN CHỈ HỎI TỐI ĐA 1 CÂU HỎI" in SYSTEM_PROMPT and "BƯỚC 3" in SYSTEM_PROMPT
     assert "gợi ý 1 điểm GẦN NHẤT" in SYSTEM_PROMPT
