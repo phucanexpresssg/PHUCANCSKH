@@ -847,3 +847,10 @@ def test_prompt_understands_slang():
 def test_tet_am_duong():
     out = kb.query("TICKET_BOOKING", "vé tết")
     assert "Tết Dương lịch (Tết Tây) hay Tết Âm lịch" in out and "CHƯA mở giữ chỗ" in out and "cọc 380.000đ" in out
+
+
+def test_booking_asks_less_and_schedule():
+    from app.prompt import SYSTEM_PROMPT
+    assert "hỏi GỘP trong MỘT tin" in SYSTEM_PROMPT and "KHÔNG hỏi riêng: giờ chuyến" in SYSTEM_PROMPT
+    out = kb.query("TICKET_BOOKING", "có chuyến sáng không")
+    assert "CHỦ NHẬT có chuyến 12h00 xe VIP 22 phòng" in out

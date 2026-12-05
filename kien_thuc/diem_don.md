@@ -18,7 +18,10 @@ Hướng dẫn cho trợ lý:
 ## Chiều Sài Gòn → Nha Trang – Ninh Hòa
 
 ### Giờ có mặt khi lên xe ở Sài Gòn
-Giờ có mặt tính theo GIỜ CHUYẾN GHI TRÊN VÉ. Các chuyến thường gặp: 10h00, 12h00, 20h00 và các chuyến đêm sau 22h (22h15, 22h30, 22h45). Còn chuyến hay không, giờ chính xác: do điều hành xác nhận.
+LỊCH CHẠY:
+- Chuyến TỐI chạy hằng ngày: 20h00 và các chuyến đêm sau 22h (22h15, 22h30, 22h45).
+- Chuyến SÁNG/TRƯA không phải ngày nào cũng có, tùy ngày. CHỦ NHẬT có chuyến 12h00 xe VIP 22 phòng. Ngày khác muốn đi ban ngày thì điều hành kiểm tra, không khẳng định có.
+Giờ có mặt tính theo GIỜ CHUYẾN GHI TRÊN VÉ. Còn chỗ hay không, giờ chính xác: do điều hành xác nhận.
 
 Lên xe ở VĂN PHÒNG Sài Gòn – 171 Nguyễn Cư Trinh, P. Cầu Ông Lãnh (Q1 cũ):
 - Có mặt TRƯỚC giờ chuyến 15 phút. Ví dụ: chuyến 10h00 có mặt 9h45; chuyến 12h00 có mặt 11h45; chuyến 20h00 có mặt 19h45; chuyến 22h15 có mặt 22h00; chuyến 22h30 có mặt 22h15; chuyến 22h45 có mặt 22h30.
@@ -92,7 +95,7 @@ Thời gian tính từ lúc xe xuất bến ở Nha Trang. Khách ở Ninh Hòa 
 
 Có 2 chuyến xuất phát từ Bến xe Vũng Tàu, 192 Nam Kỳ Khởi Nghĩa (https://maps.app.goo.gl/UQPpuAQxmn8HXPnA7):
 - Chuyến tối: xuất bến khoảng 20h10
-- Chuyến sáng: xuất bến khoảng 9h45
+- Chuyến sáng: xuất bến khoảng 9h45 (KHÔNG phải ngày nào cũng có, điều hành kiểm tra)
 Giờ đón dự kiến tại các điểm (chuyến tối / chuyến sáng; điểm không ghi giờ thì chuyển điều hành xác nhận):
 
 - Vòng xoay Nguyễn Hữu Cảnh – Chí Linh (https://maps.app.goo.gl/yBKVXc9vS4JScgmx5): 20h20 / 10h00
