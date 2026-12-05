@@ -921,3 +921,10 @@ def test_strict_pickup_points():
 def test_unrelated_message_rule():
     from app.prompt import SYSTEM_PROMPT
     assert "TIN KHÔNG LIÊN QUAN" in SYSTEM_PROMPT and '"Dạ anh/chị cần hỗ trợ gì ạ?"' in SYSTEM_PROMPT
+
+
+def test_area_to_pickup_table():
+    out = kb.query("TICKET_BOOKING", "em ở quận 12")
+    assert "KHU VỰC → ĐIỂM ĐÓN GỢI Ý" in out and "Quận 12" in out
+    from app.prompt import SYSTEM_PROMPT
+    assert "KHU VỰC LÀ ĐỦ" in SYSTEM_PROMPT

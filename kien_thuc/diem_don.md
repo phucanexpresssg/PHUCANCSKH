@@ -10,6 +10,25 @@ Hướng dẫn cho trợ lý:
 - Khách ở nơi không có trong danh sách: nói rõ nhà xe chỉ đón tại các điểm cố định, gợi ý khách ra điểm gần nhất trong danh sách nếu rõ ràng; không chắc điểm nào gần thì chuyển điều hành.
 - Tuyến chính: Sài Gòn ⇄ Nha Trang và Vũng Tàu ⇄ Nha Trang (xe chạy tới Ninh Hòa – Ninh Diêm). Các đoạn bên dưới là điểm đón trên đường đi.
 
+## KHU VỰC → ĐIỂM ĐÓN GỢI Ý (khách chỉ nói khu vực là gợi ý ngay, không hỏi địa chỉ chính xác)
+Chiều đi Nha Trang từ Sài Gòn:
+- Quận 1, 3, 4, 5, 6, 7, 8, 10, 11, Phú Nhuận, Tân Bình, Tân Phú, Bình Tân, Nhà Bè, Bình Chánh: Văn phòng Quận 1 – 171 Nguyễn Cư Trinh (có mặt trước giờ chuyến 15 phút).
+- Quận 2 cũ (Thủ Thiêm, An Phú, Bình Trưng, Thảo Điền): Bãi xe 264 Mai Chí Thọ, hoặc Sala Mai Chí Thọ.
+- Bình Thạnh, Gò Vấp, Quận 12, Hóc Môn, Củ Chi: Trạm xe buýt Ngã 4 Thủ Đức (đối diện Co.opmart).
+- Thủ Đức cũ (Linh Trung, Linh Xuân, Hiệp Bình, Tam Phú...): Trạm xe buýt Ngã 4 Thủ Đức (đối diện Co.opmart).
+- Quận 9 cũ (Hiệp Phú, Tăng Nhơn Phú, Phước Long...): Cây xăng PVOIL Timexco số 6 – Ngã 4 Thủ Đức, hoặc Ngã 4 Thủ Đức.
+- Long Thạnh Mỹ, Suối Tiên, Bến xe Miền Đông mới, Khu Công nghệ cao: Cây xăng Long Thạnh Mỹ / Chân cầu vượt Long Thạnh Mỹ.
+- Dĩ An, Thuận An, Bình Dương: Ngã 3 Tân Vạn (nhà thờ Nghĩa Sơn).
+- Biên Hòa: Ngã 3 Vũng Tàu, hoặc Công viên 30/4 (ít hành lý).
+- Trảng Bom: Bưu điện Trảng Bom. Long Thành, Nhơn Trạch: Ngã 3 Vũng Tàu (chiều Sài Gòn) – hoặc đi chuyến Vũng Tàu (Vòng xoay cao tốc Long Thành, Ngã ba Nhơn Trạch).
+- Long Khánh: Long Khánh (tượng đài, bệnh viện, bến xe). Xuân Lộc: Ngã 3 Suối Cát hoặc Ngã 3 Ông Đồn.
+Chiều đi Nha Trang từ Vũng Tàu:
+- TP Vũng Tàu: Bến xe Vũng Tàu, hoặc các điểm Chí Linh / Đô Lương gần nhà.
+- Bà Rịa: Cây xăng số 10 Bà Rịa. Phú Mỹ, Tân Thành: GO Phú Mỹ hoặc Co.op Phú Mỹ.
+Chiều về từ Khánh Hòa:
+- Trung tâm Nha Trang (~5 km quanh 94 Lê Hồng Phong): trung chuyển tận nơi.
+- Ninh Hòa, Ninh Diêm: theo danh sách khu vực Ninh Diêm – Ninh Hòa. Diên Khánh: Văn phòng Diên Khánh. Cam Ranh: Văn phòng Cam Ranh hoặc Bến xe Cam Ranh. Phan Rang: Bến xe Phan Rang.
+
 ## Điểm trả khách
 - Khách muốn xuống ở đâu thì BÁO TÀI XẾ KHI LÊN XE.
 - Ở Sài Gòn, xe thường trả khách tại bãi xe (264 Mai Chí Thọ hoặc bãi Hồng Đức 368 Mai Chí Thọ, Q2 cũ) và văn phòng Quận 1 (171 Nguyễn Cư Trinh, P. Cầu Ông Lãnh).
