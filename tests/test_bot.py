@@ -795,3 +795,19 @@ def test_admin_send_file_by_phone(monkeypatch, tmp_path):
     assert r.status_code == 404 and "0999999999" in r.json()["detail"]
     r = c.post("/admin/send-file-by-phone", files={"file": ("hd.pdf", b"%PDF-1.4", "application/pdf")}, headers=h)
     assert r.status_code == 400
+
+
+def test_admin_find_customer(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    import app.main as main
+    monkeypatch.setattr(config, "ADMIN_TOKEN", "pw")
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "fc.db")))
+    main.store.add_handoff("zalo:Z5", "ZALO_OA", {"reason_code": "BOOKING_REQUEST", "customer_phone": "0901234567",
+                                                  "summary": "Đặt vé"}, {"customer_name": "Nguyễn Văn A"})
+    c = TestClient(main.app)
+    h = {"X-Admin-Token": "pw"}
+    r = c.post("/admin/find-customer", files={"file": ("HD_0901234567.pdf", b"%PDF", "application/pdf")}, headers=h)
+    assert r.status_code == 200 and r.json()["conv_key"] == "zalo:Z5" and r.json()["name"] == "Nguyễn Văn A"
+    assert c.post("/admin/find-customer", data={"phone": "0901 234 567"}, headers=h).json()["channel"] == "zalo"
+    assert c.post("/admin/find-customer", data={"phone": "0999999999"}, headers=h).status_code == 404
+    assert c.post("/admin/find-customer", files={"file": ("x.pdf", b"%PDF", "application/pdf")}, headers=h).status_code == 400

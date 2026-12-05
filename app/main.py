@@ -411,3 +411,30 @@ async def admin_send_file_by_phone(file: UploadFile = File(...), phone: str = Fo
     raise HTTPException(404, f"không tìm thấy khách đã nhắn tin với SĐT {', '.join(phones)}. "
                              "Khách cần nhắn Zalo OA/Facebook và cho bot SĐT trước, hoặc nhân viên gửi tay.")
 
+
+@app.post("/admin/find-customer")
+async def admin_find_customer(file: UploadFile | None = File(None), phone: str = Form(""),
+                              x_admin_token: str | None = Header(default=None)):
+    """Tìm khách theo SĐT (ô nhập hoặc trong file) để nhân viên xác nhận trước khi gửi. Không gửi gì."""
+    _check_admin(x_admin_token)
+    from .invoice_files import find_phones
+    from .store import normalize_phone
+    phones = [normalize_phone(phone)] if normalize_phone(phone) else []
+    name = ""
+    if not phones and file is not None:
+        name, content, _ = await _read_upload(file)
+        phones = find_phones(name, content)
+    if not phones:
+        raise HTTPException(400, "không thấy số điện thoại trong tên file hay nội dung file")
+    for ph in phones:
+        conv = store.find_conv_by_phone(ph)
+        if conv:
+            h = store.latest_handoff(conv) or {}
+            det = h.get("details") or {}
+            return {
+                "phone": ph, "conv_key": conv, "channel": conv.split(":")[0],
+                "name": det.get("customer_name", ""), "summary": h.get("summary", ""),
+                "phones_in_file": phones, "file": name,
+            }
+    raise HTTPException(404, f"không tìm thấy khách đã nhắn tin với SĐT {', '.join(phones)}")
+

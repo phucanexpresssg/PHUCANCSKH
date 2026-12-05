@@ -49,6 +49,19 @@
   .info { font-size: 14px; margin-bottom: 8px; }
   .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
   .grid .check { display: flex; align-items: center; gap: 6px; font-size: 14px; padding-bottom: 8px; }
+  .chatlog { height: 300px; overflow-y: auto; background: var(--bg); border: 1px solid var(--line);
+             border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .bubble { max-width: 85%; padding: 8px 11px; border-radius: 12px; font-size: 14px; white-space: pre-line;
+            word-break: break-word; }
+  .bubble.me { align-self: flex-end; background: var(--brand); color: #fff; border-bottom-right-radius: 4px; }
+  .bubble.bot { align-self: flex-start; background: var(--card); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .bubble.ok { border-color: var(--ok); } .bubble.err { border-color: var(--danger); }
+  .bubble .btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .bubble .btns button { padding: 6px 10px; font-size: 13px; }
+  .chatbar { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  .chatbar.drag { outline: 2px dashed var(--brand); border-radius: 10px; }
+  .chatbar input[type=text] { flex: 1; min-width: 0; }
+  .attach { display: inline-flex; align-items: center; justify-content: center; padding: 8px 10px; cursor: pointer; }
   .filebox { margin-top: 10px; } .filerow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .filerow input { font-size: 13px; max-width: 100%; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
@@ -88,15 +101,14 @@
   </section>
 
   <section id="app" hidden>
-    <section class="card" id="byphone">
-      <h3 style="margin:0 0 6px">📄 Gửi hóa đơn theo số điện thoại</h3>
-      <p class="info">Chọn 1 hoặc nhiều file hóa đơn. Bot tự tìm SĐT trong tên file hoặc trong file PDF rồi gửi cho đúng khách đã nhắn tin. Có thể nhập SĐT nếu chỉ gửi 1 file.</p>
-      <div class="grid">
-        <div><label>SĐT khách (không bắt buộc)</label><input type="text" id="bp-phone" placeholder="0901234567"></div>
-        <div style="grid-column: span 2"><label>File hóa đơn</label><input type="file" id="bp-files" accept=".pdf,image/*" multiple></div>
-        <div><button class="btn-pay" id="bp-send">Gửi hóa đơn</button></div>
+    <section class="card" id="hdchat">
+      <h3 style="margin:0 0 8px">💬 Gửi hóa đơn cho khách</h3>
+      <div id="hd-log" class="chatlog"></div>
+      <div id="hd-drop" class="chatbar">
+        <label class="btn-ghost attach" title="Chọn file">📎<input type="file" id="hd-file" accept=".pdf,image/*" multiple hidden></label>
+        <input type="text" id="hd-input" placeholder="Kéo thả / dán file PDF hóa đơn vào đây, hoặc gõ SĐT khách rồi Enter">
+        <button class="btn-pay" id="hd-sendtext">Gửi</button>
       </div>
-      <div class="msg" id="bp-msg" style="white-space:pre-line"></div>
     </section>
     <details class="card">
       <summary>Gửi cho khách không có trong danh sách</summary>
@@ -371,30 +383,85 @@ Quy tắc bắt buộc:
   $("#refresh").onclick = load;
   $("#manual").append(buildCard(null));
 
-  $("#bp-send").onclick = async () => {
-    const files = [...$("#bp-files").files];
-    const phone = $("#bp-phone").value.trim();
-    const msg = $("#bp-msg");
-    if (!files.length) { msg.className = "msg err"; msg.textContent = "Chọn file hóa đơn."; return; }
-    if (phone && files.length > 1) { msg.className = "msg err"; msg.textContent = "Nhập SĐT thì chỉ chọn 1 file (nhiều file thì để trống SĐT)."; return; }
-    if (!confirm(`Gửi ${files.length} file hóa đơn cho khách?`)) return;
-    $("#bp-send").disabled = true;
-    const lines = [];
-    let allOk = true;
-    for (const f of files) {
-      const fd = new FormData(); fd.append("file", f); if (phone) fd.append("phone", phone);
+  // ---------- Khung chat gửi hóa đơn ----------
+  const hdLog = $("#hd-log");
+  function say(text, who = "bot", cls = "") {
+    const d = document.createElement("div"); d.className = `bubble ${who} ${cls}`; d.textContent = text;
+    hdLog.append(d); hdLog.scrollTop = hdLog.scrollHeight; return d;
+  }
+  const CH = { zalo: "Zalo OA", fb: "Facebook" };
+  say("Kéo thả hoặc dán file PDF hóa đơn vào đây (được nhiều file). Em sẽ tìm khách theo số điện thoại trong tên file / nội dung file, hỏi lại rồi mới gửi.");
+  let waitingFile = null;  // file chưa tìm ra SĐT, chờ nhân viên gõ SĐT
+
+  async function findCustomer(file, phone) {
+    const fd = new FormData();
+    if (file) fd.append("file", file);
+    if (phone) fd.append("phone", phone);
+    const res = await fetch("/admin/find-customer", { method: "POST", headers: { "X-Admin-Token": token }, body: fd });
+    const d = await res.json().catch(() => ({}));
+    if (res.status === 401) { showLogin("Sai mật khẩu hoặc phiên đã hết."); throw new Error("401"); }
+    return { ok: res.ok, status: res.status, d };
+  }
+
+  function askConfirm(file, info) {
+    const who = [info.name, info.phone].filter(Boolean).join(" – ");
+    const b = say(`Tìm thấy khách: ${who}\nKênh: ${CH[info.channel] || info.channel}` +
+                  (info.summary ? `\nGhi chú: ${info.summary}` : "") + `\nGửi file "${file.name}" cho khách này nhé?`);
+    const btns = document.createElement("div"); btns.className = "btns";
+    const yes = document.createElement("button"); yes.className = "btn-ok"; yes.textContent = "Gửi";
+    const no = document.createElement("button"); no.className = "btn-ghost"; no.textContent = "Không gửi";
+    btns.append(yes, no); b.append(btns);
+    no.onclick = () => { btns.remove(); say("Đã hủy, không gửi file này.", "bot"); };
+    yes.onclick = async () => {
+      yes.disabled = no.disabled = true;
+      const fd = new FormData(); fd.append("file", file);
       try {
-        const res = await fetch("/admin/send-file-by-phone", { method: "POST", headers: { "X-Admin-Token": token }, body: fd });
+        const res = await fetch("/admin/send-file/" + encodeURIComponent(info.conv_key),
+                                { method: "POST", headers: { "X-Admin-Token": token }, body: fd });
         const d = await res.json().catch(() => ({}));
-        if (res.status === 401) { showLogin("Sai mật khẩu hoặc phiên đã hết."); break; }
         if (!res.ok) throw new Error(d.detail || ("Lỗi " + res.status));
-        lines.push(`✅ ${f.name} → SĐT ${d.phone} (${d.conv_key})`);
-      } catch (e) { allOk = false; lines.push(`❌ ${f.name}: ${e.message}`); }
+        btns.remove(); say(`✅ Đã gửi "${file.name}" cho ${info.phone} qua ${CH[info.channel] || info.channel}.`, "bot", "ok");
+      } catch (e) { yes.disabled = no.disabled = false; say("❌ Gửi lỗi: " + e.message, "bot", "err"); }
+    };
+  }
+
+  async function handleFiles(files) {
+    for (const f of files) {
+      say(`📄 ${f.name}`, "me");
+      try {
+        const r = await findCustomer(f, "");
+        if (r.ok) { askConfirm(f, r.d); continue; }
+        if (r.status === 404) say(`Không tìm thấy khách đã nhắn tin với SĐT trong file (${r.d.detail}).\nAnh/chị gõ SĐT khách khác (nếu có) rồi Enter, hoặc gửi tay.`, "bot", "err");
+        else say(`Không thấy số điện thoại trong file "${f.name}". Anh/chị gõ SĐT khách rồi Enter.`, "bot", "err");
+        waitingFile = f;
+      } catch (e) { if (e.message !== "401") say("❌ Lỗi: " + e.message, "bot", "err"); }
     }
-    msg.className = "msg " + (allOk ? "ok" : "err"); msg.textContent = lines.join("\n");
-    $("#bp-send").disabled = false;
-    if (allOk) { $("#bp-files").value = ""; $("#bp-phone").value = ""; }
-  };
+  }
+
+  async function handleText() {
+    const text = $("#hd-input").value.trim();
+    if (!text) return;
+    $("#hd-input").value = "";
+    say(text, "me");
+    if (!waitingFile) { say("Anh/chị gửi file hóa đơn trước, rồi em mới tìm khách để gửi ạ."); return; }
+    try {
+      const r = await findCustomer(null, text);
+      if (r.ok) { const f = waitingFile; waitingFile = null; askConfirm(f, r.d); }
+      else say("❌ " + (r.d.detail || "Không tìm thấy khách."), "bot", "err");
+    } catch (e) { if (e.message !== "401") say("❌ Lỗi: " + e.message, "bot", "err"); }
+  }
+
+  $("#hd-sendtext").onclick = handleText;
+  $("#hd-input").addEventListener("keydown", e => { if (e.key === "Enter") handleText(); });
+  $("#hd-file").onchange = () => { handleFiles([...$("#hd-file").files]); $("#hd-file").value = ""; };
+  const zone = $("#hdchat");
+  ["dragenter", "dragover"].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); $("#hd-drop").classList.add("drag"); }));
+  ["dragleave", "drop"].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); $("#hd-drop").classList.remove("drag"); }));
+  zone.addEventListener("drop", e => handleFiles([...e.dataTransfer.files]));
+  document.addEventListener("paste", e => {
+    const files = [...(e.clipboardData?.files || [])];
+    if (files.length && !$("#app").hidden) { e.preventDefault(); handleFiles(files); }
+  });
 
   if (token) load(); else showLogin("");
   // Tự tải lại mỗi 30 giây, trừ khi đang nhập dở hoặc đang hiện ghi chú vé

@@ -146,6 +146,17 @@ class Store:
                 return r["conv_key"]
         return None
 
+    def latest_handoff(self, conv_key: str) -> dict | None:
+        with self._lock:
+            r = self._db.execute(
+                "SELECT * FROM handoffs WHERE conv_key=? ORDER BY created_at DESC LIMIT 1", (conv_key,)
+            ).fetchone()
+        if not r:
+            return None
+        d = dict(r)
+        d["details"] = json.loads(d["details"]) if d.get("details") else None
+        return d
+
     def list_handoffs(self, include_resolved: bool = False) -> list[dict]:
         sql = "SELECT * FROM handoffs"
         if not include_resolved:
