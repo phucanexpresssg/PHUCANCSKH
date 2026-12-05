@@ -811,3 +811,28 @@ def test_admin_find_customer(monkeypatch, tmp_path):
     assert c.post("/admin/find-customer", data={"phone": "0901 234 567"}, headers=h).json()["channel"] == "zalo"
     assert c.post("/admin/find-customer", data={"phone": "0999999999"}, headers=h).status_code == 404
     assert c.post("/admin/find-customer", files={"file": ("x.pdf", b"%PDF", "application/pdf")}, headers=h).status_code == 400
+
+
+def test_handoff_done_reopen_delete(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    import app.main as main
+    monkeypatch.setattr(config, "ADMIN_TOKEN", "pw")
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "d.db")))
+    st = main.store
+    a = st.add_handoff("zalo:A", "ZALO_OA", {"reason_code": "COMPLAINT", "summary": "1"})
+    b = st.add_handoff("zalo:A", "ZALO_OA", {"reason_code": "BOOKING_REQUEST", "summary": "2"})
+    st.pause("zalo:A")
+    c = TestClient(main.app); h = {"X-Admin-Token": "pw"}
+    assert c.get("/admin/handoffs/count", headers=h).json() == {"pending": 2}
+    r = c.post(f"/admin/handoffs/{a}/done", headers=h).json()
+    assert r["bot_resumed"] is False and st.is_paused("zalo:A")  # còn 1 yêu cầu chờ => chưa bật bot
+    r = c.post(f"/admin/handoffs/{b}/done", headers=h).json()
+    assert r["bot_resumed"] is True and not st.is_paused("zalo:A")
+    done = c.get("/admin/handoffs?status=done", headers=h).json()
+    assert {d["id"] for d in done} == {a, b} and all(d["resolved_at"] for d in done)
+    assert c.get("/admin/handoffs", headers=h).json() == []
+    c.post(f"/admin/handoffs/{a}/reopen", headers=h)
+    assert [d["id"] for d in c.get("/admin/handoffs", headers=h).json()] == [a]
+    assert c.delete(f"/admin/handoffs/{b}", headers=h).status_code == 200
+    assert c.delete(f"/admin/handoffs/{b}", headers=h).status_code == 404
+    assert c.post("/admin/handoffs/9999/done", headers=h).status_code == 404

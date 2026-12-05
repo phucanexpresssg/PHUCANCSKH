@@ -56,7 +56,9 @@ class Store:
             cols = {r["name"] for r in self._db.execute("PRAGMA table_info(handoffs)")}
             if "details" not in cols:  # nâng cấp cơ sở dữ liệu cũ
                 self._db.execute("ALTER TABLE handoffs ADD COLUMN details TEXT")
-                self._db.commit()
+            if "resolved_at" not in cols:
+                self._db.execute("ALTER TABLE handoffs ADD COLUMN resolved_at REAL")
+            self._db.commit()
 
     # ---------- hội thoại ----------
     def load_messages(self, conv_key: str) -> list:
@@ -95,7 +97,8 @@ class Store:
     def resume(self, conv_key: str) -> None:
         with self._lock:
             self._db.execute("UPDATE conversations SET paused_until=0 WHERE conv_key=?", (conv_key,))
-            self._db.execute("UPDATE handoffs SET resolved=1 WHERE conv_key=?", (conv_key,))
+            self._db.execute("UPDATE handoffs SET resolved=1, resolved_at=? WHERE conv_key=? AND resolved=0",
+                             (time.time(), conv_key))
             self._db.commit()
 
     def is_paused(self, conv_key: str) -> bool:
@@ -157,18 +160,53 @@ class Store:
         d["details"] = json.loads(d["details"]) if d.get("details") else None
         return d
 
-    def list_handoffs(self, include_resolved: bool = False) -> list[dict]:
-        sql = "SELECT * FROM handoffs"
-        if not include_resolved:
-            sql += " WHERE resolved=0"
+    def list_handoffs(self, include_resolved: bool = False, status: str = "") -> list[dict]:
+        """status: 'pending' (chưa xử lý), 'done' (đã xử lý); bỏ trống thì theo include_resolved."""
+        if status == "done":
+            sql = "SELECT * FROM handoffs WHERE resolved=1 ORDER BY COALESCE(resolved_at, created_at) DESC"
+        elif status == "pending" or not include_resolved:
+            sql = "SELECT * FROM handoffs WHERE resolved=0 ORDER BY created_at DESC"
+        else:
+            sql = "SELECT * FROM handoffs ORDER BY created_at DESC"
         with self._lock:
-            rows = self._db.execute(sql + " ORDER BY created_at DESC LIMIT 200").fetchall()
+            rows = self._db.execute(sql + " LIMIT 200").fetchall()
         out = []
         for r in rows:
             d = dict(r)
             d["details"] = json.loads(d["details"]) if d.get("details") else None
             out.append(d)
         return out
+
+    def count_pending(self) -> int:
+        with self._lock:
+            return self._db.execute("SELECT COUNT(*) FROM handoffs WHERE resolved=0").fetchone()[0]
+
+    def set_handoff_done(self, handoff_id: int, done: bool) -> str | None:
+        """Đánh dấu 1 yêu cầu đã/chưa xử lý. Trả về conv_key (None nếu không có)."""
+        with self._lock:
+            r = self._db.execute("SELECT conv_key FROM handoffs WHERE id=?", (handoff_id,)).fetchone()
+            if not r:
+                return None
+            self._db.execute("UPDATE handoffs SET resolved=?, resolved_at=? WHERE id=?",
+                             (1 if done else 0, time.time() if done else None, handoff_id))
+            self._db.commit()
+            return r["conv_key"]
+
+    def has_pending(self, conv_key: str) -> bool:
+        with self._lock:
+            return self._db.execute("SELECT 1 FROM handoffs WHERE conv_key=? AND resolved=0 LIMIT 1",
+                                    (conv_key,)).fetchone() is not None
+
+    def unpause(self, conv_key: str) -> None:
+        with self._lock:
+            self._db.execute("UPDATE conversations SET paused_until=0 WHERE conv_key=?", (conv_key,))
+            self._db.commit()
+
+    def delete_handoff(self, handoff_id: int) -> bool:
+        with self._lock:
+            cur = self._db.execute("DELETE FROM handoffs WHERE id=?", (handoff_id,))
+            self._db.commit()
+            return cur.rowcount > 0
 
     # ---------- chống xử lý trùng sự kiện webhook ----------
     def first_time_seen(self, event_id: str) -> bool:

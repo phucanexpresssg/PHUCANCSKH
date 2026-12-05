@@ -271,10 +271,46 @@ def admin_page():
 
 
 @app.get("/admin/handoffs")
-def admin_handoffs(all: bool = False, x_admin_token: str | None = Header(default=None)):
-    """Danh sách hội thoại đang chờ nhân viên xử lý."""
+def admin_handoffs(all: bool = False, status: str = "", x_admin_token: str | None = Header(default=None)):
+    """Danh sách yêu cầu. status=pending (mặc định) | done."""
     _check_admin(x_admin_token)
-    return store.list_handoffs(include_resolved=all)
+    return store.list_handoffs(include_resolved=all, status=status)
+
+
+@app.get("/admin/handoffs/count")
+def admin_handoffs_count(x_admin_token: str | None = Header(default=None)):
+    _check_admin(x_admin_token)
+    return {"pending": store.count_pending()}
+
+
+@app.post("/admin/handoffs/{handoff_id}/done")
+def admin_handoff_done(handoff_id: int, x_admin_token: str | None = Header(default=None)):
+    """Đánh dấu đã xử lý; nếu khách không còn yêu cầu nào chờ thì bật lại bot cho khách."""
+    _check_admin(x_admin_token)
+    conv = store.set_handoff_done(handoff_id, True)
+    if conv is None:
+        raise HTTPException(404, "không tìm thấy yêu cầu")
+    resumed = not store.has_pending(conv)
+    if resumed:
+        store.unpause(conv)
+    return {"ok": True, "conv_key": conv, "bot_resumed": resumed}
+
+
+@app.post("/admin/handoffs/{handoff_id}/reopen")
+def admin_handoff_reopen(handoff_id: int, x_admin_token: str | None = Header(default=None)):
+    """Hoàn tác: đưa yêu cầu về 'chưa xử lý' (không tự tắt bot)."""
+    _check_admin(x_admin_token)
+    if store.set_handoff_done(handoff_id, False) is None:
+        raise HTTPException(404, "không tìm thấy yêu cầu")
+    return {"ok": True}
+
+
+@app.delete("/admin/handoffs/{handoff_id}")
+def admin_handoff_delete(handoff_id: int, x_admin_token: str | None = Header(default=None)):
+    _check_admin(x_admin_token)
+    if not store.delete_handoff(handoff_id):
+        raise HTTPException(404, "không tìm thấy yêu cầu")
+    return {"ok": True}
 
 
 @app.post("/admin/resume/{conv_key}")

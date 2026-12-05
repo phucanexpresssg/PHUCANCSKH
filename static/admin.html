@@ -49,7 +49,12 @@
   .info { font-size: 14px; margin-bottom: 8px; }
   .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
   .grid .check { display: flex; align-items: center; gap: 6px; font-size: 14px; padding-bottom: 8px; }
-  .chatlog { height: 300px; overflow-y: auto; background: var(--bg); border: 1px solid var(--line);
+  .tabs { display: flex; gap: 8px; margin: 4px 0 12px; }
+  .tab { background: var(--card); color: var(--muted); border: 1px solid var(--line); }
+  .tab.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .card.is-done { opacity: .75; }
+  .chip.donechip { background: var(--ok); color: #fff; }
+  .chatlog { height: 200px; overflow-y: auto; background: var(--bg); border: 1px solid var(--line);
              border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
   .bubble { max-width: 85%; padding: 8px 11px; border-radius: 12px; font-size: 14px; white-space: pre-line;
             word-break: break-word; }
@@ -115,6 +120,10 @@
       <p class="info">Nhập mã khách (dạng <span class="key">zalo:...</span> hoặc <span class="key">fb:...</span>, lấy trong tin Telegram).</p>
       <div id="manual"></div>
     </details>
+    <div class="tabs">
+      <button class="tab active" id="tab-pending">Chưa xử lý</button>
+      <button class="tab" id="tab-done">Đã xử lý</button>
+    </div>
     <div id="list"></div>
   </section>
 </main>
@@ -150,7 +159,9 @@
     <div class="actions">
       <button class="btn-pay a-pay">Gửi thông tin thanh toán</button>
       <button class="btn-ok a-paid">Xác nhận đã thanh toán</button>
-      <button class="btn-ghost a-resume">Xong, bật lại bot</button>
+      <button class="btn-ok a-done">✓ Đã xử lý</button>
+      <button class="btn-ghost a-reopen" hidden>↩ Hoàn tác</button>
+      <button class="btn-ghost a-delete" hidden>🗑 Xóa</button>
     </div>
     <div class="note"><span>Ghi chú vé:</span><code></code><button class="btn-ghost a-copy">Sao chép</button></div>
     <div class="msg"></div>
@@ -220,7 +231,9 @@
       card.querySelector(".contact").remove();
       card.querySelector(".summary").remove();
       card.querySelector(".manual-key").hidden = false;
-      card.querySelector(".a-resume").remove();
+      card.querySelector(".a-done").remove();
+      card.querySelector(".a-reopen").remove();
+      card.querySelector(".a-delete").remove();
       card.classList.remove("card");
     } else {
       $(".reason", card).textContent = REASONS[h.reason_code] || h.reason_code;
@@ -344,30 +357,57 @@ Quy tắc bắt buộc:
       catch (e) { setMsg(card, "Không sao chép được, hãy bôi đen để chép tay.", false); }
     };
 
-    const resume = $(".a-resume", card);
-    if (resume) resume.onclick = async () => {
-      if (!confirm(`Đánh dấu đã xử lý xong và bật lại bot cho ${key()}?`)) return;
-      busy(true);
-      try { await api("POST", "/admin/resume/" + encodeURIComponent(key())); load(); }
-      catch (e) { if (e.message !== "401") setMsg(card, "Lỗi: " + e.message, false); busy(false); }
-    };
+    if (!manual) {
+      const isDone = !!h.resolved;
+      if (isDone) {
+        card.classList.add("is-done");
+        card.querySelectorAll(".grid, .filebox, .a-pay, .a-paid, .a-done").forEach(e => e.remove());
+        $(".a-reopen", card).hidden = false; $(".a-delete", card).hidden = false;
+        const when = h.resolved_at ? new Date(h.resolved_at * 1000).toLocaleString("vi-VN") : "";
+        const tag = document.createElement("span"); tag.className = "chip donechip";
+        tag.textContent = "✓ Đã xử lý" + (when ? " lúc " + when : "");
+        $(".row-head", card).insertBefore(tag, $(".time", card));
+      }
+      const act = async (method, path, okMsg) => {
+        busy(true);
+        try { await api(method, path); load(); }
+        catch (e) { if (e.message !== "401") setMsg(card, "Lỗi: " + e.message, false); busy(false); }
+      };
+      const done = $(".a-done", card);
+      if (done) done.onclick = () => act("POST", `/admin/handoffs/${h.id}/done`);
+      $(".a-reopen", card).onclick = () => act("POST", `/admin/handoffs/${h.id}/reopen`);
+      $(".a-delete", card).onclick = () => {
+        if (confirm("Xóa hẳn yêu cầu này? Không khôi phục được.")) act("DELETE", `/admin/handoffs/${h.id}`);
+      };
+    }
     return card;
   }
 
+  let view = "pending";
   async function load() {
     try {
-      const items = await api("GET", "/admin/handoffs");
+      const items = await api("GET", "/admin/handoffs?status=" + view);
+      const cnt = await api("GET", "/admin/handoffs/count");
       showApp();
+      $("#tab-pending").textContent = `Chưa xử lý (${cnt.pending})`;
+      document.title = cnt.pending ? `(${cnt.pending}) Điều hành Phúc An` : "Điều hành Phúc An";
       const list = $("#list"); list.replaceChildren();
       if (!items.length) {
         const d = document.createElement("div"); d.className = "card empty";
-        d.textContent = "Không có khách nào đang chờ. 🎉"; list.append(d);
+        d.textContent = view === "pending" ? "Không có yêu cầu nào chưa xử lý. 🎉" : "Chưa có yêu cầu nào đã xử lý.";
+        list.append(d);
       }
       items.forEach(h => list.append(buildCard(h)));
       $("#updated").textContent = "Cập nhật " + new Date().toLocaleTimeString("vi-VN");
     } catch (e) {
       if (e.message !== "401") $("#updated").textContent = "Lỗi tải: " + e.message;
     }
+  }
+  function setView(v) {
+    view = v;
+    $("#tab-pending").classList.toggle("active", v === "pending");
+    $("#tab-done").classList.toggle("active", v === "done");
+    load();
   }
 
   $("#loginBtn").onclick = () => {
@@ -381,6 +421,8 @@ Quy tắc bắt buộc:
     showLogin("");
   };
   $("#refresh").onclick = load;
+  $("#tab-pending").onclick = () => setView("pending");
+  $("#tab-done").onclick = () => setView("done");
   $("#manual").append(buildCard(null));
 
   // ---------- Khung chat gửi hóa đơn ----------
