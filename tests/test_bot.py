@@ -892,3 +892,20 @@ def test_promises_staff_detection():
     assert promises_staff("Nhân viên bên em sẽ liên hệ lại anh/chị")
     assert not promises_staff("Dạ giá vé VIP là 450.000đ ạ.")
     assert not promises_staff(None)
+
+
+def test_done_starts_fresh_conversation(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    import app.main as main
+    monkeypatch.setattr(config, "ADMIN_TOKEN", "pw")
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "fr.db")))
+    st = main.store
+    st.save_messages("zalo:F1", [{"role": "user", "content": "đặt vé cũ"}])
+    st.save_messages("openai|zalo:F1", [{"role": "user", "content": "đặt vé cũ"}])
+    hid = st.add_handoff("zalo:F1", "ZALO_OA", {"reason_code": "BOOKING_REQUEST", "summary": "vé cũ"})
+    st.pause("zalo:F1")
+    TestClient(main.app).post(f"/admin/handoffs/{hid}/done", headers={"X-Admin-Token": "pw"})
+    assert not st.is_paused("zalo:F1")
+    assert st.load_messages("zalo:F1") == [] and st.load_messages("openai|zalo:F1") == []
+    from app.prompt import SYSTEM_PROMPT
+    assert "Phiếu đặt vé ĐÃ GỬI là việc đó XONG" in SYSTEM_PROMPT

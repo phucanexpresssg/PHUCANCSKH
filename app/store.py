@@ -97,6 +97,8 @@ class Store:
     def resume(self, conv_key: str) -> None:
         with self._lock:
             self._db.execute("UPDATE conversations SET paused_until=0 WHERE conv_key=?", (conv_key,))
+            self._db.execute("UPDATE conversations SET messages='[]' WHERE conv_key IN (?, ?)",
+                             (conv_key, "openai|" + conv_key))
             self._db.execute("UPDATE handoffs SET resolved=1, resolved_at=? WHERE conv_key=? AND resolved=0",
                              (time.time(), conv_key))
             self._db.commit()
@@ -201,9 +203,13 @@ class Store:
             return self._db.execute("SELECT 1 FROM handoffs WHERE conv_key=? AND resolved=0 LIMIT 1",
                                     (conv_key,)).fetchone() is not None
 
-    def unpause(self, conv_key: str) -> None:
+    def unpause(self, conv_key: str, fresh_start: bool = True) -> None:
+        """Bật lại bot cho khách. fresh_start: xóa lịch sử chat để bot không nhắc lại việc cũ đã xử lý xong."""
         with self._lock:
             self._db.execute("UPDATE conversations SET paused_until=0 WHERE conv_key=?", (conv_key,))
+            if fresh_start:
+                self._db.execute("UPDATE conversations SET messages='[]' WHERE conv_key IN (?, ?)",
+                                 (conv_key, "openai|" + conv_key))
             self._db.commit()
 
     def delete_handoff(self, handoff_id: int) -> bool:
