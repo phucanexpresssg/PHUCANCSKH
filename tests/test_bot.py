@@ -836,3 +836,8 @@ def test_handoff_done_reopen_delete(monkeypatch, tmp_path):
     assert c.delete(f"/admin/handoffs/{b}", headers=h).status_code == 200
     assert c.delete(f"/admin/handoffs/{b}", headers=h).status_code == 404
     assert c.post("/admin/handoffs/9999/done", headers=h).status_code == 404
+
+
+def test_prompt_understands_slang():
+    from app.prompt import SYSTEM_PROMPT
+    assert "VIẾT TẮT" in SYSTEM_PROMPT and "ntrang" in SYSTEM_PROMPT and "khum" in SYSTEM_PROMPT
