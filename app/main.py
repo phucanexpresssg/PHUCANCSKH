@@ -166,11 +166,16 @@ def handle_fb_event(ev: dict) -> None:
                     conv, "FB_INBOX", ev.get("image_url", ""),
                     lambda t: facebook.send_message(ev["user_id"], t, page_id=page)):
                 return
+            log.info("Facebook: khách %s nhắn: %s", conv, ev["text"][:80])
             answer = get_agent().reply(conv, "FB_INBOX", ev["text"])
             if answer:
                 facebook.send_message(ev["user_id"], answer, page_id=page)
-            elif ev.get("is_image"):
-                notify_image(conv)
+                log.info("Facebook: ĐÃ TRẢ LỜI %s", conv)
+            else:
+                log.info("Facebook: KHÔNG trả lời %s vì khách đang được nhường cho nhân viên "
+                         "(vào /admin bấm 'Đã xử lý').", conv)
+                if ev.get("is_image"):
+                    notify_image(conv)
         elif ev["type"] == "comment":
             facebook.reply_comment(ev["comment_id"], facebook.safe_public_text(), page_id=page)
             # Phần tư vấn chi tiết gửi qua tin nhắn riêng.
@@ -237,9 +242,15 @@ async def zalo_webhook(request: Request, background: BackgroundTasks,
         payload = json.loads(raw or b"{}")
     except ValueError:
         return {"ok": True, "ignored": True}
-    for ev in zalo.parse_events(payload):
+    events = zalo.parse_events(payload)
+    if not events:
+        log.info("Zalo: sự kiện '%s' không cần bot trả lời (chỉ trả lời tin khách gửi: chữ, ảnh, file, sticker)",
+                 payload.get("event_name"))
+    for ev in events:
         if store.first_time_seen(ev["event_id"]):
             background.add_task(handle_zalo_event, ev)
+        else:
+            log.info("Zalo: bỏ qua tin trùng %s (Zalo gửi lại)", ev["event_id"])
     return {"ok": True}
 
 
@@ -249,11 +260,16 @@ def handle_zalo_event(ev: dict) -> None:
         if ev.get("is_image") and handle_receipt(conv, "ZALO_OA", ev.get("image_url", ""),
                                                  lambda t: zalo_client.send_text(ev["user_id"], t)):
             return
+        log.info("Zalo: khách %s nhắn: %s", conv, ev["text"][:80])
         answer = get_agent().reply(conv, "ZALO_OA", ev["text"])
         if answer:
             zalo_client.send_text(ev["user_id"], answer)
-        elif ev.get("is_image"):
-            notify_image(conv)
+            log.info("Zalo: ĐÃ TRẢ LỜI %s", conv)
+        else:
+            log.info("Zalo: KHÔNG trả lời %s vì khách đang được nhường cho nhân viên. "
+                     "Vào /admin bấm 'Đã xử lý' để bot trả lời lại khách này.", conv)
+            if ev.get("is_image"):
+                notify_image(conv)
     except Exception:
         log.exception("Lỗi xử lý sự kiện Zalo %s", ev.get("event_id"))
 
