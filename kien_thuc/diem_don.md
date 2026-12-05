@@ -19,7 +19,8 @@ Chiều đi Nha Trang từ Sài Gòn:
 - Long Thạnh Mỹ, Suối Tiên, Bến xe Miền Đông mới, Khu Công nghệ cao: Cây xăng Long Thạnh Mỹ / Chân cầu vượt Long Thạnh Mỹ.
 - Dĩ An, Thuận An, Bình Dương: Ngã 3 Tân Vạn (nhà thờ Nghĩa Sơn).
 - Biên Hòa: Ngã 3 Vũng Tàu, hoặc Công viên 30/4 (ít hành lý).
-- Trảng Bom: Bưu điện Trảng Bom. Long Thành, Nhơn Trạch: Ngã 3 Vũng Tàu (chiều Sài Gòn) – hoặc đi chuyến Vũng Tàu (Vòng xoay cao tốc Long Thành, Ngã ba Nhơn Trạch).
+- Trảng Bom: Bưu điện Trảng Bom.
+- Long Thành: Vòng xoay cao tốc Long Thành. Nhơn Trạch: Ngã ba Nhơn Trạch (cả 2 điểm nằm trên chuyến Vũng Tàu; khách thấy Ngã 3 Vũng Tàu – Biên Hòa tiện hơn thì đón ở đó, điểm nào tiện cho khách cũng được).
 - Long Khánh: Long Khánh (tượng đài, bệnh viện, bến xe). Xuân Lộc: Ngã 3 Suối Cát hoặc Ngã 3 Ông Đồn.
 Chiều đi Nha Trang từ Vũng Tàu:
 - TP Vũng Tàu: Bến xe Vũng Tàu, hoặc các điểm Chí Linh / Đô Lương gần nhà.
