@@ -442,7 +442,7 @@ def test_create_agent_picks_provider(store, monkeypatch):
 
 def test_routes_and_fixed_pickups_only():
     out = kb.query("TICKET_BOOKING", "đón tận nhà được không")
-    assert "Sài Gòn ⇄ Ninh Hòa" in out and "Vũng Tàu ⇄ Ninh Hòa" in out
+    assert "Sài Gòn ⇄ Nha Trang (tuyến chính)" in out and "Vũng Tàu ⇄ Nha Trang (tuyến chính)" in out
     assert "KHÔNG đón tận nhà" in out and "5–7 km" not in out and "Ngã 4 67" in out
     assert "BÁO TÀI XẾ KHI LÊN XE" in out
 

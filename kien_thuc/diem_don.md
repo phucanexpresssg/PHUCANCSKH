@@ -7,7 +7,7 @@ Hướng dẫn cho trợ lý:
 - Chuyến Vũng Tàu → Nha Trang không ghé Sài Gòn.
 - CHỈ đón tại các điểm có tên trong danh sách dưới đây. Không đón tận nhà, không đón ở điểm ngoài danh sách.
 - Khách ở nơi không có trong danh sách: nói rõ nhà xe chỉ đón tại các điểm cố định, gợi ý khách ra điểm gần nhất trong danh sách nếu rõ ràng; không chắc điểm nào gần thì chuyển điều hành.
-- Các tuyến (và chiều ngược lại): Sài Gòn ⇄ Ninh Hòa, Vũng Tàu ⇄ Ninh Hòa. Các đoạn bên dưới là điểm đón trên đường đi của 2 tuyến này.
+- Tuyến chính: Sài Gòn ⇄ Nha Trang và Vũng Tàu ⇄ Nha Trang (xe chạy tới Ninh Hòa – Ninh Diêm). Các đoạn bên dưới là điểm đón trên đường đi.
 
 ## Điểm trả khách
 - Khách muốn xuống ở đâu thì BÁO TÀI XẾ KHI LÊN XE.
