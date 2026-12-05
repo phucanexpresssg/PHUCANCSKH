@@ -686,7 +686,7 @@ def test_invoice_followup_notifies_without_pausing(store, monkeypatch):
     ])
     Agent(store, client).reply("zalo:H2", "ZALO_OA", "chị chưa nhận được hóa đơn")
     assert not store.is_paused("zalo:H2")
-    assert "Khách lấy hóa đơn" in alerts[0] and "gửi hóa đơn cho khách qua Zalo" in alerts[0]
+    assert "Khách lấy hóa đơn" in alerts[0] and "nhóm Zalo XUẤT HÓA ĐƠN" in alerts[0] and "Gửi file" in alerts[0]
     from app.prompt import SYSTEM_PROMPT
     assert "HỌ VÀ TÊN + NĂM SINH + SỐ ĐIỆN THOẠI" in SYSTEM_PROMPT and "INVOICE_FOLLOWUP" in SYSTEM_PROMPT
 
@@ -703,3 +703,44 @@ def test_invoice_followup_checked_first():
     a = SYSTEM_PROMPT.index("(A) LẤY HÓA ĐƠN ĐÃ XUẤT")
     b = SYSTEM_PROMPT.index("(B) MUỐN XUẤT HÓA ĐƠN MỚI")
     assert a < b and "KHÔNG hỏi ngày đi" in SYSTEM_PROMPT
+
+
+def test_admin_send_file_zalo_and_fb(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    import app.main as main
+    monkeypatch.setattr(config, "ADMIN_TOKEN", "pw")
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "f.db")))
+    sent = []
+    monkeypatch.setattr(main.zalo_client, "send_file", lambda u, n, c: sent.append(("zfile", u, n, len(c))))
+    monkeypatch.setattr(main.zalo_client, "send_text", lambda u, t: sent.append(("ztxt", u, t)))
+    monkeypatch.setattr(facebook, "send_file", lambda u, n, c, m, page_id="": sent.append(("ffile", u, n, page_id)))
+    monkeypatch.setattr(facebook, "send_message", lambda u, t, page_id="": sent.append(("ftxt", u, t)))
+    main.store.set_kv("fbpage:U1", "P2")
+    c = TestClient(main.app)
+    f = {"file": ("hoa_don.pdf", b"%PDF-1.4 test", "application/pdf")}
+    assert c.post("/admin/send-file/zalo:Z1", files=f).status_code == 401
+    r = c.post("/admin/send-file/zalo:Z1", files=f, headers={"X-Admin-Token": "pw"})
+    assert r.status_code == 200 and sent[0] == ("zfile", "Z1", "hoa_don.pdf", 13) and sent[1][0] == "ztxt"
+    r = c.post("/admin/send-file/fb:U1", files=f, data={"message": "Dạ hóa đơn của anh ạ"}, headers={"X-Admin-Token": "pw"})
+    assert r.status_code == 200 and sent[2] == ("ffile", "U1", "hoa_don.pdf", "P2") and sent[3][2] == "Dạ hóa đơn của anh ạ"
+    empty = {"file": ("x.pdf", b"", "application/pdf")}
+    assert c.post("/admin/send-file/zalo:Z1", files=empty, headers={"X-Admin-Token": "pw"}).status_code == 400
+
+
+def test_zalo_send_file_payload(monkeypatch, tmp_path):
+    client = zalo.ZaloClient(Store(str(tmp_path / "z2.db")))
+    monkeypatch.setattr(client, "_token", lambda: "tok")
+    calls = []
+
+    class R:
+        def __init__(self, d): self.d = d
+        def json(self): return self.d
+
+    def fake_post(url, headers, timeout, json=None, files=None):
+        calls.append((url, json, files))
+        return R({"error": 0, "data": {"token": "FILETOKEN"}} if files else {"error": 0})
+
+    monkeypatch.setattr(zalo.httpx, "post", fake_post)
+    client.send_file("Z1", "hd.pdf", b"%PDF")
+    assert calls[0][0] == zalo.UPLOAD_FILE_URL and calls[0][2]["file"][0] == "hd.pdf"
+    assert calls[1][1]["message"] == {"attachment": {"type": "file", "payload": {"token": "FILETOKEN"}}}

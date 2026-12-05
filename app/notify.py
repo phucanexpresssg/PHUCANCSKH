@@ -57,7 +57,7 @@ def format_handoff(handoff_id: int, conv_key: str, channel: str, data: dict, det
     if details:
         lines.append("📋 PHIẾU ĐẶT VÉ\n" + format_booking(details))
     if data.get("reason_code") == "INVOICE_FOLLOWUP":
-        lines.append("👉 Việc cần làm: kiểm tra hóa đơn theo SĐT trên và gửi hóa đơn cho khách qua Zalo.")
+        lines.append("👉 Việc cần làm: vào nhóm Zalo XUẤT HÓA ĐƠN tìm file hóa đơn đúng tên + SĐT, rồi mở trang /admin bấm \"Gửi file\" ở yêu cầu này để bot gửi cho khách.")
     if data.get("reason_code") == "INVOICE_REQUEST":
         lines.append("👉 Việc cần làm: chụp thông tin vé trên Vexere, gửi kèm họ tên + năm sinh khách lên nhóm Zalo XUẤT HÓA ĐƠN; hóa đơn gửi qua Zalo của khách.")
     return "\n".join(lines)

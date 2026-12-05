@@ -7,7 +7,7 @@ import hmac
 import json
 import logging
 
-from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -343,4 +343,39 @@ def admin_confirm_paid(conv_key: str, req: ConfirmPaidRequest, x_admin_token: st
     if req.transaction_time:
         result["ghi_chu_ve"] = confirm.ticket_note(req.transaction_time)
     return result
+
+
+MAX_FILE_BYTES = 5 * 1024 * 1024
+
+
+@app.post("/admin/send-file/{conv_key}")
+async def admin_send_file(conv_key: str, file: UploadFile = File(...), message: str = Form(""),
+                          x_admin_token: str | None = Header(default=None)):
+    """Nhân viên tải file (ví dụ PDF hóa đơn lấy từ nhóm Zalo) lên, bot gửi thẳng cho khách."""
+    _check_admin(x_admin_token)
+    content = await file.read()
+    if not content:
+        raise HTTPException(400, "file trống")
+    if len(content) > MAX_FILE_BYTES:
+        raise HTTPException(400, "file quá 5MB")
+    name = file.filename or "hoa_don.pdf"
+    mime = file.content_type or "application/pdf"
+    channel, _, user_id = conv_key.partition(":")
+    text = message.strip() or "Dạ em gửi anh/chị hóa đơn ạ."
+    try:
+        if channel == "zalo":
+            zalo_client.send_file(user_id, name, content)
+            zalo_client.send_text(user_id, text)
+        elif channel == "fb":
+            page = store.get_kv(f"fbpage:{user_id}") or ""
+            facebook.send_file(user_id, name, content, mime, page_id=page)
+            facebook.send_message(user_id, text, page_id=page)
+        else:
+            raise HTTPException(400, "chỉ gửi được cho khách Facebook Inbox (fb:...) hoặc Zalo OA (zalo:...)")
+    except HTTPException:
+        raise
+    except Exception as e:
+        log.exception("Gửi file cho %s lỗi", conv_key)
+        raise HTTPException(502, f"gửi file lỗi: {e}")
+    return {"ok": True, "conv_key": conv_key, "file": name}
 

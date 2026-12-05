@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import json
 import logging
 import random
 import re
@@ -138,6 +139,25 @@ def send_image(psid: str, url: str, page_id: str = "") -> None:
             "metadata": BOT_METADATA,
         },
     }, page_id)
+
+
+def send_file(psid: str, filename: str, content: bytes, mime: str, page_id: str = "") -> None:
+    """Gửi file đính kèm (tải thẳng lên Facebook, không cần đường dẫn công khai)."""
+    r = httpx.post(
+        _graph("me/messages"),
+        params={"access_token": config.fb_token(page_id)},
+        data={
+            "recipient": json.dumps({"id": psid}),
+            "messaging_type": "RESPONSE",
+            "message": json.dumps({"attachment": {"type": "file", "payload": {"is_reusable": False}},
+                                   "metadata": BOT_METADATA}),
+        },
+        files={"filedata": (filename, content, mime)},
+        timeout=60,
+    )
+    if r.status_code >= 400:
+        log.error("Facebook gửi file lỗi %s: %s", r.status_code, r.text[:500])
+    r.raise_for_status()
 
 
 def send_private_reply(comment_id: str, text: str, page_id: str = "") -> None:

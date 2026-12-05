@@ -19,6 +19,7 @@ log = logging.getLogger("phucan.zalo")
 
 SEND_URL = "https://openapi.zalo.me/v3.0/oa/message/cs"
 TOKEN_URL = "https://oauth.zaloapp.com/v4/oa/access_token"
+UPLOAD_FILE_URL = "https://openapi.zalo.me/v2.0/oa/upload/file"
 MAX_LEN = 2000
 TOKEN_ERRORS = {-216, -124}  # access token hết hạn / không hợp lệ
 
@@ -112,6 +113,19 @@ class ZaloClient:
                 "payload": {"template_type": "media", "elements": [{"media_type": "image", "url": url}]},
             }
         })
+
+    def send_file(self, user_id: str, filename: str, content: bytes, retried: bool = False) -> None:
+        """Gửi file (PDF hóa đơn...) cho khách: tải file lên Zalo lấy token rồi gửi tin đính kèm."""
+        r = httpx.post(UPLOAD_FILE_URL, headers={"access_token": self._token()},
+                       files={"file": (filename, content, "application/pdf")}, timeout=60)
+        data = r.json()
+        if data.get("error", 0) != 0:
+            if data.get("error") in TOKEN_ERRORS and not retried:
+                self._refresh()
+                return self.send_file(user_id, filename, content, retried=True)
+            raise RuntimeError(f"Zalo tải file lỗi: {data}")
+        token = (data.get("data") or {}).get("token")
+        self._send_message(user_id, {"attachment": {"type": "file", "payload": {"token": token}}})
 
     def _send_one(self, user_id: str, text: str) -> None:
         self._send_message(user_id, {"text": text})

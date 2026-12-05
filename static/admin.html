@@ -49,6 +49,8 @@
   .info { font-size: 14px; margin-bottom: 8px; }
   .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
   .grid .check { display: flex; align-items: center; gap: 6px; font-size: 14px; padding-bottom: 8px; }
+  .filebox { margin-top: 10px; } .filerow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .filerow input { font-size: 13px; max-width: 100%; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   .note { margin-top: 10px; display: none; gap: 8px; align-items: center; background: var(--chip);
           padding: 8px 10px; border-radius: 8px; }
@@ -117,6 +119,11 @@
       <div><label>Số vé</label><input type="number" class="f-tickets" min="1" value="1"></div>
       <div><label>Giờ, ngày giao dịch</label><input type="text" class="f-time" placeholder="09:35 30/11/2026"></div>
       <div class="check"><input type="checkbox" class="f-nochange" id=""><span>Vé không đổi/hủy</span></div>
+    </div>
+    <div class="filebox">
+      <label>Gửi file cho khách (ví dụ PDF hóa đơn lấy từ nhóm Zalo)</label>
+      <div class="filerow"><input type="file" class="f-file" accept=".pdf,image/*">
+      <button class="btn-ghost a-file">Gửi file</button></div>
     </div>
     <div class="actions">
       <button class="btn-pay a-pay">Gửi thông tin thanh toán</button>
@@ -287,6 +294,25 @@ Quy tắc bắt buộc:
         note.style.display = "flex"; card.dataset.dirty = "1";
         setMsg(card, "Đã gửi tin xác nhận. Dán ghi chú vào vé trên Vexere.", true);
       } catch (e) { if (e.message !== "401") setMsg(card, "Không gửi được: " + e.message, false); }
+      busy(false);
+    };
+
+    $(".a-file", card).onclick = async () => {
+      const f = $(".f-file", card).files[0];
+      if (!key()) return setMsg(card, "Nhập mã khách.", false);
+      if (!f) return setMsg(card, "Chọn file cần gửi.", false);
+      if (!confirm(`Gửi file "${f.name}" cho ${key()}?`)) return;
+      busy(true);
+      try {
+        const fd = new FormData(); fd.append("file", f);
+        const res = await fetch("/admin/send-file/" + encodeURIComponent(key()),
+                                { method: "POST", headers: { "X-Admin-Token": token }, body: fd });
+        const d = await res.json().catch(() => ({}));
+        if (res.status === 401) { showLogin("Sai mật khẩu hoặc phiên đã hết."); return; }
+        if (!res.ok) throw new Error(d.detail || ("Lỗi " + res.status));
+        setMsg(card, "Đã gửi file cho khách.", true); card.dataset.dirty = "";
+        $(".f-file", card).value = "";
+      } catch (e) { setMsg(card, "Không gửi được: " + e.message, false); }
       busy(false);
     };
 
