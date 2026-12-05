@@ -855,3 +855,8 @@ def test_booking_asks_less_and_schedule():
     assert "gợi ý 1 điểm GẦN NHẤT" in SYSTEM_PROMPT
     out = kb.query("TICKET_BOOKING", "có chuyến sáng không")
     assert "CHỦ NHẬT có chuyến 12h00 xe VIP 22 phòng" in out
+
+
+def test_greeting_rule():
+    from app.prompt import SYSTEM_PROMPT
+    assert "CHÀO HỎI / MỞ ĐẦU" in SYSTEM_PROMPT and '"hú"' in SYSTEM_PROMPT and "alo" in SYSTEM_PROMPT
