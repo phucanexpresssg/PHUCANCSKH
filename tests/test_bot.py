@@ -852,5 +852,6 @@ def test_tet_am_duong():
 def test_booking_asks_less_and_schedule():
     from app.prompt import SYSTEM_PROMPT
     assert "hỏi GỘP trong MỘT tin" in SYSTEM_PROMPT and "KHÔNG hỏi riêng: giờ chuyến" in SYSTEM_PROMPT
+    assert "gợi ý 1 điểm GẦN NHẤT" in SYSTEM_PROMPT
     out = kb.query("TICKET_BOOKING", "có chuyến sáng không")
     assert "CHỦ NHẬT có chuyến 12h00 xe VIP 22 phòng" in out
