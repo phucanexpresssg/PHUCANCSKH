@@ -115,7 +115,7 @@ TOOLS = [
                 "rooms": {"type": "string", "description": "Số giường/phòng cần đặt."},
                 "adults": {"type": "string", "description": "Số người lớn."},
                 "children": {"type": "string", "description": "Trẻ em và tuổi từng bé, ví dụ '1 bé 8 tuổi'; không có thì để rỗng."},
-                "pickup_point": {"type": "string", "description": "Điểm đón (phải có trong danh sách điểm đón)."},
+                "pickup_point": {"type": "string", "description": "Tên điểm đón ĐÚNG như trong danh sách điểm đón của nhà xe (hoặc 'Trung chuyển Nha Trang: <địa chỉ>'). Không ghi địa chỉ nhà khách."},
                 "dropoff_point": {"type": "string", "description": "Điểm trả nếu khách nói."},
                 "estimated_price": {"type": "string", "description": "Giá/tiền cọc tạm tính theo bảng giá, ví dụ '700.000đ'."},
                 "is_tet_deposit": {"type": "boolean", "description": "Có phải đặt cọc vé Tết không."},

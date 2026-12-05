@@ -910,3 +910,9 @@ def test_done_starts_fresh_conversation(monkeypatch, tmp_path):
     assert st.load_messages("zalo:F1") == [] and st.load_messages("openai|zalo:F1") == []
     from app.prompt import SYSTEM_PROMPT
     assert "Phiếu đặt vé ĐÃ GỬI là việc đó XONG" in SYSTEM_PROMPT
+
+
+def test_strict_pickup_points():
+    from app.prompt import SYSTEM_PROMPT
+    assert "ĐIỂM ĐÓN – QUY TẮC CỨNG" in SYSTEM_PROMPT and "TUYỆT ĐỐI KHÔNG nhận/hứa đón" in SYSTEM_PROMPT
+    assert "TUYỆT ĐỐI không nhận đón ở nơi khác" in kb.query("TICKET_BOOKING", "đón ở nhà")
