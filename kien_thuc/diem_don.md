@@ -12,7 +12,7 @@ Hướng dẫn cho trợ lý:
 
 ## KHU VỰC → ĐIỂM ĐÓN GỢI Ý (khách chỉ nói khu vực là gợi ý ngay, không hỏi địa chỉ chính xác)
 Chiều đi Nha Trang từ Sài Gòn:
-- Quận 1, 3, 4, 5, 6, 7, 8, 10, 11, 12, Bình Thạnh, Gò Vấp, Hóc Môn, Củ Chi, Phú Nhuận, Tân Bình, Tân Phú, Bình Tân, Nhà Bè, Bình Chánh: Văn phòng Quận 1 – 171 Nguyễn Cư Trinh (có mặt trước giờ chuyến 15 phút).
+- Quận 1, 3, 4, 5, 6, 7, 8, 10, 11, Quận 12, Bình Thạnh, Gò Vấp, Hóc Môn, Củ Chi, Phú Nhuận, Tân Bình, Tân Phú, Bình Tân, Nhà Bè, Bình Chánh: Văn phòng Quận 1 – 171 Nguyễn Cư Trinh (có mặt trước giờ chuyến 15 phút).
 - Quận 2 cũ (Thủ Thiêm, An Phú, Bình Trưng, Thảo Điền): Bãi xe 264 Mai Chí Thọ, hoặc Sala Mai Chí Thọ.
 - Thủ Đức cũ (Linh Trung, Linh Xuân, Hiệp Bình, Tam Phú...): Trạm xe buýt Ngã 4 Thủ Đức (đối diện Co.opmart).
 - Quận 9 cũ (Hiệp Phú, Tăng Nhơn Phú, Phước Long...): Cây xăng PVOIL Timexco số 6 – Ngã 4 Thủ Đức, hoặc Ngã 4 Thủ Đức.

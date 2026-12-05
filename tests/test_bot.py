@@ -926,5 +926,7 @@ def test_unrelated_message_rule():
 def test_area_to_pickup_table():
     out = kb.query("TICKET_BOOKING", "em ở quận 12")
     assert "KHU VỰC → ĐIỂM ĐÓN GỢI Ý" in out and "Quận 12" in out
+    line = next(l for l in out.splitlines() if "Quận 12" in l)
+    assert "Gò Vấp" in line and "Văn phòng Quận 1" in line
     from app.prompt import SYSTEM_PROMPT
     assert "KHU VỰC LÀ ĐỦ" in SYSTEM_PROMPT
