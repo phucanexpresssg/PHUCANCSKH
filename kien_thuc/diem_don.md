@@ -32,7 +32,8 @@ Chiều về từ Khánh Hòa:
 ## Điểm trả khách
 - Khách muốn xuống ở đâu thì BÁO TÀI XẾ KHI LÊN XE.
 - Ở Sài Gòn, xe thường trả khách tại bãi xe (264 Mai Chí Thọ hoặc bãi Hồng Đức 368 Mai Chí Thọ, Q2 cũ) và văn phòng Quận 1 (171 Nguyễn Cư Trinh, P. Cầu Ông Lãnh).
-- Điểm trả ở Vũng Tàu hoặc nơi khác dọc đường: khách báo tài xế khi lên xe; cần chắc chắn trước thì chuyển điều hành xác nhận.
+- TRẢ KHÁCH ĐƯỢC HẾT mọi điểm DỌC TUYẾN ĐƯỜNG xe chạy từ Sài Gòn / Vũng Tàu tới Ninh Diêm (và ngược lại). Khách chỉ cần báo tài xế khi lên xe, KHÔNG cần chuyển nhân viên xác nhận.
+- Lưu ý lộ trình: chuyến đi cao tốc chỉ trả được dọc đường cao tốc và các điểm xe đi qua; khách muốn xuống dọc Quốc lộ 1A (Trảng Bom, Long Khánh, Xuân Lộc...) thì đi chuyến chạy Quốc lộ 1A (chiều ra: 20h00 Sài Gòn; chiều về: chuyến xe thường sớm nhất 20h30 Nha Trang).
 
 ## Chiều Sài Gòn → Nha Trang – Ninh Hòa – Ninh Diêm (điểm cuối)
 

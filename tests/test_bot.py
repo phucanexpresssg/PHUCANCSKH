@@ -1075,3 +1075,7 @@ def test_confirmed_answers_round3():
     assert "Dạ chuyến trưa 12h tùy ngày mới có ạ." in SYSTEM_PROMPT
     assert "Vạn Giã – Vạn Ninh (đã ngưng tuyến" in kb.query("TICKET_BOOKING", "vạn giã")
     assert "tính cả bé đúng 5 tuổi" in kb.query("TICKET_BOOKING", "bé 5 tuổi")
+
+
+def test_dropoff_anywhere_along_route():
+    assert "TRẢ KHÁCH ĐƯỢC HẾT" in kb.query("TICKET_BOOKING", "xuống ở cam ranh được không")
