@@ -931,3 +931,44 @@ def test_area_to_pickup_table():
     assert "Gò Vấp" in line and "Văn phòng Quận 1" in line
     from app.prompt import SYSTEM_PROMPT
     assert "KHU VỰC LÀ ĐỦ" in SYSTEM_PROMPT
+
+
+def test_zalo_export_masks_and_labels(store, monkeypatch):
+    from app import zalo_export
+
+    store.mark_bot_sent("Dạ anh/chị đi ngày nào, mấy người ạ?")
+    oa, u = "OA1", "U1"
+    recent = [{"from_id": u, "to_id": oa}, {"from_id": oa, "to_id": "U2"}]
+    conv = [
+        {"from_id": u, "to_id": oa, "from_display_name": "Nguyễn Văn An", "time": 1764900000000,
+         "type": "text", "message": "đặt vé, sđt 0901 234 567, tên Nguyễn Văn An"},
+        {"from_id": oa, "to_id": u, "to_display_name": "Nguyễn Văn An", "time": 1764900060000,
+         "type": "text", "message": "Dạ anh/chị đi ngày nào, mấy người ạ?"},
+        {"from_id": oa, "to_id": u, "time": 1764900120000, "type": "text",
+         "message": "Dạ em giữ 2 giường tối nay, chuyển khoản 0978253953 nha"},
+        {"from_id": u, "to_id": oa, "time": 1764900180000, "type": "photo", "message": ""},
+    ]
+
+    class FakeClient:
+        def _token(self):
+            return "tok"
+
+        def _refresh(self):
+            return "tok"
+
+    calls = []
+
+    def fake_get(self, url, data, retried=False):
+        calls.append((url, data))
+        if url == zalo_export.RECENT_URL:
+            return recent if data["offset"] == 0 else []
+        return conv if data["user_id"] == u and data["offset"] == 0 else []
+
+    monkeypatch.setattr(zalo_export.Exporter, "_get", fake_get)
+    text, stats = zalo_export.Exporter(store, FakeClient(), pause=0).run(10, 20, progress=lambda *_: None)
+    assert "0901" not in text and "234 567" not in text and "0978253953" not in text
+    assert "Nguyễn Văn An" not in text and "[tên khách]" in text
+    assert "BOT: Dạ anh/chị đi ngày nào" in text
+    assert "NHÂN VIÊN: Dạ em giữ 2 giường" in text
+    assert "KHÁCH: (ảnh)" in text
+    assert stats["NHÂN VIÊN"] == 1 and stats["BOT"] == 1

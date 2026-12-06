@@ -31,6 +31,10 @@ CREATE TABLE IF NOT EXISTS seen_events (
     event_id TEXT PRIMARY KEY,
     created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS bot_sent (
+    text_hash TEXT PRIMARY KEY,
+    created_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS kv (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -230,6 +234,40 @@ class Store:
                 return True
             except sqlite3.IntegrityError:
                 return False
+
+    # ---------- đánh dấu tin do bot/hệ thống gửi (để tách khỏi tin nhân viên khi xuất hội thoại) ----------
+    @staticmethod
+    def text_hash(text: str) -> str:
+        import hashlib
+        return hashlib.sha1(" ".join((text or "").split()).encode("utf-8")).hexdigest()
+
+    def mark_bot_sent(self, text: str) -> None:
+        if not (text or "").strip():
+            return
+        with self._lock:
+            self._db.execute("INSERT OR IGNORE INTO bot_sent (text_hash, created_at) VALUES (?, ?)",
+                             (self.text_hash(text), time.time()))
+            self._db.commit()
+
+    def bot_sent_hashes(self) -> set[str]:
+        """Mã băm mọi tin bot đã gửi: lấy từ bảng bot_sent và lịch sử hội thoại còn lưu."""
+        with self._lock:
+            out = {r[0] for r in self._db.execute("SELECT text_hash FROM bot_sent")}
+            rows = self._db.execute("SELECT messages FROM conversations").fetchall()
+        for r in rows:
+            try:
+                msgs = json.loads(r["messages"])
+            except ValueError:
+                continue
+            for m in msgs:
+                if not isinstance(m, dict) or m.get("role") != "assistant":
+                    continue
+                c = m.get("content")
+                parts = [c] if isinstance(c, str) else [b.get("text", "") for b in c or [] if isinstance(b, dict)]
+                for t in parts:
+                    if t and t.strip():
+                        out.add(self.text_hash(t))
+        return out
 
     # ---------- lưu token ----------
     def get_kv(self, key: str) -> str | None:

@@ -5,3 +5,4 @@ __pycache__/
 *.zip
 cloudflared.exe
 ngrok.exe
+data/*.txt

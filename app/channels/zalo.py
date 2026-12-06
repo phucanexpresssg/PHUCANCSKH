@@ -129,6 +129,10 @@ class ZaloClient:
 
     def _send_one(self, user_id: str, text: str) -> None:
         self._send_message(user_id, {"text": text})
+        try:
+            self.store.mark_bot_sent(text)
+        except Exception:  # không để việc ghi dấu làm hỏng gửi tin
+            log.exception("Không ghi được dấu tin bot đã gửi")
 
     def _send_message(self, user_id: str, message: dict, retried: bool = False) -> None:
         body = {"recipient": {"user_id": user_id}, "message": message}

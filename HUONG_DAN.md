@@ -212,3 +212,8 @@ kien_thuc/            Tài liệu nghiệp vụ (nhà xe tự sửa)
 chat_cli.py           Chat thử trên máy
 tests/                Kiểm thử tự động
 ```
+
+## Xuất lịch sử chat Zalo OA để tham khảo cách nhân viên trả lời
+1. Bấm đúp `xuat_hoi_thoai.bat` (bot không cần tắt). Mặc định lấy 300 cuộc chat gần nhất, mỗi cuộc 60 tin.
+2. Xong, máy tự mở thư mục chứa file `data\hoi_thoai_zalo.txt`.
+3. File đã che SĐT, số tài khoản, email, tên khách. Tin ghi BOT là bot gửi, NHÂN VIÊN là người gửi. Chỉ gửi file cho người chỉnh bot, không gửi vào nhóm chung.
