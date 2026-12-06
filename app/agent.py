@@ -118,6 +118,7 @@ TOOLS = [
                 "vehicle_type": {
                     "type": "string",
                     "enum": ["Xe 32 giường", "Xe VIP - 1 người/phòng", "Xe VIP - phòng đôi", "Chưa chọn"],
+                    "description": "Loại xe khách đã chọn (xe thường = Xe 32 giường). PHẢI hỏi khách trước; chỉ để 'Chưa chọn' khi khách nhờ điều hành tư vấn.",
                 },
                 "rooms": {"type": "string", "description": "Số giường/phòng cần đặt."},
                 "adults": {"type": "string", "description": "Số người lớn."},

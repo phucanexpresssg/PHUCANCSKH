@@ -874,7 +874,7 @@ def test_tet_am_duong():
 
 def test_booking_asks_less_and_schedule():
     from app.prompt import SYSTEM_PROMPT
-    assert "PHÂN LUỒNG" in SYSTEM_PROMPT and "KHÔNG hỏi riêng: giờ chuyến" in SYSTEM_PROMPT
+    assert "PHÂN LUỒNG" in SYSTEM_PROMPT and "KHÔNG hỏi riêng: điểm trả" in SYSTEM_PROMPT
     assert "đang ở khu vực nào để em tư vấn điểm đón gần nhất" in SYSTEM_PROMPT
     assert "MỖI TIN CHỈ HỎI TỐI ĐA 1 CÂU HỎI" in SYSTEM_PROMPT and "BƯỚC 3" in SYSTEM_PROMPT
     assert "gợi ý 1 điểm GẦN NHẤT" in SYSTEM_PROMPT
@@ -1102,3 +1102,11 @@ def test_shorten_failure_keeps_original(store):
     long = "Dạ " + "thông tin dài " * 40
     a = Agent(store, client=FakeClient([text(long)]))  # không có client.messages -> lỗi -> giữ nguyên
     assert a.reply("fb:keep", "facebook", "hỏi").startswith("Dạ thông tin dài")
+
+
+def test_prompt_requires_vehicle_type_with_schedule():
+    from app.prompt import SYSTEM_PROMPT as p
+    assert "BƯỚC 2 – LOẠI XE (BẮT BUỘC" in p
+    assert "xe thường 32 giường (330k) chạy 20h và 22h30, xe VIP phòng (450k) chạy 22h15" in p
+    assert "xe thường 32 giường (330k) chạy 20h30 và 21h, xe VIP phòng (450k) chạy 21h30" in p
+    assert "LOẠI XE (xe thường/VIP)" in p
