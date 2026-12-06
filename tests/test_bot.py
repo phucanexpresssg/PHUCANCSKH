@@ -1112,3 +1112,18 @@ def test_prompt_requires_vehicle_type_with_schedule():
     assert "TRÌNH BÀY DỄ NHÌN" in p and "1 DÒNG TRỐNG" in p
     assert "Khách bổ sung/sửa thông tin cho phiếu VỪA GỬI" in p
     assert "LOẠI XE (xe thường/VIP)" in p
+
+
+def test_tet_callback_list_does_not_pause(store):
+    client = FakeClient([
+        tool("handoff_to_human", {"reason_code": "TET_CALLBACK", "priority": "NORMAL", "customer_phone": "0901234567",
+                                  "booking_code": "", "summary": "Tết Âm, SG→NT, 2 người"}),
+        text("Dạ em đã ghi anh/chị vào danh sách đặt vé Tết, bên em sẽ liên hệ lại ạ."),
+    ])
+    a = Agent(store, client)
+    assert "danh sách đặt vé Tết" in a.reply("zalo:T1", "zalo", "có vé tết thì gọi lại cho tôi 0901234567")
+    assert not store.is_paused("zalo:T1")
+    from app.prompt import SYSTEM_PROMPT
+    assert "TET_CALLBACK" in SYSTEM_PROMPT
+    html = open(config.ROOT / "static" / "admin.html", encoding="utf-8").read()
+    assert 'TET_CALLBACK: "Khách đặt vé Tết"' in html and 'key: "tet"' in html

@@ -27,7 +27,7 @@ SHORTEN_PROMPT = (
     "Chỉ trả về tin nhắn đã rút gọn, không markdown."
 )
 # Các lý do chuyển giao mà bot vẫn tiếp tục trò chuyện với khách (không tạm dừng)
-NO_PAUSE_REASONS = {"INVOICE_REQUEST", "INVOICE_FOLLOWUP"}
+NO_PAUSE_REASONS = {"INVOICE_REQUEST", "INVOICE_FOLLOWUP", "TET_CALLBACK"}
 # Các model có hỗ trợ chuyển model dự phòng phía máy chủ khi bị từ chối
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"}
 
@@ -63,7 +63,8 @@ TOOLS = [
         "description": (
             "Chuyển hội thoại cho nhân viên điều hành: khiếu nại, sự cố hàng, yêu cầu đặt vé/giữ chỗ, "
             "đặt đoàn >= 5 vé, sát giờ chạy < 60 phút, tài liệu NOT_FOUND/lỗi, câu hỏi về nhà xe mà tài liệu không có, "
-            "hoặc khách muốn gặp người thật. Sau khi gọi, bot tạm ngừng trả lời khách này."
+            "hoặc khách muốn gặp người thật. Sau khi gọi, bot tạm ngừng trả lời khách này "
+            "(trừ TET_CALLBACK, INVOICE_*: bot vẫn tiếp tục). TET_CALLBACK = đưa khách vào danh sách Khách đặt vé Tết để gọi lại."
         ),
         "input_schema": {
             "type": "object",
@@ -81,6 +82,7 @@ TOOLS = [
                         "OUT_OF_SCOPE",
                         "INVOICE_REQUEST",
                         "INVOICE_FOLLOWUP",
+                        "TET_CALLBACK",
                     ],
                 },
                 "priority": {

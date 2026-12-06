@@ -21,6 +21,7 @@ REASON_LABELS = {
     "INVOICE_FOLLOWUP": "Khách lấy hóa đơn",
     "BOT_PROMISED": "Bot đã hứa báo nhân viên",
     "PAYMENT_PROOF": "Ảnh chuyển khoản",
+    "TET_CALLBACK": "Khách đặt vé Tết (gọi lại)",
 }
 
 

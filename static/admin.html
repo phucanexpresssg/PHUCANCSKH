@@ -65,7 +65,7 @@
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 
   /* ---------- thống kê ---------- */
-  .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
   .stat { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
           padding: 12px 14px; box-shadow: var(--shadow); font-weight: 400; color: var(--text); position: relative; }
   .stat { white-space: normal; }
@@ -154,9 +154,10 @@
   .g-invoice { --c: var(--violet); --cs: var(--violet-soft); }
   .g-issue { --c: var(--danger); --cs: var(--danger-soft); }
   .g-other { --c: var(--slate); --cs: var(--slate-soft); }
+  .g-tet { --c: var(--warn); --cs: var(--warn-soft); }
   .g-all { --c: var(--text); }
 
-  @media (max-width: 1000px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 1000px) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (max-width: 760px) {
     .layout { grid-template-columns: 1fr; }
     nav.side { position: sticky; top: 55px; z-index: 9; display: flex; gap: 6px; padding: 8px 16px; background: var(--bg);
@@ -313,16 +314,18 @@
     LAST_MINUTE: "Sát giờ chạy", BOOKING_REQUEST: "Đặt vé", API_ERROR: "Lỗi hệ thống",
     CUSTOMER_REQUEST: "Khách cần hỗ trợ", OUT_OF_SCOPE: "Ngoài phạm vi", INVOICE_REQUEST: "Xuất hóa đơn",
     INVOICE_FOLLOWUP: "Lấy hóa đơn", BOT_PROMISED: "Bot hứa báo nhân viên", PAYMENT_PROOF: "Ảnh chuyển khoản",
+    TET_CALLBACK: "Khách đặt vé Tết",
   };
   const GROUPS = [
     { key: "all", label: "Tất cả", icon: "📥" },
     { key: "booking", label: "Đặt vé", icon: "🎫", codes: ["BOOKING_REQUEST", "GROUP_BOOKING", "LAST_MINUTE"] },
+    { key: "tet", label: "Khách đặt vé Tết", icon: "🧧", codes: ["TET_CALLBACK"] },
     { key: "payment", label: "Chuyển khoản", icon: "💳", codes: ["PAYMENT_PROOF"] },
     { key: "invoice", label: "Hóa đơn", icon: "🧾", codes: ["INVOICE_REQUEST", "INVOICE_FOLLOWUP"] },
     { key: "issue", label: "Khiếu nại / sự cố", icon: "⚠️", codes: ["COMPLAINT", "CARGO_INCIDENT"] },
     { key: "other", label: "Khác", icon: "💬" },
   ];
-  const groupOf = code => (GROUPS.find(g => g.codes && g.codes.includes(code)) || GROUPS[5]).key;
+  const groupOf = code => (GROUPS.find(g => g.codes && g.codes.includes(code)) || { key: "other" }).key;
   const iconOf = code => GROUPS.find(g => g.key === groupOf(code)).icon;
   const CH = { ZALO_OA: "Zalo OA", FB_INBOX: "Facebook", FB_COMMENT: "Facebook bình luận", zalo: "Zalo OA", fb: "Facebook" };
   const PRIO = { URGENT: "Khẩn cấp", HIGH: "Ưu tiên" };
