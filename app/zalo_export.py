@@ -24,6 +24,10 @@ TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 _PHONE = re.compile(r"(?<!\d)(?:\+?84|0)(?:[\s.\-]?\d){8,10}(?!\d)")
 _LONG_NUM = re.compile(r"(?<!\d)\d{8,}(?!\d)")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+_SURNAMES = ("Nguyễn|Trần|Lê|Phạm|Hoàng|Huỳnh|Phan|Vũ|Võ|Đặng|Bùi|Đỗ|Hồ|Ngô|Dương|Lý|Trương|Tưởng|Đinh|Đoàn|"
+             "Lâm|Mai|Trịnh|Lưu|Tô|Tạ|Cao|Châu|Thái|Lương|Phùng|Hà|Kiều|Văn|Quách|La|Từ|Tăng|Diệp|Triệu")
+# Họ người Việt + 1–4 chữ tiếp theo (có thể viết thường/IN HOA): "Nguyễn Văn An", "TRƯƠNG NHẬT XUÂN MAI"
+_FULLNAME = re.compile(r"(?<!\w)(?i:" + _SURNAMES + r")(?:\s+[^\W\d_]{1,7}){1,4}(?!\w)")
 NON_TEXT = {"photo": "(ảnh)", "image": "(ảnh)", "sticker": "(sticker)", "gif": "(ảnh động)",
             "file": "(tệp)", "voice": "(ghi âm)", "audio": "(ghi âm)", "video": "(video)",
             "link": "(liên kết)", "location": "(vị trí)"}
@@ -35,9 +39,26 @@ def mask(text: str, names: list[str] | None = None) -> str:
     out = _LONG_NUM.sub("[số đã che]", out)
     out = _EMAIL.sub("[email đã che]", out)
     for n in names or []:
-        if n and len(n) >= 2:
-            out = re.sub(re.escape(n), "[tên khách]", out, flags=re.IGNORECASE)
-    return out
+        if n and len(n.strip()) >= 3:  # chỉ khớp nguyên từ, tránh che nhầm giữa chữ ("nhân" -> "n[tên]")
+            out = re.sub(r"(?<!\w)" + re.escape(n.strip()) + r"(?!\w)", "[tên khách]", out, flags=re.IGNORECASE)
+    return _FULLNAME.sub(lambda m: m.group() if _is_place(m.group()) else "[họ tên]", out)
+
+
+_PLACES: str | None = None
+
+
+def _is_place(text: str) -> bool:
+    """Tên đường/địa danh có trong tài liệu nhà xe (Lê Hồng Phong, Mai Chí Thọ...) thì không che."""
+    global _PLACES
+    if _PLACES is None:
+        from . import config
+        _PLACES = " ".join(f.read_text(encoding="utf-8") for f in config.ROOT.joinpath("kien_thuc").glob("*.md")).lower()
+        _PLACES = " ".join(_PLACES.split())
+    t = " ".join(text.lower().split())
+    words = t.split()
+    # đúng cả cụm, hoặc bỏ bớt chữ cuối vẫn là địa danh (ví dụ "Lê Hồng Phong giúp")
+    return any(" ".join(words[:k]) in _PLACES for k in range(len(words), 1, -1) if len(words[:k]) >= 2
+               and " ".join(words[:k]) not in {"nguyễn văn", "nguyễn thị", "trần văn", "trần thị", "lê văn", "lê thị"})
 
 
 class Exporter:

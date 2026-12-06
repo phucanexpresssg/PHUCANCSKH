@@ -12,6 +12,8 @@ from app.agent import MSG_SYSTEM_ERROR, Agent
 from app.channels import facebook, zalo
 from app.store import Store
 
+config.MESSAGE_DEBOUNCE_SECONDS = 0  # kiểm thử không chờ gộp tin
+
 
 # ---------------- Claude giả ----------------
 @dataclass
@@ -567,7 +569,28 @@ def test_non_receipt_image_falls_back(monkeypatch, tmp_path):
     ev = facebook.parse_events(payload)[0]
     assert ev["image_url"] == "https://x/b.jpg"
     main.handle_fb_event(ev)
-    assert sent == ["Dạ em xem ảnh rồi ạ."]
+    assert sent == []  # chỉ gửi ảnh, không phải biên lai => bot im, nhân viên xem
+
+
+def test_burst_messages_merged_into_one_reply():
+    import threading as _th
+    import app.main as main
+    old = config.MESSAGE_DEBOUNCE_SECONDS
+    config.MESSAGE_DEBOUNCE_SECONDS = 0.3
+    try:
+        out = []
+        ts = [_th.Thread(target=lambda t=t: out.append(main.collect_burst("zalo:B1", t)))
+              for t in ("cho 2 vé tối nay", main.IMAGE_MARK, "sg đi nha trang")]
+        for t in ts:
+            t.start()
+            __import__("time").sleep(0.05)
+        for t in ts:
+            t.join()
+    finally:
+        config.MESSAGE_DEBOUNCE_SECONDS = old
+    merged = [o for o in out if o]
+    assert len(merged) == 1 and out.count(None) == 2
+    assert "cho 2 vé tối nay" in merged[0] and "sg đi nha trang" in merged[0] and main.IMAGE_MARK in merged[0]
 
 
 def test_check_receiver_cases():
@@ -1012,3 +1035,11 @@ def test_staff_reply_pause_is_one_hour(monkeypatch, tmp_path):
                                                      "message": {"text": "nhân viên nhắn"}})
     until = st._db.execute("SELECT paused_until FROM conversations WHERE conv_key='zalo:Z5'").fetchone()[0]
     assert 3500 < until - _t.time() <= 3600
+
+
+def test_export_mask_full_names_but_keeps_places():
+    from app.zalo_export import mask
+    assert "Hiền" not in mask("Người đi Nguyễn Thị Hiền 1985")
+    assert "XUÂN" not in mask("TRƯƠNG NHẬT XUÂN MAI 2007")
+    assert "Lê Hồng Phong" in mask("ra 94 Lê Hồng Phong nha")
+    assert mask("để nhân viên hỗ trợ", ["hân"]) == "để nhân viên hỗ trợ"

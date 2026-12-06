@@ -5,6 +5,8 @@ Chạy:  uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 import hmac
 import json
+import time
+import threading
 import logging
 
 from fastapi import BackgroundTasks, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
@@ -166,8 +168,15 @@ def handle_fb_event(ev: dict) -> None:
                     conv, "FB_INBOX", ev.get("image_url", ""),
                     lambda t: facebook.send_message(ev["user_id"], t, page_id=page)):
                 return
-            log.info("Facebook: khách %s nhắn: %s", conv, ev["text"][:80])
-            answer = get_agent().reply(conv, "FB_INBOX", ev["text"])
+            text = collect_burst(conv, IMAGE_MARK if ev.get("is_image") else ev["text"])
+            if text is None:
+                return  # đã gộp vào tin sau
+            if text == "":
+                log.info("Facebook: khách %s chỉ gửi ảnh (không phải biên lai) => bot không trả lời", conv)
+                notify_image(conv)
+                return
+            log.info("Facebook: khách %s nhắn: %s", conv, text[:80])
+            answer = get_agent().reply(conv, "FB_INBOX", text)
             if answer:
                 facebook.send_message(ev["user_id"], answer, page_id=page)
                 log.info("Facebook: ĐÃ TRẢ LỜI %s", conv)
@@ -187,6 +196,35 @@ def handle_fb_event(ev: dict) -> None:
                 facebook.send_private_reply(ev["comment_id"], answer, page_id=page)
     except Exception:
         log.exception("Lỗi xử lý sự kiện Facebook %s", ev.get("event_id"))
+
+
+# ---------- gộp tin khách gửi liên tiếp ----------
+IMAGE_MARK = "(Khách gửi kèm hình ảnh)"
+_burst_lock = threading.Lock()
+_burst: dict[str, list[str]] = {}
+_burst_seq: dict[str, int] = {}
+
+
+def collect_burst(conv: str, text: str) -> str | None:
+    """Khách hay gửi nhiều tin/ảnh liền nhau. Chờ MESSAGE_DEBOUNCE_SECONDS sau tin cuối rồi gộp lại,
+    chỉ luồng của tin CUỐI CÙNG trả về nội dung gộp; các luồng khác trả None (không trả lời).
+    Nếu cả loạt chỉ toàn ảnh (không phải biên lai) thì trả "" để bot im, nhân viên xem ảnh."""
+    with _burst_lock:
+        _burst.setdefault(conv, []).append(text)
+        seq = _burst_seq.get(conv, 0) + 1
+        _burst_seq[conv] = seq
+    if config.MESSAGE_DEBOUNCE_SECONDS > 0:
+        time.sleep(config.MESSAGE_DEBOUNCE_SECONDS)
+    with _burst_lock:
+        if _burst_seq.get(conv) != seq:
+            return None
+        items = _burst.pop(conv, [])
+    texts = [t for t in items if t != IMAGE_MARK]
+    if not texts:
+        return ""
+    if len(texts) < len(items):
+        texts.append(IMAGE_MARK)
+    return "\n".join(texts)
 
 
 RECEIPT_ACK = "Dạ em đã nhận ảnh chuyển khoản của anh/chị. Bên em kiểm tra và xác nhận vé ngay ạ."
@@ -268,8 +306,15 @@ def handle_zalo_event(ev: dict) -> None:
         if ev.get("is_image") and handle_receipt(conv, "ZALO_OA", ev.get("image_url", ""),
                                                  lambda t: zalo_client.send_text(ev["user_id"], t)):
             return
-        log.info("Zalo: khách %s nhắn: %s", conv, ev["text"][:80])
-        answer = get_agent().reply(conv, "ZALO_OA", ev["text"])
+        text = collect_burst(conv, IMAGE_MARK if ev.get("is_image") else ev["text"])
+        if text is None:
+            return  # đã gộp vào tin sau
+        if text == "":
+            log.info("Zalo: khách %s chỉ gửi ảnh (không phải biên lai) => bot không trả lời", conv)
+            notify_image(conv)
+            return
+        log.info("Zalo: khách %s nhắn: %s", conv, text[:80])
+        answer = get_agent().reply(conv, "ZALO_OA", text)
         if answer:
             zalo_client.send_text(ev["user_id"], answer)
             log.info("Zalo: ĐÃ TRẢ LỜI %s", conv)

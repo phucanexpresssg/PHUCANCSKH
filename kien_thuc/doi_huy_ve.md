@@ -6,7 +6,8 @@
 - Đặt trên 10 vé: hủy trước ngày khởi hành ít nhất 5 ngày.
 - Hủy sau thời gian quy định: không được chấp nhận.
 - Vé có sử dụng chương trình khuyến mãi: không hỗ trợ hủy.
-- Mức tiền được hoàn khi hủy đúng hạn và thời gian nhận tiền hoàn: [CẦN ĐIỀN]
+- Hủy đúng hạn: tiền hoàn về tài khoản khách trong 1–3 ngày làm việc (khách gửi thông tin tài khoản nhận hoàn + ảnh giao dịch thanh toán vé để nhân viên làm hoàn tiền).
+- Mức tiền được hoàn: [CẦN ĐIỀN]
 
 ## Vé không được đổi/hủy
 - Một số vé được ghi rõ "Không hỗ trợ đổi, hủy vé" khi xác nhận (ví dụ vé khuyến mãi). Trường hợp nào áp dụng: [CẦN ĐIỀN]
@@ -15,10 +16,11 @@
 ## Đổi vé
 - Đổi vé (đổi ngày/giờ/chuyến) trước giờ khởi hành ghi trên vé ít nhất 4 tiếng. Yêu cầu đổi sát hơn 4 tiếng có thể không được chấp nhận.
 - Chính sách đổi, hủy vé chỉ được sử dụng 1 lần cho mỗi vé.
-- Vé đã chuyển/đổi thì không được hoàn tiền nữa.
+- Vé đã chuyển/đổi thì không được đổi/hủy/hoàn tiền nữa.
 
 ## Thanh toán
-- Nhà xe CHO PHÉP lên xe rồi mới thanh toán. Khách vẫn nhắn đặt vé trước (gửi đủ thông tin) để nhà xe giữ chỗ, đến lúc lên xe thì trả tiền.
+- Ngày thường nhà xe CHO PHÉP lên xe rồi mới thanh toán. CUỐI TUẦN / ngày đông khách có thể KHÔNG nhận lên xe thanh toán: khách chuyển khoản trước theo hạn nhân viên báo (thường trước 14h–15h ngày đi).
+- Đã giữ chỗ mà không đi: khách báo lại trước giờ xuất bến ít nhất 1 tiếng. Khách vẫn nhắn đặt vé trước (gửi đủ thông tin) để nhà xe giữ chỗ, đến lúc lên xe thì trả tiền.
 - Riêng vé dịp Tết theo chương trình nhận cọc thì phải cọc trước để giữ chỗ (xem phần cọc Tết).
 - Khách muốn trả trước thì chuyển khoản như bên dưới.
 - Khách chuyển khoản theo số tiền điều hành báo, nội dung chuyển khoản: SỐ ĐIỆN THOẠI ĐẶT VÉ.
@@ -28,7 +30,7 @@
 - Khách gửi ảnh chuyển khoản cho trợ lý: cảm ơn khách và chuyển điều hành kiểm tra (reason_code BOOKING_REQUEST).
 
 ## Sau khi thanh toán
-- Khi vé đã thanh toán, đến ngày khởi hành nhà xe sẽ gọi lại cho khách để hẹn giờ và xác nhận điểm đón.
+- Khi vé đã thanh toán, đến ngày khởi hành nhà xe sẽ gọi lại cho khách để hẹn giờ và xác nhận điểm đón. Gần tới điểm đón tài xế sẽ gọi khách.
 - Xuất vé điện tử (hóa đơn): khách báo trước hoặc trong ngày khởi hành. Sau ngày khởi hành, nhà xe không hỗ trợ các vấn đề phát sinh liên quan. Giá vé trên hóa đơn sẽ chênh lệch so với giá thực tế.
 
 ## Cách xử lý của trợ lý

@@ -40,6 +40,7 @@ Chiều về từ Khánh Hòa:
 LỊCH CHẠY:
 - Chuyến TỐI chạy hằng ngày: 20h00 và các chuyến đêm sau 22h (22h15, 22h30, 22h45).
 - Chuyến SÁNG/TRƯA không phải ngày nào cũng có, tùy ngày. CHỦ NHẬT có chuyến 12h00 xe VIP 22 phòng. Ngày khác muốn đi ban ngày thì điều hành kiểm tra, không khẳng định có.
+- Thời gian đi: chuyến trưa từ Nha Trang tới Sài Gòn khoảng 19h30 – 20h tối. Chiều về, xe xuất bến ở Ninh Diêm – Ninh Hòa SỚM hơn giờ ghi cho Nha Trang.
 Giờ có mặt tính theo GIỜ CHUYẾN GHI TRÊN VÉ. Còn chỗ hay không, giờ chính xác: do điều hành xác nhận.
 
 Lên xe ở VĂN PHÒNG Sài Gòn – 171 Nguyễn Cư Trinh, P. Cầu Ông Lãnh (Q1 cũ):
