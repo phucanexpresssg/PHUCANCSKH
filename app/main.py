@@ -247,6 +247,14 @@ async def zalo_webhook(request: Request, background: BackgroundTasks,
         log.info("Zalo: sự kiện '%s' không cần bot trả lời (chỉ trả lời tin khách gửi: chữ, ảnh, file, sticker)",
                  payload.get("event_name"))
     for ev in events:
+        if ev["type"] == "oa_sent":
+            if ev["text"] and store.is_bot_sent(ev["text"]):
+                continue  # tin do bot gửi
+            # Nhân viên đã nhắn tay cho khách trong Zalo OA => bot nhường lại khách này.
+            store.pause(f"zalo:{ev['user_id']}")
+            log.info("Zalo: nhân viên đã nhắn khách zalo:%s => bot tạm dừng với khách này %s giờ",
+                     ev["user_id"], config.HANDOFF_PAUSE_HOURS)
+            continue
         if store.first_time_seen(ev["event_id"]):
             background.add_task(handle_zalo_event, ev)
         else:

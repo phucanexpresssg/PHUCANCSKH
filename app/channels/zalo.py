@@ -51,6 +51,12 @@ def parse_events(payload: dict) -> list[dict]:
     name = payload.get("event_name")
     sender = (payload.get("sender") or {}).get("id")
     msg = payload.get("message") or {}
+    if name in {"oa_send_text", "oa_send_sticker"}:
+        # Tin OA gửi đi (nhân viên nhắn trong Zalo OA, hoặc chính bot). main.py phân biệt bằng dấu tin bot.
+        recipient = (payload.get("recipient") or {}).get("id")
+        if recipient:
+            return [{"type": "oa_sent", "user_id": recipient, "text": msg.get("text") or ""}]
+        return []
     if name == "user_send_text" and sender and msg.get("text"):
         return [{"type": "message", "event_id": f"zalo:{msg.get('msg_id')}", "user_id": sender, "text": msg["text"]}]
     if name == "user_send_image" and sender:
@@ -128,11 +134,13 @@ class ZaloClient:
         self._send_message(user_id, {"attachment": {"type": "file", "payload": {"token": token}}})
 
     def _send_one(self, user_id: str, text: str) -> None:
-        self._send_message(user_id, {"text": text})
+        # Ghi dấu TRƯỚC khi gửi: Zalo báo lại sự kiện oa_send_text gần như ngay lập tức,
+        # phải nhận ra đó là tin bot để không tưởng nhầm là nhân viên nhắn.
         try:
             self.store.mark_bot_sent(text)
         except Exception:  # không để việc ghi dấu làm hỏng gửi tin
             log.exception("Không ghi được dấu tin bot đã gửi")
+        self._send_message(user_id, {"text": text})
 
     def _send_message(self, user_id: str, message: dict, retried: bool = False) -> None:
         body = {"recipient": {"user_id": user_id}, "message": message}

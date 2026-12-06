@@ -249,6 +249,11 @@ class Store:
                              (self.text_hash(text), time.time()))
             self._db.commit()
 
+    def is_bot_sent(self, text: str) -> bool:
+        with self._lock:
+            return self._db.execute("SELECT 1 FROM bot_sent WHERE text_hash=?",
+                                    (self.text_hash(text),)).fetchone() is not None
+
     def bot_sent_hashes(self) -> set[str]:
         """Mã băm mọi tin bot đã gửi: lấy từ bảng bot_sent và lịch sử hội thoại còn lưu."""
         with self._lock:

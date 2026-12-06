@@ -972,3 +972,30 @@ def test_zalo_export_masks_and_labels(store, monkeypatch):
     assert "NHÂN VIÊN: Dạ em giữ 2 giường" in text
     assert "KHÁCH: (ảnh)" in text
     assert stats["NHÂN VIÊN"] == 1 and stats["BOT"] == 1
+
+
+def test_zalo_staff_reply_pauses_bot_but_bot_own_message_does_not(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    import app.main as main
+    monkeypatch.setattr(config, "ZALO_VERIFY_SIGNATURE", False)
+    st = Store(str(tmp_path / "s.db"))
+    monkeypatch.setattr(main, "store", st)
+    called = []
+    monkeypatch.setattr(main, "handle_zalo_event", lambda ev: called.append(ev))
+    c = TestClient(main.app)
+    st.mark_bot_sent("Dạ anh/chị đi ngày nào, mấy người ạ?")
+    bot_echo = {"event_name": "oa_send_text", "sender": {"id": "OA"}, "recipient": {"id": "Z9"},
+                "message": {"msg_id": "m1", "text": "Dạ anh/chị đi ngày nào, mấy người ạ?"}}
+    assert c.post("/webhook/zalo", json=bot_echo).status_code == 200
+    assert not st.is_paused("zalo:Z9") and called == []
+    staff = dict(bot_echo, message={"msg_id": "m2", "text": "Dạ chị ơi em giữ 2 giường cho chị rồi nha"})
+    c.post("/webhook/zalo", json=staff)
+    assert st.is_paused("zalo:Z9") and called == []
+
+
+def test_zalo_send_marks_bot_text_before_sending(store, monkeypatch):
+    seen = []
+    cl = zalo.ZaloClient(store)
+    monkeypatch.setattr(cl, "_send_message", lambda uid, m: seen.append(store.is_bot_sent(m["text"])))
+    cl.send_text("Z1", "Dạ em chào anh ạ")
+    assert seen == [True]
