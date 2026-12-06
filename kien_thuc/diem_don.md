@@ -122,6 +122,7 @@ Thời gian tính từ lúc xe xuất bến ở Nha Trang. Khách ở Ninh Hòa 
 
 ## Chiều Vũng Tàu → Nha Trang – Ninh Hòa – Ninh Diêm (điểm cuối)
 
+LỘ TRÌNH tuyến Vũng Tàu: xe đi đường 2/9 rồi ra Quốc lộ 51 (qua Bà Rịa, Phú Mỹ, Long Thành). Khách ở gần đường 2/9 hoặc QL51 thì hẹn ra điểm có trong danh sách dọc 2 đường này.
 Có 2 chuyến xuất phát từ Bến xe Vũng Tàu, 192 Nam Kỳ Khởi Nghĩa (https://maps.app.goo.gl/UQPpuAQxmn8HXPnA7):
 - Chuyến tối: xuất bến khoảng 20h10
 - Chuyến sáng: xuất bến khoảng 9h45, TÙY NGÀY mới có (nhân viên kiểm tra lịch ngày khách đi)
