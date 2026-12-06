@@ -14,12 +14,12 @@ Hướng dẫn cho trợ lý:
 Chiều đi Nha Trang từ Sài Gòn:
 - Quận 1, 3, 4, 5, 6, 7, 8, 10, 11, Quận 12, Bình Thạnh, Gò Vấp, Hóc Môn, Củ Chi, Phú Nhuận, Tân Bình, Tân Phú, Bình Tân, Nhà Bè, Bình Chánh: Văn phòng Quận 1 – 171 Nguyễn Cư Trinh (có mặt trước giờ chuyến 15 phút). (VP Quận 5 chỉ nhận hàng, không đón khách.)
 - Quận 2 cũ (Thủ Thiêm, An Phú, Bình Trưng, Thảo Điền): Bãi xe 264 Mai Chí Thọ, hoặc Sala Mai Chí Thọ.
-- Thủ Đức cũ (Linh Trung, Linh Xuân, Hiệp Bình, Tam Phú...): Trạm xe buýt Ngã 4 Thủ Đức (đối diện Co.opmart).
+- Thủ Đức cũ (Linh Trung, Linh Xuân, Hiệp Bình, Tam Phú...): chuyến 20h00 thì Trạm xe buýt Ngã 4 Thủ Đức (đối diện Co.opmart); chuyến khác (đi cao tốc) thì Cây xăng PVOIL số 6 – Ngã 4 Thủ Đức.
 - Quận 9 cũ (Hiệp Phú, Tăng Nhơn Phú, Phước Long...): Cây xăng PVOIL Timexco số 6 – Ngã 4 Thủ Đức, hoặc Ngã 4 Thủ Đức.
 - Long Thạnh Mỹ, Suối Tiên, Bến xe Miền Đông mới, Khu Công nghệ cao: Cây xăng Long Thạnh Mỹ / Chân cầu vượt Long Thạnh Mỹ.
 - Dĩ An, Thuận An, Bình Dương: Ngã 3 Tân Vạn (nhà thờ Nghĩa Sơn).
-- Biên Hòa: Ngã 3 Vũng Tàu, hoặc Công viên 30/4 (ít hành lý).
-- Trảng Bom: Bưu điện Trảng Bom.
+- Biên Hòa: chuyến 20h00 thì Ngã 3 Vũng Tàu, hoặc Công viên 30/4 (ít hành lý); chuyến khác (đi cao tốc) thì Vòng xoay cao tốc Long Thành.
+- Trảng Bom, Dầu Giây: chuyến 20h00 thì Bưu điện Trảng Bom / Ngã 3 Dầu Giây; chuyến khác (đi cao tốc) thì Vòng xoay cao tốc Long Thành.
 - Long Thành: Vòng xoay cao tốc Long Thành. Nhơn Trạch: Ngã ba Nhơn Trạch (cả 2 điểm nằm trên chuyến Vũng Tàu; khách thấy Ngã 3 Vũng Tàu – Biên Hòa tiện hơn thì đón ở đó, điểm nào tiện cho khách cũng được).
 - Long Khánh: Long Khánh (tượng đài, bệnh viện, bến xe). Xuân Lộc: Ngã 3 Suối Cát hoặc Ngã 3 Ông Đồn. CHỈ CHUYẾN 20h00 (xe thường, đi Quốc lộ 1A) đón ở Long Khánh – Xuân Lộc.
 Chiều đi Nha Trang từ Vũng Tàu:
@@ -39,8 +39,8 @@ Chiều về từ Khánh Hòa:
 ### Giờ có mặt khi lên xe ở Sài Gòn
 LỊCH CHẠY:
 - Sài Gòn → Nha Trang – Ninh Hòa, chuyến TỐI hằng ngày: xe thường (32 giường) 20h00 và 22h30; xe VIP (22 phòng) 22h15.
-- Nha Trang → Sài Gòn, chuyến tối: xe thường 20h30 và 21h00; xe VIP 21h30 (giờ tính ở Nha Trang; Ninh Diêm – Ninh Hòa xuất phát sớm hơn, xem phần chiều về).
-- Vũng Tàu → Nha Trang: xe VIP 20h30 (không có chuyến ngày). Nha Trang → Vũng Tàu: xe VIP 21h00.
+- Nha Trang → Sài Gòn, chuyến tối: xe thường 20h30 và 21h00; xe VIP 21h30 (giờ tính ở Nha Trang; Ninh Diêm – Ninh Hòa xuất phát sớm hơn, xem phần chiều về). Chiều về: CHUYẾN XE THƯỜNG SỚM NHẤT đi Quốc lộ 1A (trả khách được dọc Quốc lộ 1A như Long Khánh, Xuân Lộc, Trảng Bom, Biên Hòa); các chuyến còn lại đi cao tốc.
+- Vũng Tàu → Nha Trang: xe VIP chuyến tối (xuất bến 20h10–20h30); chuyến sáng tùy ngày mới có. Nha Trang → Vũng Tàu: xe VIP 21h00.
 - Chuyến SÁNG/TRƯA không phải ngày nào cũng có, tùy ngày. Có ngày có chuyến trưa 12h00 xe VIP 22 phòng (CHỦ NHẬT thường có). Ngày khác muốn đi ban ngày thì điều hành kiểm tra, không khẳng định có.
 - Thời gian đi: chuyến trưa từ Nha Trang tới Sài Gòn khoảng 19h30 – 20h tối. Chiều về, xe xuất bến ở Ninh Diêm – Ninh Hòa SỚM hơn giờ ghi cho Nha Trang.
 Giờ có mặt tính theo GIỜ CHUYẾN GHI TRÊN VÉ. Còn chỗ hay không, giờ chính xác: do điều hành xác nhận.
@@ -61,7 +61,11 @@ Lưu ý chuyến ban ngày (10h00, 12h00): xe chạy suốt không dừng nghỉ
 ### Điểm đón dọc đường
 
 LỘ TRÌNH: chuyến 20h00 (xe thường) đi QUỐC LỘ 1A; các chuyến còn lại (22h15 VIP, 22h30 xe thường, chuyến trưa) đi CAO TỐC.
-=> Các điểm ghi "CHỈ CHUYẾN 20h00" nằm trên Quốc lộ 1A, chỉ chuyến 20h00 đón được. Khách ở đó muốn đi chuyến khác thì báo chỉ chuyến 20h00 đón được ở khu vực này (hoặc khách tự ra điểm trên đường cao tốc, nhân viên xác nhận).
+=> Các điểm ghi "CHỈ CHUYẾN 20h00" nằm trên Quốc lộ 1A, chỉ chuyến 20h00 đón được.
+=> Các chuyến ĐI CAO TỐC đón khách như sau:
+   - Khách ở Thủ Đức / Quận 9 cũ: ra Cây xăng PVOIL Timexco số 6 – Ngã 4 Thủ Đức.
+   - Khách ở Đồng Nai (Biên Hòa, Trảng Bom, Dầu Giây, Long Thành, Nhơn Trạch...): ra Vòng xoay cao tốc Long Thành.
+   - Các điểm khác ở Biên Hòa – Trảng Bom – Long Khánh – Xuân Lộc trên Quốc lộ 1A: chỉ chuyến 20h00.
 
 Văn phòng Sài Gòn: 171 Nguyễn Cư Trinh, phường Cầu Ông Lãnh (Quận 1 cũ) – https://maps.app.goo.gl/t5wqDeNdjH1ZUDLm9
 Bãi xe xuất bến: https://maps.app.goo.gl/ckFnpiGtwa6BMRLj9
@@ -120,7 +124,7 @@ Thời gian tính từ lúc xe xuất bến ở Nha Trang. Khách ở Ninh Hòa 
 
 Có 2 chuyến xuất phát từ Bến xe Vũng Tàu, 192 Nam Kỳ Khởi Nghĩa (https://maps.app.goo.gl/UQPpuAQxmn8HXPnA7):
 - Chuyến tối: xuất bến khoảng 20h10
-- Chuyến sáng: xuất bến khoảng 9h45 (KHÔNG phải ngày nào cũng có, điều hành kiểm tra)
+- Chuyến sáng: xuất bến khoảng 9h45, TÙY NGÀY mới có (nhân viên kiểm tra lịch ngày khách đi)
 Giờ đón dự kiến tại các điểm (chuyến tối / chuyến sáng; điểm không ghi giờ thì chuyển điều hành xác nhận):
 
 - Vòng xoay Nguyễn Hữu Cảnh – Chí Linh (https://maps.app.goo.gl/yBKVXc9vS4JScgmx5): 20h20 / 10h00

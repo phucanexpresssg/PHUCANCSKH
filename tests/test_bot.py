@@ -1063,3 +1063,8 @@ def test_all_trips_end_at_ninh_diem():
     from app.prompt import SYSTEM_PROMPT
     assert "NINH DIÊM là điểm cuối" in SYSTEM_PROMPT
     assert "NINH DIÊM – ĐIỂM CUỐI" in kb.query("TICKET_BOOKING", "có đi ninh diêm không")
+
+
+def test_expressway_trip_pickups():
+    out = kb.query("TICKET_BOOKING", "đón ở biên hòa chuyến 22h30")
+    assert "Vòng xoay cao tốc Long Thành" in out and "CHUYẾN XE THƯỜNG SỚM NHẤT đi Quốc lộ 1A" in out
