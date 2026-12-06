@@ -6,166 +6,303 @@
 <title>Điều hành Phúc An</title>
 <style>
   :root {
-    --bg: #f3f5f9; --card: #ffffff; --text: #1b2333; --muted: #667085; --line: #dde3ec;
-    --brand: #1546a8; --brand-2: #f59e0b; --ok: #0f8a4f; --warn: #b54708; --danger: #b42318;
-    --chip: #eef3ff;
+    --bg: #f4f6fa; --panel: #ffffff; --panel-2: #f8fafc; --text: #111827; --muted: #6b7280; --line: #e5e7eb;
+    --brand: #1546a8; --brand-soft: #e8efff; --ok: #12805c; --ok-soft: #e3f5ee; --warn: #b45309; --warn-soft: #fff4e0;
+    --danger: #c0262d; --danger-soft: #fdeaea; --violet: #6d4ed8; --violet-soft: #efeafe; --slate: #475569; --slate-soft: #eef1f5;
+    --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06); --radius: 12px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #10141c; --card: #182030; --text: #e6eaf2; --muted: #98a2b3; --line: #2a3446;
-      --brand: #6b9bff; --brand-2: #fbbf24; --ok: #3ccf8e; --warn: #f5a524; --danger: #ff6b6b;
-      --chip: #1f2a40;
+      --bg: #0e131b; --panel: #161d29; --panel-2: #1b2331; --text: #e7ebf2; --muted: #98a2b3; --line: #2a3446;
+      --brand: #7aa2ff; --brand-soft: #1d2a45; --ok: #3ccf8e; --ok-soft: #15302a; --warn: #f5a524; --warn-soft: #342812;
+      --danger: #ff7a7a; --danger-soft: #3a1c1f; --violet: #a993ff; --violet-soft: #2a2347; --slate: #a3b0c2; --slate-soft: #222b3a;
+      --shadow: none;
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-         background: var(--bg); color: var(--text); }
-  header { background: var(--brand); color: #fff; padding: 12px 16px; display: flex;
-           align-items: center; gap: 12px; flex-wrap: wrap; position: sticky; top: 0; z-index: 5; }
-  header h1 { font-size: 18px; margin: 0; flex: 1; min-width: 160px; }
-  header .meta { font-size: 13px; opacity: .85; }
-  main { max-width: 980px; margin: 0 auto; padding: 16px; }
-  button, input, select { font: inherit; }
-  button { border: 0; border-radius: 8px; padding: 9px 12px; cursor: pointer; font-weight: 600; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body { font: 14.5px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  button, input, select { font: inherit; color: inherit; }
+  button { white-space: nowrap; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 600; }
   button:disabled { opacity: .5; cursor: wait; }
-  .btn-pay { background: var(--brand); color: #fff; }
+  .btn-primary { background: var(--brand); color: #fff; }
   .btn-ok { background: var(--ok); color: #fff; }
-  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
-  .btn-light { background: rgba(255,255,255,.18); color: #fff; }
-  input[type=text], input[type=number], input[type=password] {
-    width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
-    background: var(--bg); color: var(--text); }
-  label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-          padding: 14px; margin-bottom: 14px; }
-  .row-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
-  .chip { background: var(--chip); color: var(--brand); border-radius: 999px; padding: 2px 10px;
-          font-size: 12px; font-weight: 700; }
-  .chip.URGENT { background: var(--danger); color: #fff; }
-  .chip.HIGH { background: var(--warn); color: #fff; }
-  .key { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; color: var(--muted); }
-  .time { margin-left: auto; font-size: 12px; color: var(--muted); }
-  .summary { margin: 6px 0 10px; white-space: pre-wrap; }
-  .info { font-size: 14px; margin-bottom: 8px; }
-  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
-  .grid .check { display: flex; align-items: center; gap: 6px; font-size: 14px; padding-bottom: 8px; }
-  .tabs { display: flex; gap: 8px; margin: 4px 0 12px; }
-  .tab { background: var(--card); color: var(--muted); border: 1px solid var(--line); }
-  .tab.active { background: var(--brand); color: #fff; border-color: var(--brand); }
-  .card.is-done { opacity: .75; }
-  .chip.donechip { background: var(--ok); color: #fff; }
-  .chatlog { height: 200px; overflow-y: auto; background: var(--bg); border: 1px solid var(--line);
-             border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-  .bubble { max-width: 85%; padding: 8px 11px; border-radius: 12px; font-size: 14px; white-space: pre-line;
-            word-break: break-word; }
-  .bubble.me { align-self: flex-end; background: var(--brand); color: #fff; border-bottom-right-radius: 4px; }
-  .bubble.bot { align-self: flex-start; background: var(--card); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
-  .bubble.ok { border-color: var(--ok); } .bubble.err { border-color: var(--danger); }
-  .bubble .btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-  .bubble .btns button { padding: 6px 10px; font-size: 13px; }
-  .chatbar { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
-  .chatbar.drag { outline: 2px dashed var(--brand); border-radius: 10px; }
-  .chatbar input[type=text] { flex: 1; min-width: 0; }
-  .attach { display: inline-flex; align-items: center; justify-content: center; padding: 8px 10px; cursor: pointer; }
-  .filebox { margin-top: 10px; } .filerow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .filerow input { font-size: 13px; max-width: 100%; }
-  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-  .note { margin-top: 10px; display: none; gap: 8px; align-items: center; background: var(--chip);
+  .btn-ghost { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
+  .btn-ghost:hover { background: var(--panel-2); }
+  .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--line); }
+  .btn-sm { padding: 5px 10px; font-size: 13px; }
+  input[type=text], input[type=number], input[type=password], input[type=search], select {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+  input:focus, select:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+  label.lbl { font-size: 12.5px; color: var(--muted); display: block; margin-bottom: 4px; font-weight: 600; }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; color: var(--muted); }
+
+  /* ---------- khung trang ---------- */
+  .topbar { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line);
+            display: flex; align-items: center; gap: 12px; padding: 10px 20px; }
+  .logo { width: 34px; height: 34px; border-radius: 9px; background: var(--brand); color: #fff; display: grid;
+          place-items: center; font-weight: 800; font-size: 14px; letter-spacing: .5px; flex: none; }
+  .brand { line-height: 1.2; } .brand b { display: block; font-size: 15px; } .brand span { font-size: 12px; color: var(--muted); }
+  .topbar .spacer { flex: 1; }
+  .live { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }
+  .live.err i { background: var(--danger); }
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); max-width: 1240px; margin: 0 auto; }
+  nav.side { padding: 18px 12px; position: sticky; top: 55px; align-self: start; }
+  nav.side button { display: flex; align-items: center; gap: 10px; width: 100%; background: transparent; color: var(--muted);
+                    text-align: left; padding: 10px 12px; margin-bottom: 4px; font-weight: 600; }
+  nav.side button:hover { background: var(--panel); color: var(--text); }
+  nav.side button.active { background: var(--brand-soft); color: var(--brand); }
+  nav.side .badge { margin-left: auto; background: var(--danger); color: #fff; border-radius: 999px; font-size: 11.5px;
+                    padding: 1px 8px; min-width: 22px; text-align: center; }
+  nav.side .badge:empty, nav.side .badge[data-n="0"] { display: none; }
+  nav.side .sep { height: 1px; background: var(--line); margin: 12px 8px; }
+  nav.side .hint { font-size: 12px; color: var(--muted); padding: 0 12px; }
+  main { padding: 20px 20px 60px; min-width: 0; }
+  .page-head { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+  .page-head h1 { font-size: 20px; margin: 0; } .page-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+  /* ---------- thống kê ---------- */
+  .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stat { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+          padding: 12px 14px; box-shadow: var(--shadow); font-weight: 400; color: var(--text); position: relative; }
+  .stat { white-space: normal; }
+  .stat:hover { border-color: var(--brand); }
+  .stat.active { outline: 2px solid var(--brand); outline-offset: -1px; }
+  .stat .n { font-size: 24px; font-weight: 750; line-height: 1.1; display: block; font-variant-numeric: tabular-nums; }
+  .stat .t { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .stat::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c, var(--slate)); }
+
+  /* ---------- thanh công cụ ---------- */
+  .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .seg button { background: transparent; color: var(--muted); padding: 6px 14px; }
+  .seg button.active { background: var(--brand); color: #fff; }
+  .toolbar .search { flex: 1; min-width: 200px; }
+
+  /* ---------- thẻ yêu cầu ---------- */
+  .list { display: grid; gap: 12px; }
+  .req { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+         border-left: 4px solid var(--c, var(--slate)); overflow: hidden; }
+  .req.is-done { opacity: .78; }
+  .req-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px 0; flex-wrap: wrap; }
+  .tag { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700;
+         background: var(--cs, var(--slate-soft)); color: var(--c, var(--slate)); }
+  .tag.prio-URGENT { background: var(--danger); color: #fff; } .tag.prio-HIGH { background: var(--warn-soft); color: var(--warn); }
+  .tag.ch { background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); }
+  .tag.donechip { background: var(--ok-soft); color: var(--ok); }
+  .req-head .time { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+  .req-title { padding: 6px 16px 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .req-title h3 { margin: 0; font-size: 16px; }
+  .contact { display: flex; gap: 6px 16px; flex-wrap: wrap; padding: 4px 16px 0; font-size: 13.5px; color: var(--muted); }
+  .contact b { color: var(--text); font-weight: 600; }
+  .copy-inline { background: none; border: 0; padding: 0 4px; color: var(--brand); font-size: 12.5px; }
+  .summary { margin: 10px 16px 0; padding: 10px 12px; background: var(--panel-2); border-radius: 8px; white-space: pre-wrap; font-size: 14px; }
+  .section { margin: 12px 16px 0; border: 1px solid var(--line); border-radius: 10px; }
+  .section > summary, .section > .sec-head { list-style: none; cursor: pointer; padding: 9px 12px; font-weight: 650; font-size: 13.5px;
+                     display: flex; align-items: center; gap: 8px; }
+  .section > summary::-webkit-details-marker { display: none; }
+  .section > summary::after { content: "▾"; margin-left: auto; color: var(--muted); transition: transform .15s; }
+  .section:not([open]) > summary::after { transform: rotate(-90deg); }
+  .sec-body { padding: 0 12px 12px; }
+  .sec-head { cursor: default !important; }
+  .sec-head .grow { margin-right: auto; }
+  dl.kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; margin: 0; padding: 0 12px 12px; }
+  dl.kv div { min-width: 0; } dl.kv dt { font-size: 12px; color: var(--muted); } dl.kv dd { margin: 0; font-weight: 600; word-break: break-word; }
+  dl.kv div.wide { grid-column: 1 / -1; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-top: 10px; }
+  .row-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .filerow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .filerow input[type=file] { font-size: 13px; max-width: 100%; flex: 1; }
+  .note { margin-top: 10px; display: none; gap: 8px; align-items: center; background: var(--ok-soft);
           padding: 8px 10px; border-radius: 8px; }
   .note code { font-size: 15px; font-weight: 700; flex: 1; word-break: break-all; }
-  .msg { font-size: 13px; margin-top: 8px; min-height: 18px; }
+  .req-foot { display: flex; align-items: center; gap: 8px; padding: 12px 16px; margin-top: 12px; border-top: 1px solid var(--line);
+              background: var(--panel-2); flex-wrap: wrap; }
+  .req-foot .mono { margin-right: auto; }
+  .msg { font-size: 13px; min-height: 0; padding: 0 16px; }
+  .msg:not(:empty) { padding-top: 8px; }
   .msg.ok { color: var(--ok); } .msg.err { color: var(--danger); }
-  .booking { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 4px 0 12px;
-             background: var(--bg); }
-  .booking h3 { margin: 0 0 6px; font-size: 14px; color: var(--brand); display: flex; align-items: center; gap: 8px; }
-  .booking h3 button { padding: 5px 10px; font-size: 13px; }
-  .booking h3 .b-title { margin-right: auto; }
-  .booking dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 0; font-size: 14px; }
-  .booking dt { color: var(--muted); } .booking dd { margin: 0; font-weight: 600; word-break: break-word; }
-  .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
-  #login { max-width: 380px; margin: 60px auto; }
-  details summary { cursor: pointer; font-weight: 600; }
-  @media (max-width: 640px) { .grid { grid-template-columns: 1fr 1fr; } }
+  .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
+  .empty b { display: block; font-size: 16px; color: var(--text); margin-bottom: 4px; }
+
+  /* ---------- chat hóa đơn ---------- */
+  .chat { display: flex; flex-direction: column; height: min(62vh, 560px); }
+  .chatlog { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .bubble { max-width: 80%; padding: 9px 12px; border-radius: 14px; font-size: 14px; white-space: pre-line; word-break: break-word; }
+  .bubble.me { align-self: flex-end; background: var(--brand); color: #fff; border-bottom-right-radius: 4px; }
+  .bubble.bot { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .bubble.ok { border-color: var(--ok); } .bubble.err { border-color: var(--danger); }
+  .bubble .btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .chatbar { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); align-items: center; }
+  .chatbar.drag { outline: 2px dashed var(--brand); outline-offset: -6px; }
+  .chatbar input[type=text] { flex: 1; min-width: 0; }
+  .attach { display: inline-flex; align-items: center; justify-content: center; padding: 8px 11px; cursor: pointer; border-radius: 8px; }
+
+  /* ---------- đăng nhập ---------- */
+  #login { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+  #login .box { width: 100%; max-width: 380px; padding: 28px; }
+  #login .logo { width: 44px; height: 44px; font-size: 16px; margin-bottom: 14px; }
+  #login h2 { margin: 0 0 4px; } #login p { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; }
+
+  /* màu theo nhóm yêu cầu */
+  .g-booking { --c: var(--brand); --cs: var(--brand-soft); }
+  .g-payment { --c: var(--ok); --cs: var(--ok-soft); }
+  .g-invoice { --c: var(--violet); --cs: var(--violet-soft); }
+  .g-issue { --c: var(--danger); --cs: var(--danger-soft); }
+  .g-other { --c: var(--slate); --cs: var(--slate-soft); }
+  .g-all { --c: var(--text); }
+
+  @media (max-width: 1000px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 760px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.side { position: sticky; top: 55px; z-index: 9; display: flex; gap: 6px; padding: 8px 16px; background: var(--bg);
+               border-bottom: 1px solid var(--line); overflow-x: auto; }
+    nav.side button { width: auto; flex: none; margin: 0; padding: 8px 12px; }
+    nav.side .sep, nav.side .hint { display: none; }
+    main { padding: 16px 16px 60px; }
+    .topbar { padding: 10px 16px; } .brand span, .live span { display: none; }
+    .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .stat { padding: 8px 10px; } .stat .n { font-size: 19px; } .stat .t { font-size: 11.5px; line-height: 1.3; display: block; }
+    .hide-sm { display: none; } .brand b { font-size: 14px; }
+    .req-head, .req-title, .contact { padding-left: 12px; padding-right: 12px; } .summary, .section { margin-left: 12px; margin-right: 12px; }
+    .grid { grid-template-columns: 1fr 1fr; }
+    dl.kv { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>Điều hành Phúc An</h1>
-  <span class="meta" id="updated"></span>
-  <button class="btn-light" id="refresh">Tải lại</button>
-  <button class="btn-light" id="logout">Đăng xuất</button>
-</header>
 
-<main>
-  <section id="login" class="card" hidden>
-    <h2 style="margin-top:0">Đăng nhập</h2>
-    <label for="token">Mật khẩu quản trị (ADMIN_TOKEN)</label>
+<section id="login" hidden>
+  <div class="panel box">
+    <div class="logo">PA</div>
+    <h2>Điều hành Phúc An</h2>
+    <p>Nhập mật khẩu quản trị để vào trang.</p>
+    <label class="lbl" for="token">Mật khẩu (ADMIN_TOKEN)</label>
     <input type="password" id="token" autocomplete="current-password">
-    <div class="actions"><button class="btn-pay" id="loginBtn">Vào trang điều hành</button></div>
-    <div class="msg err" id="loginMsg"></div>
-  </section>
+    <div class="row-btns"><button class="btn-primary" id="loginBtn" style="width:100%">Đăng nhập</button></div>
+    <div class="msg err" id="loginMsg" style="padding:8px 0 0"></div>
+  </div>
+</section>
 
-  <section id="app" hidden>
-    <section class="card" id="hdchat">
-      <h3 style="margin:0 0 8px">💬 Gửi hóa đơn cho khách</h3>
-      <div id="hd-log" class="chatlog"></div>
-      <div id="hd-drop" class="chatbar">
-        <label class="btn-ghost attach" title="Chọn file">📎<input type="file" id="hd-file" accept=".pdf,image/*" multiple hidden></label>
-        <input type="text" id="hd-input" placeholder="Kéo thả / dán file PDF hóa đơn vào đây, hoặc gõ SĐT khách rồi Enter">
-        <button class="btn-pay" id="hd-sendtext">Gửi</button>
-      </div>
-    </section>
-    <details class="card">
-      <summary>Gửi cho khách không có trong danh sách</summary>
-      <p class="info">Nhập mã khách (dạng <span class="key">zalo:...</span> hoặc <span class="key">fb:...</span>, lấy trong tin Telegram).</p>
-      <div id="manual"></div>
-    </details>
-    <div class="tabs">
-      <button class="tab active" id="tab-pending">Chưa xử lý</button>
-      <button class="tab" id="tab-done">Đã xử lý</button>
-    </div>
-    <div id="list"></div>
-  </section>
-</main>
+<div id="app" hidden>
+  <header class="topbar">
+    <div class="logo">PA</div>
+    <div class="brand"><b>Phúc An Express</b><span>Trang điều hành</span></div>
+    <div class="spacer"></div>
+    <div class="live" id="live"><i></i><span id="updated">Đang tải…</span></div>
+    <button class="btn-ghost btn-sm" id="refresh" title="Tải lại">⟳<span class="hide-sm"> Tải lại</span></button>
+    <button class="btn-ghost btn-sm" id="logout">Đăng xuất</button>
+  </header>
+
+  <div class="layout">
+    <nav class="side">
+      <button class="active" data-page="requests">📥 Yêu cầu <span class="badge" id="nav-count"></span></button>
+      <button data-page="invoice">🧾 Gửi hóa đơn</button>
+      <button data-page="manual">✉️ Gửi tay cho khách</button>
+      <div class="sep"></div>
+      <div class="hint">Trang tự cập nhật mỗi 30 giây.</div>
+    </nav>
+
+    <main>
+      <!-- YÊU CẦU -->
+      <section data-view="requests">
+        <div class="page-head">
+          <div><h1>Yêu cầu từ khách</h1><p>Bot chuyển những việc cần người xử lý về đây. Xử lý xong bấm “Đã xử lý” để bot trả lời lại khách.</p></div>
+        </div>
+        <div class="stats" id="stats"></div>
+        <div class="toolbar">
+          <div class="seg">
+            <button class="active" id="tab-pending">Chưa xử lý</button>
+            <button id="tab-done">Đã xử lý</button>
+          </div>
+          <input type="search" class="search" id="search" placeholder="Tìm theo SĐT, tên khách, nội dung…">
+        </div>
+        <div class="list" id="list"></div>
+      </section>
+
+      <!-- GỬI HÓA ĐƠN -->
+      <section data-view="invoice" hidden>
+        <div class="page-head">
+          <div><h1>Gửi hóa đơn cho khách</h1><p>Kéo thả hoặc dán file PDF. Hệ thống tìm khách theo số điện thoại trong file, hỏi lại rồi mới gửi.</p></div>
+        </div>
+        <div class="panel chat" id="hdchat">
+          <div id="hd-log" class="chatlog"></div>
+          <div id="hd-drop" class="chatbar">
+            <label class="btn-ghost attach" title="Chọn file">📎<input type="file" id="hd-file" accept=".pdf,image/*" multiple hidden></label>
+            <input type="text" id="hd-input" placeholder="Kéo thả / dán file PDF vào đây, hoặc gõ SĐT khách rồi Enter">
+            <button class="btn-primary" id="hd-sendtext">Gửi</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- GỬI TAY -->
+      <section data-view="manual" hidden>
+        <div class="page-head">
+          <div><h1>Gửi tay cho khách</h1><p>Cho khách không có trong danh sách yêu cầu. Nhập mã khách dạng <span class="mono">zalo:…</span> hoặc <span class="mono">fb:…</span>.</p></div>
+        </div>
+        <div id="manual"></div>
+      </section>
+    </main>
+  </div>
+</div>
 
 <template id="tpl">
-  <div class="card">
-    <div class="row-head">
-      <span class="chip reason"></span>
-      <span class="chip prio"></span>
-      <span class="key conv"></span>
+  <article class="req">
+    <div class="req-head">
+      <span class="tag reason"></span>
+      <span class="tag prio" hidden></span>
+      <span class="tag ch"></span>
       <span class="time"></span>
     </div>
-    <div class="info contact"></div>
+    <div class="req-title"><h3 class="who"></h3></div>
+    <div class="contact"></div>
     <div class="summary"></div>
-    <div class="booking" hidden>
-      <h3><span class="b-title">📋 Phiếu đặt vé</span>
-        <button class="btn-ghost a-copy-claude" hidden title="Dán vào Claude in Chrome đang mở trang Vexere">Lệnh cho Claude</button>
-        <button class="btn-ghost a-copy-booking">Sao chép</button></h3>
-      <dl></dl>
-    </div>
-    <div class="grid">
-      <div class="manual-key" hidden><label>Mã khách</label><input type="text" class="f-key" placeholder="zalo:123..."></div>
-      <div><label>Số tiền (đ)</label><input type="number" class="f-amount" min="0" step="1000" placeholder="660000"></div>
-      <div><label>Số vé</label><input type="number" class="f-tickets" min="1" value="1"></div>
-      <div><label>Giờ, ngày giao dịch</label><input type="text" class="f-time" placeholder="09:35 30/11/2026"></div>
-      <div class="check"><input type="checkbox" class="f-nochange" id=""><span>Vé không đổi/hủy</span></div>
-    </div>
-    <div class="filebox">
-      <label>Gửi file cho khách (ví dụ PDF hóa đơn lấy từ nhóm Zalo)</label>
-      <div class="filerow"><input type="file" class="f-file" accept=".pdf,image/*">
-      <button class="btn-ghost a-file">Gửi file</button></div>
-    </div>
-    <div class="actions">
-      <button class="btn-pay a-pay">Gửi thông tin thanh toán</button>
-      <button class="btn-ok a-paid">Xác nhận đã thanh toán</button>
-      <button class="btn-ok a-done">✓ Đã xử lý</button>
-      <button class="btn-ghost a-reopen" hidden>↩ Hoàn tác</button>
-      <button class="btn-ghost a-delete" hidden>🗑 Xóa</button>
-    </div>
-    <div class="note"><span>Ghi chú vé:</span><code></code><button class="btn-ghost a-copy">Sao chép</button></div>
+
+    <section class="section booking" hidden>
+      <div class="sec-head"><span class="grow b-title">📋 Phiếu đặt vé</span>
+        <button class="btn-ghost btn-sm a-copy-claude" hidden title="Dán vào Claude in Chrome đang mở trang Vexere">Lệnh cho Claude</button>
+        <button class="btn-ghost btn-sm a-copy-booking">Sao chép</button></div>
+      <dl class="kv"></dl>
+    </section>
+
+    <details class="section pay-sec">
+      <summary>💳 Thanh toán &amp; xác nhận vé</summary>
+      <div class="sec-body">
+        <div class="manual-key" hidden style="margin-bottom:10px"><label class="lbl">Mã khách</label><input type="text" class="f-key" placeholder="zalo:123…"></div>
+        <div class="grid">
+          <div><label class="lbl">Số tiền (đ)</label><input type="number" class="f-amount" min="0" step="1000" placeholder="330000"></div>
+          <div><label class="lbl">Số vé</label><input type="number" class="f-tickets" min="1" value="1"></div>
+          <div><label class="lbl">Giờ, ngày giao dịch</label><input type="text" class="f-time" placeholder="09:35 30/11/2026"></div>
+        </div>
+        <label class="check"><input type="checkbox" class="f-nochange"><span>Vé không đổi/hủy</span></label>
+        <div class="row-btns">
+          <button class="btn-primary a-pay">① Gửi thông tin thanh toán</button>
+          <button class="btn-ok a-paid">② Xác nhận đã thanh toán</button>
+        </div>
+        <div class="note"><span>Ghi chú vé:</span><code></code><button class="btn-ghost btn-sm a-copy">Sao chép</button></div>
+      </div>
+    </details>
+
+    <details class="section file-sec">
+      <summary>📎 Gửi file cho khách</summary>
+      <div class="sec-body">
+        <div class="filerow"><input type="file" class="f-file" accept=".pdf,image/*">
+          <button class="btn-ghost a-file">Gửi file</button></div>
+      </div>
+    </details>
+
     <div class="msg"></div>
-  </div>
+    <footer class="req-foot">
+      <span class="mono conv"></span>
+      <button class="btn-ghost a-reopen" hidden>↩ Hoàn tác</button>
+      <button class="btn-danger a-delete" hidden>Xóa</button>
+      <button class="btn-ok a-done">✓ Đã xử lý</button>
+    </footer>
+  </article>
 </template>
 
 <script>
@@ -174,9 +311,21 @@
   const REASONS = {
     COMPLAINT: "Khiếu nại", CARGO_INCIDENT: "Sự cố hàng hóa", GROUP_BOOKING: "Đặt đoàn",
     LAST_MINUTE: "Sát giờ chạy", BOOKING_REQUEST: "Đặt vé", API_ERROR: "Lỗi hệ thống",
-    CUSTOMER_REQUEST: "Gặp người thật", OUT_OF_SCOPE: "Ngoài phạm vi", INVOICE_REQUEST: "Xuất hóa đơn", INVOICE_FOLLOWUP: "Lấy hóa đơn", BOT_PROMISED: "Bot hứa báo nhân viên",
-    PAYMENT_PROOF: "Ảnh chuyển khoản",
+    CUSTOMER_REQUEST: "Khách cần hỗ trợ", OUT_OF_SCOPE: "Ngoài phạm vi", INVOICE_REQUEST: "Xuất hóa đơn",
+    INVOICE_FOLLOWUP: "Lấy hóa đơn", BOT_PROMISED: "Bot hứa báo nhân viên", PAYMENT_PROOF: "Ảnh chuyển khoản",
   };
+  const GROUPS = [
+    { key: "all", label: "Tất cả", icon: "📥" },
+    { key: "booking", label: "Đặt vé", icon: "🎫", codes: ["BOOKING_REQUEST", "GROUP_BOOKING", "LAST_MINUTE"] },
+    { key: "payment", label: "Chuyển khoản", icon: "💳", codes: ["PAYMENT_PROOF"] },
+    { key: "invoice", label: "Hóa đơn", icon: "🧾", codes: ["INVOICE_REQUEST", "INVOICE_FOLLOWUP"] },
+    { key: "issue", label: "Khiếu nại / sự cố", icon: "⚠️", codes: ["COMPLAINT", "CARGO_INCIDENT"] },
+    { key: "other", label: "Khác", icon: "💬" },
+  ];
+  const groupOf = code => (GROUPS.find(g => g.codes && g.codes.includes(code)) || GROUPS[5]).key;
+  const iconOf = code => GROUPS.find(g => g.key === groupOf(code)).icon;
+  const CH = { ZALO_OA: "Zalo OA", FB_INBOX: "Facebook", FB_COMMENT: "Facebook bình luận", zalo: "Zalo OA", fb: "Facebook" };
+  const PRIO = { URGENT: "Khẩn cấp", HIGH: "Ưu tiên" };
   const BOOKING_LABELS = [
     ["customer_name", "Họ tên"], ["birth_year", "Năm sinh"], ["customer_phone", "SĐT"], ["route", "Chiều đi"],
     ["travel_date", "Ngày đi"], ["departure_time", "Giờ chuyến"], ["vehicle_type", "Loại xe"],
@@ -190,6 +339,7 @@
     ["receiver", "Người nhận"], ["receiver_account", "STK nhận"], ["receiver_bank", "NH nhận"],
     ["bank", "NH chuyển"], ["note", "Ghi chú vé"],
   ];
+  const WIDE = new Set(["Ghi chú", "Điểm đón", "Tài khoản nhận", "Nội dung CK"]);
   function bookingRows(d, labels = BOOKING_LABELS) {
     return labels.map(([k, label]) => {
       let v = d[k];
@@ -197,6 +347,18 @@
       return [label, v];
     }).filter(([, v]) => v);
   }
+  function ago(ts) {
+    const s = Math.max(0, Date.now() / 1000 - ts);
+    if (s < 60) return "vừa xong";
+    if (s < 3600) return Math.floor(s / 60) + " phút trước";
+    if (s < 86400) return Math.floor(s / 3600) + " giờ trước";
+    return Math.floor(s / 86400) + " ngày trước";
+  }
+  async function copy(text, card, okMsg) {
+    try { await navigator.clipboard.writeText(text); setMsg(card, okMsg, true); }
+    catch (e) { setMsg(card, "Không sao chép được, hãy bôi đen để chép tay.", false); }
+  }
+
   let token = "";
   try { token = localStorage.getItem("phucan_admin_token") || ""; } catch (e) {}
 
@@ -227,32 +389,46 @@
     const card = $("#tpl").content.firstElementChild.cloneNode(true);
     const manual = !h;
     if (manual) {
-      card.querySelector(".row-head").remove();
-      card.querySelector(".contact").remove();
-      card.querySelector(".summary").remove();
+      ["req-head", "req-title", "contact", "summary", "booking", "req-foot"].forEach(c => card.querySelector("." + c).remove());
       card.querySelector(".manual-key").hidden = false;
-      card.querySelector(".a-done").remove();
-      card.querySelector(".a-reopen").remove();
-      card.querySelector(".a-delete").remove();
-      card.classList.remove("card");
+      card.classList.add("g-other");
+      card.querySelector(".pay-sec").open = true;
+      card.querySelector(".file-sec").open = true;
+      // ô mã khách dùng chung cho cả gửi file
+      card.querySelector(".pay-sec summary").textContent = "💳 Thanh toán & xác nhận vé (nhập mã khách ở đây)";
     } else {
-      $(".reason", card).textContent = REASONS[h.reason_code] || h.reason_code;
-      const p = $(".prio", card); p.textContent = h.priority; p.classList.add(h.priority);
-      $(".conv", card).textContent = h.conv_key;
-      $(".time", card).textContent = new Date(h.created_at * 1000).toLocaleString("vi-VN");
-      const parts = [];
-      if (h.customer_phone) parts.push("SĐT: " + h.customer_phone);
-      if (h.booking_code) parts.push("Mã vé: " + h.booking_code);
-      parts.push("Kênh: " + h.channel);
-      $(".contact", card).textContent = parts.join("  ·  ");
+      const g = groupOf(h.reason_code);
+      card.classList.add("g-" + g);
+      $(".reason", card).textContent = iconOf(h.reason_code) + " " + (REASONS[h.reason_code] || h.reason_code);
+      if (PRIO[h.priority]) { const p = $(".prio", card); p.hidden = false; p.textContent = PRIO[h.priority]; p.classList.add("prio-" + h.priority); }
+      $(".ch", card).textContent = CH[h.channel] || CH[(h.conv_key || "").split(":")[0]] || h.channel;
+      const t = $(".time", card); t.textContent = ago(h.created_at);
+      t.title = new Date(h.created_at * 1000).toLocaleString("vi-VN");
+      const d = h.details || {};
+      const phone = h.customer_phone || d.customer_phone || "";
+      $(".who", card).textContent = d.customer_name ? d.customer_name + (d.birth_year ? " (" + d.birth_year + ")" : "")
+                                  : (phone || "Khách " + (CH[(h.conv_key || "").split(":")[0]] || ""));
+      const c = $(".contact", card);
+      const add = (label, val, copyable) => {
+        const s = document.createElement("span"); s.append(label + ": ");
+        const b = document.createElement("b"); b.textContent = val; s.append(b);
+        if (copyable) { const btn = document.createElement("button"); btn.className = "copy-inline"; btn.textContent = "Chép";
+          btn.onclick = () => copy(val, card, "Đã sao chép " + val); s.append(btn); }
+        c.append(s);
+      };
+      if (phone) add("SĐT", phone, true);
+      if (h.booking_code) add("Mã vé", h.booking_code, true);
+      if (d.travel_date) add("Ngày đi", d.travel_date);
+      if (!c.children.length) c.remove();
       $(".summary", card).textContent = h.summary;
+      $(".conv", card).textContent = h.conv_key;
       if (h.details) {
         const box = $(".booking", card); box.hidden = false;
         const dl = $("dl", box);
         const isReceipt = h.reason_code === "PAYMENT_PROOF";
         const rows = bookingRows(h.details, isReceipt ? RECEIPT_LABELS : BOOKING_LABELS);
         if (isReceipt) {
-          $(".b-title", box).textContent = "🧾 Thông tin đọc từ ảnh chuyển khoản (kiểm tra lại với tài khoản)";
+          $(".b-title", box).textContent = "🧾 Đọc từ ảnh chuyển khoản — đối chiếu với tài khoản";
           const when = [h.details.time, h.details.date].filter(Boolean).join(" ");
           if (when) $(".f-time", card).value = when;
           if (h.details.note) {
@@ -260,18 +436,15 @@
           }
         }
         rows.forEach(([label, v]) => {
+          const w = document.createElement("div"); if (WIDE.has(label)) w.className = "wide";
           const dt = document.createElement("dt"); dt.textContent = label;
           const dd = document.createElement("dd"); dd.textContent = v;
-          dl.append(dt, dd);
+          w.append(dt, dd); dl.append(w);
         });
-        $(".a-copy-booking", card).onclick = async () => {
-          const text = rows.map(([l, v]) => `${l}: ${v}`).join("\n");
-          try { await navigator.clipboard.writeText(text); setMsg(card, "Đã sao chép phiếu đặt vé.", true); }
-          catch (e) { setMsg(card, "Không sao chép được, hãy bôi đen để chép tay.", false); }
-        };
+        $(".a-copy-booking", card).onclick = () => copy(rows.map(([l, v]) => `${l}: ${v}`).join("\n"), card, "Đã sao chép phiếu.");
         if (!isReceipt) {
           const btn = $(".a-copy-claude", card); btn.hidden = false;
-          btn.onclick = async () => {
+          btn.onclick = () => {
             const lines = rows.map(([l, v]) => `- ${l}: ${v}`).join("\n");
             const prompt = `Trên tab Vexere đang mở (tôi đã đăng nhập sẵn), hãy đặt vé theo phiếu sau:
 ${lines}
@@ -282,8 +455,7 @@ Quy tắc bắt buộc:
 3. Chọn đúng số giường/phòng, nhập họ tên, năm sinh, SĐT, điểm đón, ghi chú như phiếu.
 4. DỪNG LẠI TRƯỚC khi bấm nút xác nhận/lưu/đặt vé cuối cùng. Chụp màn hình, tóm tắt lại chuyến, giường đã chọn và thông tin khách để tôi kiểm tra. Chỉ bấm xác nhận khi tôi trả lời "đồng ý".
 5. Không thay đổi, hủy hay sửa bất kỳ vé nào khác.`;
-            try { await navigator.clipboard.writeText(prompt); setMsg(card, "Đã sao chép lệnh. Dán vào Claude in Chrome trên tab Vexere.", true); }
-            catch (e) { setMsg(card, "Không sao chép được.", false); }
+            copy(prompt, card, "Đã sao chép lệnh. Dán vào Claude in Chrome trên tab Vexere.");
           };
         }
         if (!isReceipt && h.details.estimated_price) {
@@ -295,9 +467,14 @@ Quy tắc bắt buộc:
           if (n > 0) $(".f-tickets", card).value = n;
         }
       }
+      if (!h.resolved) {
+        if (g === "booking" || g === "payment") card.querySelector(".pay-sec").open = true;
+        if (h.reason_code === "INVOICE_FOLLOWUP") card.querySelector(".file-sec").open = true;
+      }
     }
     const key = () => manual ? $(".f-key", card).value.trim() : h.conv_key;
     card.querySelectorAll("input").forEach(i => i.addEventListener("input", () => { card.dataset.dirty = "1"; }));
+    card.querySelectorAll("details").forEach(dt => dt.addEventListener("toggle", () => { if (dt.open && !manual) card.dataset.dirty = card.dataset.dirty || ""; }));
     const busy = (on) => card.querySelectorAll("button").forEach(b => b.disabled = on);
 
     $(".a-pay", card).onclick = async () => {
@@ -334,7 +511,7 @@ Quy tắc bắt buộc:
 
     $(".a-file", card).onclick = async () => {
       const f = $(".f-file", card).files[0];
-      if (!key()) return setMsg(card, "Nhập mã khách.", false);
+      if (!key()) return setMsg(card, "Nhập mã khách (ô Mã khách ở phần Thanh toán).", false);
       if (!f) return setMsg(card, "Chọn file cần gửi.", false);
       if (!confirm(`Gửi file "${f.name}" cho ${key()}?`)) return;
       busy(true);
@@ -351,24 +528,19 @@ Quy tắc bắt buộc:
       busy(false);
     };
 
-    $(".a-copy", card).onclick = async () => {
-      const text = $(".note code", card).textContent;
-      try { await navigator.clipboard.writeText(text); setMsg(card, "Đã sao chép: " + text, true); }
-      catch (e) { setMsg(card, "Không sao chép được, hãy bôi đen để chép tay.", false); }
-    };
+    $(".a-copy", card).onclick = () => { const t = $(".note code", card).textContent; copy(t, card, "Đã sao chép: " + t); };
 
     if (!manual) {
-      const isDone = !!h.resolved;
-      if (isDone) {
+      if (h.resolved) {
         card.classList.add("is-done");
-        card.querySelectorAll(".grid, .filebox, .a-pay, .a-paid, .a-done").forEach(e => e.remove());
+        card.querySelectorAll(".pay-sec, .file-sec, .a-done").forEach(e => e.remove());
         $(".a-reopen", card).hidden = false; $(".a-delete", card).hidden = false;
         const when = h.resolved_at ? new Date(h.resolved_at * 1000).toLocaleString("vi-VN") : "";
-        const tag = document.createElement("span"); tag.className = "chip donechip";
+        const tag = document.createElement("span"); tag.className = "tag donechip";
         tag.textContent = "✓ Đã xử lý" + (when ? " lúc " + when : "");
-        $(".row-head", card).insertBefore(tag, $(".time", card));
+        $(".req-head", card).insertBefore(tag, $(".time", card));
       }
-      const act = async (method, path, okMsg) => {
+      const act = async (method, path) => {
         busy(true);
         try { await api(method, path); load(); }
         catch (e) { if (e.message !== "401") setMsg(card, "Lỗi: " + e.message, false); busy(false); }
@@ -383,24 +555,49 @@ Quy tắc bắt buộc:
     return card;
   }
 
-  let view = "pending";
+  // ---------- danh sách + thống kê ----------
+  let view = "pending", filter = "all", items = [], pending = [];
+  function renderStats() {
+    const box = $("#stats"); box.replaceChildren();
+    GROUPS.forEach(g => {
+      const n = g.key === "all" ? pending.length : pending.filter(h => groupOf(h.reason_code) === g.key).length;
+      const b = document.createElement("button");
+      b.className = `stat g-${g.key}` + (filter === g.key ? " active" : "");
+      b.innerHTML = `<span class="n"></span><span class="t"></span>`;
+      $(".n", b).textContent = n; $(".t", b).textContent = g.icon + " " + g.label;
+      b.onclick = () => { filter = filter === g.key ? "all" : g.key; renderStats(); renderList(); };
+      box.append(b);
+    });
+  }
+  function renderList() {
+    const q = $("#search").value.trim().toLowerCase();
+    const shown = items.filter(h => filter === "all" || groupOf(h.reason_code) === filter)
+      .filter(h => !q || JSON.stringify([h.summary, h.customer_phone, h.booking_code, h.conv_key, h.details]).toLowerCase().includes(q));
+    const list = $("#list"); list.replaceChildren();
+    if (!shown.length) {
+      const d = document.createElement("div"); d.className = "panel empty";
+      d.innerHTML = view === "pending" && !q && filter === "all"
+        ? "<b>Không còn việc nào chờ xử lý 🎉</b>Bot đang tự trả lời khách." : "<b>Không có yêu cầu phù hợp</b>Thử bỏ bộ lọc hoặc từ khóa tìm kiếm.";
+      list.append(d);
+    }
+    shown.forEach(h => list.append(buildCard(h)));
+  }
   async function load() {
     try {
-      const items = await api("GET", "/admin/handoffs?status=" + view);
-      const cnt = await api("GET", "/admin/handoffs/count");
+      pending = await api("GET", "/admin/handoffs?status=pending");
+      const rank = { URGENT: 0, HIGH: 1 };
+      pending.sort((a, b) => (rank[a.priority] ?? 2) - (rank[b.priority] ?? 2) || b.created_at - a.created_at);
+      items = view === "pending" ? pending : await api("GET", "/admin/handoffs?status=done");
       showApp();
-      $("#tab-pending").textContent = `Chưa xử lý (${cnt.pending})`;
-      document.title = cnt.pending ? `(${cnt.pending}) Điều hành Phúc An` : "Điều hành Phúc An";
-      const list = $("#list"); list.replaceChildren();
-      if (!items.length) {
-        const d = document.createElement("div"); d.className = "card empty";
-        d.textContent = view === "pending" ? "Không có yêu cầu nào chưa xử lý. 🎉" : "Chưa có yêu cầu nào đã xử lý.";
-        list.append(d);
-      }
-      items.forEach(h => list.append(buildCard(h)));
-      $("#updated").textContent = "Cập nhật " + new Date().toLocaleTimeString("vi-VN");
+      const n = pending.length;
+      const badge = $("#nav-count"); badge.textContent = n || ""; badge.dataset.n = n;
+      $("#tab-pending").textContent = `Chưa xử lý (${n})`;
+      document.title = n ? `(${n}) Điều hành Phúc An` : "Điều hành Phúc An";
+      renderStats(); renderList();
+      $("#live").classList.remove("err");
+      $("#updated").textContent = "Cập nhật " + new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
     } catch (e) {
-      if (e.message !== "401") $("#updated").textContent = "Lỗi tải: " + e.message;
+      if (e.message !== "401") { $("#live").classList.add("err"); $("#updated").textContent = "Lỗi tải: " + e.message; }
     }
   }
   function setView(v) {
@@ -409,6 +606,13 @@ Quy tắc bắt buộc:
     $("#tab-done").classList.toggle("active", v === "done");
     load();
   }
+  function setPage(p) {
+    document.querySelectorAll("nav.side button[data-page]").forEach(b => b.classList.toggle("active", b.dataset.page === p));
+    document.querySelectorAll("main > section[data-view]").forEach(s => s.hidden = s.dataset.view !== p);
+    try { localStorage.setItem("phucan_admin_page", p); } catch (e) {}
+  }
+  document.querySelectorAll("nav.side button[data-page]").forEach(b => b.onclick = () => setPage(b.dataset.page));
+  try { const p = localStorage.getItem("phucan_admin_page"); if (p) setPage(p); } catch (e) {}
 
   $("#loginBtn").onclick = () => {
     token = $("#token").value.trim();
@@ -423,6 +627,7 @@ Quy tắc bắt buộc:
   $("#refresh").onclick = load;
   $("#tab-pending").onclick = () => setView("pending");
   $("#tab-done").onclick = () => setView("done");
+  $("#search").addEventListener("input", renderList);
   $("#manual").append(buildCard(null));
 
   // ---------- Khung chat gửi hóa đơn ----------
@@ -431,7 +636,6 @@ Quy tắc bắt buộc:
     const d = document.createElement("div"); d.className = `bubble ${who} ${cls}`; d.textContent = text;
     hdLog.append(d); hdLog.scrollTop = hdLog.scrollHeight; return d;
   }
-  const CH = { zalo: "Zalo OA", fb: "Facebook" };
   say("Kéo thả hoặc dán file PDF hóa đơn vào đây (được nhiều file). Em sẽ tìm khách theo số điện thoại trong tên file / nội dung file, hỏi lại rồi mới gửi.");
   let waitingFile = null;  // file chưa tìm ra SĐT, chờ nhân viên gõ SĐT
 
@@ -450,8 +654,8 @@ Quy tắc bắt buộc:
     const b = say(`Tìm thấy khách: ${who}\nKênh: ${CH[info.channel] || info.channel}` +
                   (info.summary ? `\nGhi chú: ${info.summary}` : "") + `\nGửi file "${file.name}" cho khách này nhé?`);
     const btns = document.createElement("div"); btns.className = "btns";
-    const yes = document.createElement("button"); yes.className = "btn-ok"; yes.textContent = "Gửi";
-    const no = document.createElement("button"); no.className = "btn-ghost"; no.textContent = "Không gửi";
+    const yes = document.createElement("button"); yes.className = "btn-ok btn-sm"; yes.textContent = "Gửi";
+    const no = document.createElement("button"); no.className = "btn-ghost btn-sm"; no.textContent = "Không gửi";
     btns.append(yes, no); b.append(btns);
     no.onclick = () => { btns.remove(); say("Đã hủy, không gửi file này.", "bot"); };
     yes.onclick = async () => {
@@ -502,15 +706,15 @@ Quy tắc bắt buộc:
   zone.addEventListener("drop", e => handleFiles([...e.dataTransfer.files]));
   document.addEventListener("paste", e => {
     const files = [...(e.clipboardData?.files || [])];
-    if (files.length && !$("#app").hidden) { e.preventDefault(); handleFiles(files); }
+    if (files.length && !$("#app").hidden && !$('section[data-view="invoice"]').hidden) { e.preventDefault(); handleFiles(files); }
   });
 
   if (token) load(); else showLogin("");
-  // Tự tải lại mỗi 30 giây, trừ khi đang nhập dở hoặc đang hiện ghi chú vé
+  // Tự tải lại mỗi 30 giây, trừ khi đang nhập dở, đang tìm kiếm hoặc đang hiện ghi chú vé
   setInterval(() => {
     const a = document.activeElement;
     const typing = a && a.tagName === "INPUT";
-    const dirty = document.querySelector("#list [data-dirty]") !== null;
+    const dirty = document.querySelector("#list [data-dirty='1']") !== null;
     if (!$("#app").hidden && !typing && !dirty) load();
   }, 30000);
 })();
