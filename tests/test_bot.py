@@ -1127,3 +1127,32 @@ def test_tet_callback_list_does_not_pause(store):
     assert "TET_CALLBACK" in SYSTEM_PROMPT
     html = open(config.ROOT / "static" / "admin.html", encoding="utf-8").read()
     assert 'TET_CALLBACK: "Khách đặt vé Tết"' in html and 'key: "tet"' in html
+
+
+def test_any_tet_message_goes_to_tet_list(store):
+    a = Agent(store, FakeClient([text("Dạ vé Tết Âm lịch bên em chưa mở ạ."), text("Dạ vâng ạ."), text("Dạ có ạ.")]))
+    a.reply("zalo:T2", "zalo", "Có vé xe tết chưa")
+    a.reply("zalo:T2", "zalo", "vé TẾT đi 27/1, sđt 0901 234 567")
+    a.reply("zalo:T2", "zalo", "đi chuyến 22h15 được không")  # không có chữ tết
+    tet = [h for h in store.list_handoffs() if h["reason_code"] == "TET_CALLBACK"]
+    assert len(tet) == 1 and tet[0]["customer_phone"] == "0901234567"
+    assert "Có vé xe tết chưa" in tet[0]["summary"] and "27/1" in tet[0]["summary"]
+    assert "22h15" not in tet[0]["summary"]
+    assert not store.is_paused("zalo:T2")
+    assert [h["reason_code"] for h in store.list_handoffs()] == ["TET_CALLBACK"]  # không sinh BOT_PROMISED
+
+
+def test_tet_regex_does_not_match_other_words(store):
+    a = Agent(store, FakeClient([text("Dạ ạ.")]))
+    assert not a.track_tet("z:1", "zalo", "chi tiết giá vé test thôi")
+    assert a.track_tet("z:1", "zalo", "Tet nay di khong")
+
+
+def test_tet_entry_survives_staff_done_on_other_request(store):
+    store.add_handoff("zalo:T3", "zalo", {"reason_code": "TET_CALLBACK", "summary": "tết"})
+    store.add_handoff("zalo:T3", "zalo", {"reason_code": "BOOKING_REQUEST", "summary": "vé"})
+    store.pause("zalo:T3")
+    assert store.has_pending("zalo:T3")
+    store.resume("zalo:T3")
+    assert [h["reason_code"] for h in store.list_handoffs()] == ["TET_CALLBACK"]
+    assert not store.has_pending("zalo:T3")

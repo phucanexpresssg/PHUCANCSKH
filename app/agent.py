@@ -167,6 +167,7 @@ class Agent:
     def reply(self, conv_key: str, channel: str, text: str) -> str | None:
         """Trả về câu trả lời cho khách, hoặc None nếu bot đang tạm dừng với khách này."""
         with self._locks[conv_key]:  # mỗi khách xử lý tuần tự, tránh ghi đè lịch sử
+            tet_tracked = self.track_tet(conv_key, channel, text)
             if self.store.is_paused(conv_key):
                 return None
             messages = self.store.load_messages(self._history_key(conv_key))
@@ -195,7 +196,7 @@ class Agent:
             self.store.save_messages(self._history_key(conv_key), messages)
             if handed_off:
                 self.store.pause(conv_key)
-            elif promises_staff(answer) and self.store.count_handoffs(conv_key) == handoffs_before:
+            elif promises_staff(answer) and not tet_tracked and self.store.count_handoffs(conv_key) == handoffs_before:
                 # Bot nói sẽ báo điều hành nhưng không gửi yêu cầu => tự tạo để nhân viên không bỏ sót.
                 log.warning("Bot hứa báo điều hành nhưng chưa gửi yêu cầu, tự tạo yêu cầu cho %s", conv_key)
                 self._handoff(conv_key, channel, {
@@ -319,12 +320,37 @@ class Agent:
             log.exception("Lỗi công cụ %s", name)
             return f"KB_ERROR: {e}", True
 
+    def track_tet(self, conv_key: str, channel: str, text: str) -> bool:
+        """Tin có chữ "tết" => đưa khách vào danh sách Khách đặt vé Tết (mỗi khách 1 mục, tin sau ghi nối thêm)."""
+        if not _TET_RE.search(text or ""):
+            return False
+        try:
+            m = _PHONE_RE.search(text)
+            self._handoff(conv_key, channel, {
+                "reason_code": "TET_CALLBACK", "priority": "NORMAL",
+                "customer_phone": re.sub(r"\D", "", m.group()) if m else "",
+                "summary": f"Khách nhắn: {text.strip()[:300]}",
+            })
+        except Exception:
+            log.exception("Không ghi được danh sách Khách đặt vé Tết")
+        return True
+
     def _handoff(self, conv_key: str, channel: str, data: dict, details: dict | None = None) -> int:
         data = {k: v for k, v in data.items() if v not in ("", None)}
+        if data.get("reason_code") == "TET_CALLBACK":
+            old = self.store.pending_handoff(conv_key, "TET_CALLBACK")
+            if old:  # đã có trong danh sách: ghi nối thêm, không báo nhân viên lần nữa
+                add = data.get("summary", "")
+                summary = old["summary"] if add in (old["summary"] or "") else f"{old['summary']} | {add}"[:1500]
+                self.store.update_handoff(old["id"], summary, data.get("customer_phone"))
+                return old["id"]
         hid = self.store.add_handoff(conv_key, channel, data, details)
         notify_staff(format_handoff(hid, conv_key, channel, data, details))
         return hid
 
+
+_TET_RE = re.compile(r"(?<!\w)t[ếêe]t(?!\w)", re.IGNORECASE)
+_PHONE_RE = re.compile(r"(?<!\d)(?:\+?84|0)(?:[\s.\-]?\d){8,10}(?!\d)")
 
 _PROMISE_RE = re.compile(
     r"(báo|chuyển|nhắc|gửi|chuyển lời|chuyển thông tin)[^.?!\n]{0,25}(điều hành|nhân viên|bộ phận|kế toán|quản lý)"

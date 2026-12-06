@@ -103,8 +103,9 @@ class Store:
             self._db.execute("UPDATE conversations SET paused_until=0 WHERE conv_key=?", (conv_key,))
             self._db.execute("UPDATE conversations SET messages='[]' WHERE conv_key IN (?, ?)",
                              (conv_key, "openai|" + conv_key))
-            self._db.execute("UPDATE handoffs SET resolved=1, resolved_at=? WHERE conv_key=? AND resolved=0",
-                             (time.time(), conv_key))
+            # danh sách Khách đặt vé Tết giữ nguyên, nhân viên tự gọi và tự đánh dấu
+            self._db.execute("UPDATE handoffs SET resolved=1, resolved_at=? WHERE conv_key=? AND resolved=0 "
+                             "AND reason_code != 'TET_CALLBACK'", (time.time(), conv_key))
             self._db.commit()
 
     def is_paused(self, conv_key: str) -> bool:
@@ -204,8 +205,20 @@ class Store:
 
     def has_pending(self, conv_key: str) -> bool:
         with self._lock:
-            return self._db.execute("SELECT 1 FROM handoffs WHERE conv_key=? AND resolved=0 LIMIT 1",
-                                    (conv_key,)).fetchone() is not None
+            return self._db.execute("SELECT 1 FROM handoffs WHERE conv_key=? AND resolved=0 "
+                                    "AND reason_code != 'TET_CALLBACK' LIMIT 1", (conv_key,)).fetchone() is not None
+
+    def pending_handoff(self, conv_key: str, reason_code: str) -> dict | None:
+        with self._lock:
+            r = self._db.execute("SELECT * FROM handoffs WHERE conv_key=? AND reason_code=? AND resolved=0 "
+                                 "ORDER BY created_at DESC LIMIT 1", (conv_key, reason_code)).fetchone()
+        return dict(r) if r else None
+
+    def update_handoff(self, handoff_id: int, summary: str, customer_phone: str | None = None) -> None:
+        with self._lock:
+            self._db.execute("UPDATE handoffs SET summary=?, customer_phone=COALESCE(?, customer_phone) WHERE id=?",
+                             (summary, customer_phone or None, handoff_id))
+            self._db.commit()
 
     def unpause(self, conv_key: str, fresh_start: bool = True) -> None:
         """Bật lại bot cho khách. fresh_start: xóa lịch sử chat để bot không nhắc lại việc cũ đã xử lý xong."""
