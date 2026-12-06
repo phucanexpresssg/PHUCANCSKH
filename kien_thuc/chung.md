@@ -4,8 +4,9 @@
   - Sài Gòn → Đồng Nai → Bình Thuận → Phan Rang → Cam Ranh → Diên Khánh → NHA TRANG → Ninh Hòa – Ninh Diêm
   - Vũng Tàu → Bà Rịa – Phú Mỹ → Đồng Nai → Bình Thuận → Phan Rang → Cam Ranh → Diên Khánh → NHA TRANG → Ninh Hòa – Ninh Diêm
 - Khách đi giữa 2 điểm BẤT KỲ trên cùng một hành trình đều được, ví dụ (cả chiều ngược lại):
-  - Sài Gòn ⇄ Nha Trang (tuyến chính), Sài Gòn ⇄ Cam Ranh, Sài Gòn ⇄ Ninh Hòa, Sài Gòn ⇄ Phan Rang, Sài Gòn ⇄ Diên Khánh
-  - Vũng Tàu ⇄ Nha Trang (tuyến chính), Vũng Tàu ⇄ Cam Ranh, Vũng Tàu ⇄ Ninh Hòa, Vũng Tàu ⇄ Phan Rang
+  - TẤT CẢ các chuyến (cả tuyến Sài Gòn và Vũng Tàu, mọi giờ, xe thường và VIP) đều chạy tới NINH DIÊM – ĐIỂM CUỐI. Chiều về cũng xuất phát từ Ninh Diêm.
+  - Sài Gòn ⇄ Nha Trang (tuyến chính), Sài Gòn ⇄ Ninh Diêm, Sài Gòn ⇄ Cam Ranh, Sài Gòn ⇄ Ninh Hòa, Sài Gòn ⇄ Phan Rang, Sài Gòn ⇄ Diên Khánh
+  - Vũng Tàu ⇄ Nha Trang (tuyến chính), Vũng Tàu ⇄ Ninh Diêm, Vũng Tàu ⇄ Cam Ranh, Vũng Tàu ⇄ Ninh Hòa, Vũng Tàu ⇄ Phan Rang
   - Biên Hòa, Long Khánh, Đồng Nai ⇄ Nha Trang / Cam Ranh / Ninh Hòa...
 - KHÔNG chạy: Sài Gòn ⇄ Vũng Tàu (đi riêng giữa 2 nơi này), Đà Lạt, Quy Nhơn, Phan Thiết – Mũi Né (trong thành phố), Buôn Ma Thuột, miền Tây... Khách hỏi các tuyến này thì nói lịch sự là nhà xe không chạy.
 - Loại xe: Xe 32 phòng (phòng tiêu chuẩn) và Xe VIP 22 phòng (nằm 1 hoặc 2 người/phòng). Xe có cổng sạc USB, nước suối, khăn lạnh, điều hòa, wifi.

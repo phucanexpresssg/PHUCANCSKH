@@ -34,7 +34,7 @@ Chiều về từ Khánh Hòa:
 - Ở Sài Gòn, xe thường trả khách tại bãi xe (264 Mai Chí Thọ hoặc bãi Hồng Đức 368 Mai Chí Thọ, Q2 cũ) và văn phòng Quận 1 (171 Nguyễn Cư Trinh, P. Cầu Ông Lãnh).
 - Điểm trả ở Vũng Tàu hoặc nơi khác dọc đường: khách báo tài xế khi lên xe; cần chắc chắn trước thì chuyển điều hành xác nhận.
 
-## Chiều Sài Gòn → Nha Trang – Ninh Hòa
+## Chiều Sài Gòn → Nha Trang – Ninh Hòa – Ninh Diêm (điểm cuối)
 
 ### Giờ có mặt khi lên xe ở Sài Gòn
 LỊCH CHẠY:
@@ -116,7 +116,7 @@ Thời gian tính từ lúc xe xuất bến ở Nha Trang. Khách ở Ninh Hòa 
 - Khoảng 1 tiếng: cây xăng 74
 - Khoảng 1 tiếng 30 phút – 2 tiếng: bến xe Phan Rang
 
-## Chiều Vũng Tàu → Nha Trang – Ninh Hòa
+## Chiều Vũng Tàu → Nha Trang – Ninh Hòa – Ninh Diêm (điểm cuối)
 
 Có 2 chuyến xuất phát từ Bến xe Vũng Tàu, 192 Nam Kỳ Khởi Nghĩa (https://maps.app.goo.gl/UQPpuAQxmn8HXPnA7):
 - Chuyến tối: xuất bến khoảng 20h10

@@ -1057,3 +1057,9 @@ def test_cargo_price_asks_photo_weight_size():
 def test_ql1a_points_only_on_20h_trip():
     out = kb.query("TICKET_BOOKING", "đón ở long khánh")
     assert "Long Khánh (tượng đài, bệnh viện, bến xe) [CHỈ CHUYẾN 20h00" in out and "đi CAO TỐC" in out
+
+
+def test_all_trips_end_at_ninh_diem():
+    from app.prompt import SYSTEM_PROMPT
+    assert "NINH DIÊM là điểm cuối" in SYSTEM_PROMPT
+    assert "NINH DIÊM – ĐIỂM CUỐI" in kb.query("TICKET_BOOKING", "có đi ninh diêm không")
