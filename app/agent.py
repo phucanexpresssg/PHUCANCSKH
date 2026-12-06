@@ -18,6 +18,13 @@ log = logging.getLogger("phucan.agent")
 
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 MAX_TOOL_ROUNDS = 6
+SHORTEN_PROMPT = (
+    "Bạn rút gọn tin nhắn của nhân viên CSKH nhà xe gửi khách qua Zalo/Messenger. "
+    "Viết lại NGẮN GỌN, tối đa 2 câu (khoảng 40 chữ), mở đầu bằng \"Dạ\", xưng em gọi anh/chị. "
+    "Giữ đúng ý chính và mọi con số, giờ, giá, địa chỉ, SĐT quan trọng; giữ tối đa 1 câu hỏi. "
+    "Bỏ phần chào hỏi, giải thích, lặp ý, liệt kê không cần thiết. Không thêm thông tin mới. "
+    "Chỉ trả về tin nhắn đã rút gọn, không markdown."
+)
 # Các lý do chuyển giao mà bot vẫn tiếp tục trò chuyện với khách (không tạm dừng)
 NO_PAUSE_REASONS = {"INVOICE_REQUEST", "INVOICE_FOLLOWUP"}
 # Các model có hỗ trợ chuyển model dự phòng phía máy chủ khi bị từ chối
@@ -175,6 +182,12 @@ class Agent:
                 })
                 self.store.pause(conv_key)
                 return MSG_SYSTEM_ERROR
+            if answer and len(answer) > config.MAX_REPLY_CHARS:
+                short = self._shorten(answer)
+                if short:
+                    log.info("Rút gọn câu trả lời %d -> %d ký tự", len(answer), len(short))
+                    self._replace_last_answer(messages, answer, short)
+                    answer = short
             self.store.save_messages(self._history_key(conv_key), messages)
             if handed_off:
                 self.store.pause(conv_key)
@@ -189,6 +202,36 @@ class Agent:
             return answer
 
     # ------------------------------------------------------------------
+    def _shorten(self, answer: str) -> str:
+        """Câu trả lời quá dài => nhờ model viết lại ngắn. Lỗi thì giữ nguyên (trả "")."""
+        try:
+            r = self.client.messages.create(
+                model=config.CLAUDE_MODEL, max_tokens=400, system=SHORTEN_PROMPT,
+                messages=[{"role": "user", "content": answer}])
+            out = _text_of(r)
+        except Exception:
+            log.exception("Không rút gọn được câu trả lời")
+            return ""
+        return out if out and len(out) < len(answer) else ""
+
+    @staticmethod
+    def _replace_last_answer(messages: list, old: str, new: str) -> None:
+        """Lịch sử lưu bản đã rút gọn để các lượt sau bot giữ giọng ngắn."""
+        for m in reversed(messages):
+            if m.get("role") != "assistant":
+                continue
+            c = m.get("content")
+            if isinstance(c, str):
+                m["content"] = new
+            elif isinstance(c, list):
+                texts = [b for b in c if isinstance(b, dict) and b.get("type") == "text"]
+                if texts:
+                    texts[0]["text"] = new
+                    for b in texts[1:]:
+                        b["text"] = ""
+                    c[:] = [b for b in c if not (isinstance(b, dict) and b.get("type") == "text" and not b["text"])]
+            return
+
     def _create(self, messages: list):
         kwargs = dict(
             model=config.CLAUDE_MODEL,

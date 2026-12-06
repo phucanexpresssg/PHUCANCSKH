@@ -1079,3 +1079,26 @@ def test_confirmed_answers_round3():
 
 def test_dropoff_anywhere_along_route():
     assert "TRẢ KHÁCH ĐƯỢC HẾT" in kb.query("TICKET_BOOKING", "xuống ở cam ranh được không")
+
+
+def test_long_answer_is_shortened(store):
+    long = "Dạ " + "bên em có nhiều chuyến và nhiều điểm đón dọc đường ạ, " * 10
+    client = FakeClient([text(long)])
+
+    class _Short:
+        def create(self, **kw):
+            assert "Rút" in kw["system"] or "rút" in kw["system"]
+            return text("Dạ bên em có chuyến 20h và 22h30 ạ.")
+
+    client.messages = _Short()
+    a = Agent(store, client=client)
+    out = a.reply("fb:short", "facebook", "có chuyến nào")
+    assert out == "Dạ bên em có chuyến 20h và 22h30 ạ."
+    hist = json.dumps(store.load_messages(a._history_key("fb:short")), ensure_ascii=False)
+    assert "22h30" in hist and "nhiều điểm đón" not in hist
+
+
+def test_shorten_failure_keeps_original(store):
+    long = "Dạ " + "thông tin dài " * 40
+    a = Agent(store, client=FakeClient([text(long)]))  # không có client.messages -> lỗi -> giữ nguyên
+    assert a.reply("fb:keep", "facebook", "hỏi").startswith("Dạ thông tin dài")

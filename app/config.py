@@ -61,6 +61,8 @@ HANDOFF_PAUSE_HOURS = float(_get("HANDOFF_PAUSE_HOURS", "12"))
 # Nhân viên nhắn tay cho khách (Zalo OA / hộp thư Page) => bot im với khách đó trong bao nhiêu giờ
 # Khách nhắn nhiều tin liền nhau: chờ bấy nhiêu giây sau tin cuối rồi gộp lại trả lời 1 lần
 MESSAGE_DEBOUNCE_SECONDS = float(_get("MESSAGE_DEBOUNCE_SECONDS", "6"))
+# Câu trả lời dài hơn số ký tự này thì tự rút gọn lại (0 = tắt)
+MAX_REPLY_CHARS = int(_get("MAX_REPLY_CHARS", "280")) or 10**9
 STAFF_REPLY_PAUSE_HOURS = float(_get("STAFF_REPLY_PAUSE_HOURS", "1"))
 CONVERSATION_RESET_HOURS = float(_get("CONVERSATION_RESET_HOURS", "24"))
 DB_PATH = str(ROOT / _get("DB_PATH", "data/phucan.db"))

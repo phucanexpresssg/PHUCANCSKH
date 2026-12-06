@@ -9,7 +9,7 @@ import logging
 import openai
 
 from . import config
-from .agent import MAX_TOOL_ROUNDS, TOOLS, Agent, _Refused
+from .agent import MAX_TOOL_ROUNDS, SHORTEN_PROMPT, TOOLS, Agent, _Refused
 from .prompt import SYSTEM_PROMPT
 from .store import Store
 
@@ -42,6 +42,19 @@ class OpenAIAgent(Agent):
 
     def __init__(self, store: Store, client=None):
         super().__init__(store, client=client or openai.OpenAI())
+
+    def _shorten(self, answer: str) -> str:
+        try:
+            r = self.client.chat.completions.create(
+                model=config.OPENAI_MODEL,
+                messages=[{"role": "system", "content": SHORTEN_PROMPT}, {"role": "user", "content": answer}],
+                **_style_kwargs(config.OPENAI_MODEL),
+            )
+            out = (r.choices[0].message.content or "").strip()
+        except Exception:
+            log.exception("Không rút gọn được câu trả lời")
+            return ""
+        return out if out and len(out) < len(answer) else ""
 
     def _create(self, messages: list):
         return self.client.chat.completions.create(
