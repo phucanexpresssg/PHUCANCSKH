@@ -879,7 +879,9 @@ def test_booking_asks_less_and_schedule():
     assert "MỖI TIN CHỈ HỎI TỐI ĐA 1 CÂU HỎI" in SYSTEM_PROMPT and "BƯỚC 3" in SYSTEM_PROMPT
     assert "gợi ý 1 điểm GẦN NHẤT" in SYSTEM_PROMPT
     out = kb.query("TICKET_BOOKING", "có chuyến sáng không")
-    assert "CHỦ NHẬT có chuyến 12h00 xe VIP 22 phòng" in out
+    assert "chuyến trưa 12h00 xe VIP 22 phòng" in out
+    assert "xe thường (32 giường) 20h00 và 22h30; xe VIP (22 phòng) 22h15" in out
+    assert "dưới 5 tuổi và cao dưới 1m3" in out and "6–10 tuổi: phụ thu 50%" in out and "7–13" not in out
 
 
 def test_greeting_rule():
@@ -1043,3 +1045,10 @@ def test_export_mask_full_names_but_keeps_places():
     assert "XUÂN" not in mask("TRƯƠNG NHẬT XUÂN MAI 2007")
     assert "Lê Hồng Phong" in mask("ra 94 Lê Hồng Phong nha")
     assert mask("để nhân viên hỗ trợ", ["hân"]) == "để nhân viên hỗ trợ"
+
+
+def test_cargo_price_asks_photo_weight_size():
+    from app.prompt import SYSTEM_PROMPT
+    assert "hình ảnh, cân nặng và kích thước hàng" in SYSTEM_PROMPT
+    out = kb.query("CARGO_SHIPPING", "gửi hàng bao nhiêu")
+    assert "TẠM TÍNH" in out and "N2 Dốc Lết" in kb.query("TICKET_BOOKING", "đón ở đâu")

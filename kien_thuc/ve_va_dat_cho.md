@@ -12,7 +12,7 @@
 - Không hỗ trợ mang thú cưng lên xe.
 - Cấm mang chất cháy nổ, hóa chất độc hại, vũ khí, hàng cấm.
 
-## Giá vé ngày thường
+## Giá vé ngày thường (giá thực thu, KHÔNG áp dụng dịp Lễ, Tết)
 Nhà xe có 2 loại xe:
 - Xe 32 giường (phòng tiêu chuẩn): 330.000đ/vé.
 - Xe phòng VIP:
@@ -28,11 +28,10 @@ Xe 32 giường:
 - Bé 0–3 tuổi: miễn phí, nằm chung với người lớn.
 - Bé từ 4 tuổi trở lên: mua 1 vé riêng.
 
-Xe phòng VIP:
-- Bé 0–6 tuổi: miễn phí khi nằm chung với người lớn.
-- Bé 7–13 tuổi: phụ thu 200.000đ khi nằm chung (1 người lớn + 1 bé 7–13 tuổi = 650.000đ/phòng).
-- Từ 14 tuổi trở lên: mua vé như người lớn.
-- 2 bé có tổng số tuổi dưới 20 có thể mua chung 1 vé (1 phòng).
+Xe phòng VIP (tuyến Sài Gòn ⇄ Nha Trang và Vũng Tàu ⇄ Nha Trang):
+- 1 người lớn được kèm MIỄN PHÍ 1 bé dưới 5 tuổi và cao dưới 1m3, nằm chung phòng.
+- Bé 6–10 tuổi: phụ thu 50% giá vé (ví dụ ngày thường: 450.000đ + 225.000đ = 675.000đ/phòng).
+- Bé trên 10 tuổi hoặc trường hợp khác: chuyển điều hành báo giá.
 - KHÔNG nằm 3 người 1 phòng. Ví dụ 2 người lớn + 1 bé thì phải đặt 2 phòng; trường hợp này hoặc trường hợp chưa rõ cách xếp phòng thì báo khách và chuyển điều hành sắp xếp.
 
 ## Vé Tết

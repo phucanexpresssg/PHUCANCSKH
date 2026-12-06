@@ -38,8 +38,10 @@ Chiều về từ Khánh Hòa:
 
 ### Giờ có mặt khi lên xe ở Sài Gòn
 LỊCH CHẠY:
-- Chuyến TỐI chạy hằng ngày: 20h00 và các chuyến đêm sau 22h (22h15, 22h30, 22h45).
-- Chuyến SÁNG/TRƯA không phải ngày nào cũng có, tùy ngày. CHỦ NHẬT có chuyến 12h00 xe VIP 22 phòng. Ngày khác muốn đi ban ngày thì điều hành kiểm tra, không khẳng định có.
+- Sài Gòn → Nha Trang – Ninh Hòa, chuyến TỐI hằng ngày: xe thường (32 giường) 20h00 và 22h30; xe VIP (22 phòng) 22h15.
+- Nha Trang → Sài Gòn, chuyến tối: xe thường 20h30 và 21h00; xe VIP 21h30 (giờ tính ở Nha Trang; Ninh Diêm – Ninh Hòa xuất phát sớm hơn, xem phần chiều về).
+- Vũng Tàu → Nha Trang: xe VIP 20h30 (không có chuyến ngày). Nha Trang → Vũng Tàu: xe VIP 21h00.
+- Chuyến SÁNG/TRƯA không phải ngày nào cũng có, tùy ngày. Có ngày có chuyến trưa 12h00 xe VIP 22 phòng (CHỦ NHẬT thường có). Ngày khác muốn đi ban ngày thì điều hành kiểm tra, không khẳng định có.
 - Thời gian đi: chuyến trưa từ Nha Trang tới Sài Gòn khoảng 19h30 – 20h tối. Chiều về, xe xuất bến ở Ninh Diêm – Ninh Hòa SỚM hơn giờ ghi cho Nha Trang.
 Giờ có mặt tính theo GIỜ CHUYẾN GHI TRÊN VÉ. Còn chỗ hay không, giờ chính xác: do điều hành xác nhận.
 
@@ -148,7 +150,7 @@ Giờ đón dự kiến tại các điểm (chuyến tối / chuyến sáng; đi
 Xe xuất phát từ UB phường Ninh Diêm: xe thường chuyến 1 lúc 19h00, chuyến 2 lúc 19h10; xe VIP chuyến 1 lúc 19h30, chuyến 2 lúc 19h40.
 Thời gian tính từ lúc xe xuất phát ở Ninh Diêm:
 
-- Khoảng 10–15 phút: kho nhựa / kho lớn, cây xăng Ninh Thọ, ngã 4 Bình Sơn, bụi tre Bình Sơn, quán Chà / Tư Hạt Sen, ngã 2 dốc Lếch, ngã 3 Huynh Đai
+- Khoảng 10–15 phút: kho nhựa / kho lớn, cây xăng Ninh Thọ, ngã 4 Bình Sơn, bụi tre Bình Sơn, quán Chà / Tư Hạt Sen, ngã 2 dốc Lếch (N2 Dốc Lết, thuộc Ninh Diêm), ngã 3 Huynh Đai
 - Khoảng 20–30 phút: đèo Bánh Ít, Đại học Mở, sân vận động 16/7, tượng đài 16/7, ngã 3 Ngoài, đại lý Bình NH – ngã 4 Mỹ Lệ, cầu mới Ninh Giang, Nguyễn Thị Ngọc Oanh
 - Khoảng 40–55 phút: cà phê Bella Ninh Hòa, nhà sách Ninh Hòa – Sacombank, Thị ủy Ninh Hòa, dốc Ga Ninh Hòa, Kho bạc Ninh Hòa, Bác sĩ An Ninh Hòa, trường Đinh Tiên Hoàng Ninh Hòa, Nhà Trắng Ninh Hòa, ngã 3 Trong
 - Khoảng 70–80 phút: cổng Ninh Quang, chợ Bến Ninh Hòa, cầu Cháy Ninh Hòa, chợ Ninh Lộc, Tân Thủy – đèo Rọ Tượng, Ninh Ích – Ba Hồ, Ngọc Diêm

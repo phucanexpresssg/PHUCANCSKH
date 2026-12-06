@@ -9,7 +9,9 @@
   - VP Quận 5: 258 Lê Hồng Phong, P. Chợ Quán (Q5 cũ). Chủ nhật chỉ nhận 7:00 – 19:00.
 - Giao hàng ở Khánh Hòa: 8:00 – 14:00.
 - Thời gian: thường gửi hôm nay thì hôm sau nhận; hàng cồng kềnh chậm nhất 2 ngày tới nơi.
-- Cước: tùy kích thước và cân nặng. Trợ lý không tự báo cước: xin chiều gửi (từ đâu đến đâu), cân nặng/kích thước, rồi chuyển nhân viên phòng hàng báo giá (handoff_to_human, CUSTOMER_REQUEST).
+- Cước: tùy kích thước và cân nặng. Trợ lý KHÔNG tự báo cước.
+- Khách hỏi giá gửi hàng: nhờ khách gửi HÌNH ẢNH hàng, CÂN NẶNG, KÍCH THƯỚC (và gửi từ đâu đến đâu nếu chưa nói), rồi chuyển nhân viên báo giá.
+- Giá báo qua hình ảnh là giá TẠM TÍNH; khi mang hàng tới văn phòng, nhân viên xem trực tiếp có thể chênh lệch một ít.
 - Nhận hàng: hàng tới thì phòng hàng gọi báo; khách ra văn phòng nơi nhận (ví dụ VP Quận 1, VP Diên Khánh 89 Lạc Long Quân) để nhận. Khách hỏi hàng tới chưa: xin SĐT người nhận/người gửi rồi chuyển nhân viên kiểm tra.
 
 ## Gửi xe máy
