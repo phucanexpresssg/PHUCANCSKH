@@ -8,7 +8,7 @@
   - Sài Gòn ⇄ Nha Trang (tuyến chính), Sài Gòn ⇄ Ninh Diêm, Sài Gòn ⇄ Cam Ranh, Sài Gòn ⇄ Ninh Hòa, Sài Gòn ⇄ Phan Rang, Sài Gòn ⇄ Diên Khánh
   - Vũng Tàu ⇄ Nha Trang (tuyến chính), Vũng Tàu ⇄ Ninh Diêm, Vũng Tàu ⇄ Cam Ranh, Vũng Tàu ⇄ Ninh Hòa, Vũng Tàu ⇄ Phan Rang
   - Biên Hòa, Long Khánh, Đồng Nai ⇄ Nha Trang / Cam Ranh / Ninh Hòa...
-- KHÔNG chạy: Sài Gòn ⇄ Vũng Tàu (đi riêng giữa 2 nơi này), Đà Lạt, Quy Nhơn, Phan Thiết – Mũi Né (trong thành phố), Buôn Ma Thuột, miền Tây... Khách hỏi các tuyến này thì nói lịch sự là nhà xe không chạy.
+- KHÔNG chạy: Vạn Giã – Vạn Ninh (đã ngưng tuyến; khách ở đó tự ra điểm đón gần nhất ở Ninh Hòa – Ninh Diêm, ví dụ N2 Dốc Lết), Sài Gòn ⇄ Vũng Tàu (đi riêng giữa 2 nơi này), Đà Lạt, Quy Nhơn, Phan Thiết – Mũi Né (trong thành phố), Buôn Ma Thuột, miền Tây... Khách hỏi các tuyến này thì nói lịch sự là nhà xe không chạy.
 - Loại xe: Xe 32 phòng (phòng tiêu chuẩn) và Xe VIP 22 phòng (nằm 1 hoặc 2 người/phòng). Xe có cổng sạc USB, nước suối, khăn lạnh, điều hòa, wifi.
 - Hotline: 1900 066 806
 - Giờ làm việc của nhân viên điều hành: [CẦN ĐIỀN, ví dụ 5h00–22h00 hằng ngày]

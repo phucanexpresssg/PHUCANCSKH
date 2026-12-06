@@ -29,7 +29,7 @@ Xe 32 giường:
 - Bé từ 4 tuổi trở lên: mua 1 vé riêng.
 
 Xe phòng VIP (tuyến Sài Gòn ⇄ Nha Trang và Vũng Tàu ⇄ Nha Trang):
-- 1 người lớn được kèm MIỄN PHÍ 1 bé dưới 5 tuổi và cao dưới 1m3, nằm chung phòng.
+- 1 người lớn được kèm MIỄN PHÍ 1 bé từ 5 tuổi trở xuống (tính cả bé đúng 5 tuổi) và cao dưới 1m3, nằm chung phòng.
 - Bé 6–10 tuổi: phụ thu 50% giá vé (ví dụ ngày thường: 450.000đ + 225.000đ = 675.000đ/phòng).
 - Bé trên 10 tuổi hoặc trường hợp khác: chuyển điều hành báo giá.
 - KHÔNG nằm 3 người 1 phòng. Ví dụ 2 người lớn + 1 bé thì phải đặt 2 phòng; trường hợp này hoặc trường hợp chưa rõ cách xếp phòng thì báo khách và chuyển điều hành sắp xếp.

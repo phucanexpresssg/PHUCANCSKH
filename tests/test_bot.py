@@ -879,9 +879,9 @@ def test_booking_asks_less_and_schedule():
     assert "MỖI TIN CHỈ HỎI TỐI ĐA 1 CÂU HỎI" in SYSTEM_PROMPT and "BƯỚC 3" in SYSTEM_PROMPT
     assert "gợi ý 1 điểm GẦN NHẤT" in SYSTEM_PROMPT
     out = kb.query("TICKET_BOOKING", "có chuyến sáng không")
-    assert "chuyến trưa 12h00 xe VIP 22 phòng" in out
+    assert "Chuyến trưa 12h00 xe VIP 22 phòng: TÙY NGÀY" in out
     assert "xe thường (32 giường) 20h00 và 22h30; xe VIP (22 phòng) 22h15" in out
-    assert "dưới 5 tuổi và cao dưới 1m3" in out and "6–10 tuổi: phụ thu 50%" in out and "7–13" not in out
+    assert "từ 5 tuổi trở xuống" in out and "6–10 tuổi: phụ thu 50%" in out and "7–13" not in out
 
 
 def test_greeting_rule():
@@ -1067,4 +1067,11 @@ def test_all_trips_end_at_ninh_diem():
 
 def test_expressway_trip_pickups():
     out = kb.query("TICKET_BOOKING", "đón ở biên hòa chuyến 22h30")
-    assert "Vòng xoay cao tốc Long Thành" in out and "CHUYẾN XE THƯỜNG SỚM NHẤT đi Quốc lộ 1A" in out
+    assert "Vòng xoay cao tốc Long Thành" in out and "CHUYẾN XE THƯỜNG SỚM NHẤT (20h30 ở Nha Trang, 19h00 ở Ninh Diêm) đi Quốc lộ 1A" in out
+
+
+def test_confirmed_answers_round3():
+    from app.prompt import SYSTEM_PROMPT
+    assert "Dạ chuyến trưa 12h tùy ngày mới có ạ." in SYSTEM_PROMPT
+    assert "Vạn Giã – Vạn Ninh (đã ngưng tuyến" in kb.query("TICKET_BOOKING", "vạn giã")
+    assert "tính cả bé đúng 5 tuổi" in kb.query("TICKET_BOOKING", "bé 5 tuổi")
