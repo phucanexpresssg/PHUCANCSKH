@@ -1052,3 +1052,8 @@ def test_cargo_price_asks_photo_weight_size():
     assert "hình ảnh, cân nặng và kích thước hàng" in SYSTEM_PROMPT
     out = kb.query("CARGO_SHIPPING", "gửi hàng bao nhiêu")
     assert "TẠM TÍNH" in out and "N2 Dốc Lết" in kb.query("TICKET_BOOKING", "đón ở đâu")
+
+
+def test_ql1a_points_only_on_20h_trip():
+    out = kb.query("TICKET_BOOKING", "đón ở long khánh")
+    assert "Long Khánh (tượng đài, bệnh viện, bến xe) [CHỈ CHUYẾN 20h00" in out and "đi CAO TỐC" in out

@@ -21,7 +21,7 @@ Chiều đi Nha Trang từ Sài Gòn:
 - Biên Hòa: Ngã 3 Vũng Tàu, hoặc Công viên 30/4 (ít hành lý).
 - Trảng Bom: Bưu điện Trảng Bom.
 - Long Thành: Vòng xoay cao tốc Long Thành. Nhơn Trạch: Ngã ba Nhơn Trạch (cả 2 điểm nằm trên chuyến Vũng Tàu; khách thấy Ngã 3 Vũng Tàu – Biên Hòa tiện hơn thì đón ở đó, điểm nào tiện cho khách cũng được).
-- Long Khánh: Long Khánh (tượng đài, bệnh viện, bến xe). Xuân Lộc: Ngã 3 Suối Cát hoặc Ngã 3 Ông Đồn.
+- Long Khánh: Long Khánh (tượng đài, bệnh viện, bến xe). Xuân Lộc: Ngã 3 Suối Cát hoặc Ngã 3 Ông Đồn. CHỈ CHUYẾN 20h00 (xe thường, đi Quốc lộ 1A) đón ở Long Khánh – Xuân Lộc.
 Chiều đi Nha Trang từ Vũng Tàu:
 - TP Vũng Tàu: Bến xe Vũng Tàu, hoặc các điểm Chí Linh / Đô Lương gần nhà.
 - Bà Rịa: Cây xăng số 10 Bà Rịa. Phú Mỹ, Tân Thành: GO Phú Mỹ hoặc Co.op Phú Mỹ.
@@ -60,6 +60,9 @@ Lưu ý chuyến ban ngày (10h00, 12h00): xe chạy suốt không dừng nghỉ
 
 ### Điểm đón dọc đường
 
+LỘ TRÌNH: chuyến 20h00 (xe thường) đi QUỐC LỘ 1A; các chuyến còn lại (22h15 VIP, 22h30 xe thường, chuyến trưa) đi CAO TỐC.
+=> Các điểm ghi "CHỈ CHUYẾN 20h00" nằm trên Quốc lộ 1A, chỉ chuyến 20h00 đón được. Khách ở đó muốn đi chuyến khác thì báo chỉ chuyến 20h00 đón được ở khu vực này (hoặc khách tự ra điểm trên đường cao tốc, nhân viên xác nhận).
+
 Văn phòng Sài Gòn: 171 Nguyễn Cư Trinh, phường Cầu Ông Lãnh (Quận 1 cũ) – https://maps.app.goo.gl/t5wqDeNdjH1ZUDLm9
 Bãi xe xuất bến: https://maps.app.goo.gl/ckFnpiGtwa6BMRLj9
 Lưu ý: thời gian bên dưới tính từ lúc xe xuất bến tại BÃI XE. Xe xuất bến ở văn phòng Quận 1 thì cộng thêm khoảng 15 phút.
@@ -92,13 +95,13 @@ Lưu ý: thời gian bên dưới tính từ lúc xe xuất bến tại BÃI XE.
 - Bàu Cá: khoảng 1 tiếng
 - Ngã 3 Dầu Giây (ĐH Công nghệ Miền Đông): khoảng 1 tiếng
 - Ngã 3 An Lộc: khoảng 1 tiếng
-- Long Khánh (tượng đài, bệnh viện, bến xe): khoảng 1 tiếng
-- Ngã 3 Tân Phong: khoảng 1 tiếng
-- Ngã 3 Suối Cát – Xuân Lộc, Đồng Nai: khoảng 1 tiếng 30 phút
-- Ngã 3 Ông Đồn (cây xăng số 9): khoảng 1 tiếng 30 phút
-- Căn cứ 3 Đồng Nai: khoảng 1 tiếng 45 phút. CHỈ NHẬN khi từ 3 khách trở lên.
-- Căn cứ 4 Đồng Nai: khoảng 2 tiếng. CHỈ NHẬN khi từ 3 khách trở lên.
-- Căn cứ 5 Đồng Nai: khoảng 2 tiếng 30 phút. CHỈ NHẬN khi từ 3 khách trở lên.
+- Long Khánh (tượng đài, bệnh viện, bến xe) [CHỈ CHUYẾN 20h00 – Quốc lộ 1A]: khoảng 1 tiếng
+- Ngã 3 Tân Phong [CHỈ CHUYẾN 20h00 – Quốc lộ 1A]: khoảng 1 tiếng
+- Ngã 3 Suối Cát – Xuân Lộc, Đồng Nai [CHỈ CHUYẾN 20h00 – Quốc lộ 1A]: khoảng 1 tiếng 30 phút
+- Ngã 3 Ông Đồn (cây xăng số 9) [CHỈ CHUYẾN 20h00 – Quốc lộ 1A]: khoảng 1 tiếng 30 phút
+- Căn cứ 3 Đồng Nai [CHỈ CHUYẾN 20h00 – Quốc lộ 1A]: khoảng 1 tiếng 45 phút. CHỈ NHẬN khi từ 3 khách trở lên.
+- Căn cứ 4 Đồng Nai [CHỈ CHUYẾN 20h00 – Quốc lộ 1A]: khoảng 2 tiếng. CHỈ NHẬN khi từ 3 khách trở lên.
+- Căn cứ 5 Đồng Nai [CHỈ CHUYẾN 20h00 – Quốc lộ 1A]: khoảng 2 tiếng 30 phút. CHỈ NHẬN khi từ 3 khách trở lên.
 - Bình Thuận, khu vực đường dẫn cao tốc (Ba Bàu, Ma Lâm, Đại Ninh, Chợ Lầu): có thể đón được, chuyển điều hành xác nhận giờ.
 
 ## Chiều Nha Trang → Sài Gòn / Vũng Tàu (đoạn từ Nha Trang trở vào)
