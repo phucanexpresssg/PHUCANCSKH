@@ -80,7 +80,7 @@ def test_kb_change_cancel_policy():
 
 def test_kb_returns_real_content_without_placeholders():
     out = kb.query("TICKET_BOOKING", "cọc vé Tết")
-    assert "30/11/2026" in out and "cọc 380.000đ" in out and "cọc 550.000đ" in out
+    assert "30/12/2026" in out and "cọc 380.000đ" in out and "cọc 550.000đ" in out
     assert "[CẦN ĐIỀN" not in out
     assert "Ngã 4 Thủ Đức" in out and "Bến xe Vũng Tàu" in out  # điểm đón dọc đường
     assert "chuyến 20h00 có mặt 19h45" in out and "264 Mai Chí Thọ" in out  # giờ có mặt ở SG
@@ -108,7 +108,7 @@ def test_kb_tool_result_is_sent_back(store):
     agent = Agent(store, client)
     assert "cọc vé Tết" in agent.reply("fb:2", "FB_INBOX", "vé tết sao em")
     tool_result = client.calls[1][-1]["content"][0]
-    assert tool_result["type"] == "tool_result" and "30/11/2026" in tool_result["content"]
+    assert tool_result["type"] == "tool_result" and "30/12/2026" in tool_result["content"]
 
 
 def test_handoff_pauses_bot(store):

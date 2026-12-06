@@ -41,7 +41,7 @@ Khách hỏi "vé Tết" mà không nói rõ thì HỎI LẠI: "Dạ anh/chị h
 
 ## Chương trình nhận cọc vé Tết Dương lịch (Tết Tây)
 - Đang nhận cọc trước vé dịp Tết Dương lịch.
-- Chiều đi Nha Trang (từ Sài Gòn, Vũng Tàu): các ngày từ 30/11/2026 đến 01/01/2027.
+- Chiều đi Nha Trang (từ Sài Gòn, Vũng Tàu): các ngày từ 30/12/2026 đến 01/01/2027.
 - Chiều về Sài Gòn, Vũng Tàu (từ Nha Trang): các ngày từ 03/01/2027 đến 05/01/2027.
 - Tiền cọc tính cho 1 phòng 1 người:
   - Xe 32 giường: cọc 380.000đ.
