@@ -23,6 +23,7 @@ SHORTEN_PROMPT = (
     "Viết lại NGẮN GỌN, tối đa 2 câu (khoảng 40 chữ), mở đầu bằng \"Dạ\", xưng em gọi anh/chị. "
     "Giữ đúng ý chính và mọi con số, giờ, giá, địa chỉ, SĐT quan trọng; giữ tối đa 1 câu hỏi. "
     "Bỏ phần chào hỏi, giải thích, lặp ý, liệt kê không cần thiết. Không thêm thông tin mới. "
+    "Giữ cách trình bày: mỗi thông tin 1 dòng gạch đầu dòng, dòng trống giữa các phần, câu hỏi ở dòng cuối. "
     "Chỉ trả về tin nhắn đã rút gọn, không markdown."
 )
 # Các lý do chuyển giao mà bot vẫn tiếp tục trò chuyện với khách (không tạm dừng)

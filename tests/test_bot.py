@@ -1107,6 +1107,8 @@ def test_shorten_failure_keeps_original(store):
 def test_prompt_requires_vehicle_type_with_schedule():
     from app.prompt import SYSTEM_PROMPT as p
     assert "BƯỚC 2 – LOẠI XE (BẮT BUỘC" in p
-    assert "xe thường 32 giường (330k) chạy 20h và 22h30, xe VIP phòng (450k) chạy 22h15" in p
-    assert "xe thường 32 giường (330k) chạy 20h30 và 21h, xe VIP phòng (450k) chạy 21h30" in p
+    assert "- Xe thường 32 giường (330k): 20h, 22h30\n  - Xe VIP phòng (450k): 22h15\n\n  Anh/chị chọn xe nào ạ?" in p
+    assert "xe thường 32 giường 330k: 20h30, 21h; xe VIP phòng 450k: 21h30" in p
+    assert "TRÌNH BÀY DỄ NHÌN" in p and "1 DÒNG TRỐNG" in p
+    assert "Khách bổ sung/sửa thông tin cho phiếu VỪA GỬI" in p
     assert "LOẠI XE (xe thường/VIP)" in p
