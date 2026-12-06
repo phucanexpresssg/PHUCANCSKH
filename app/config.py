@@ -58,6 +58,8 @@ PAYMENT_ACCOUNT_NUMBER = _get("PAYMENT_ACCOUNT_NUMBER", "0978253953")
 # Địa chỉ công khai của máy chủ bot, ví dụ https://bot.phucanexpress.vn (để gửi ảnh cho khách)
 PUBLIC_BASE_URL = _get("PUBLIC_BASE_URL")
 HANDOFF_PAUSE_HOURS = float(_get("HANDOFF_PAUSE_HOURS", "12"))
+# Nhân viên nhắn tay cho khách (Zalo OA / hộp thư Page) => bot im với khách đó trong bao nhiêu giờ
+STAFF_REPLY_PAUSE_HOURS = float(_get("STAFF_REPLY_PAUSE_HOURS", "1"))
 CONVERSATION_RESET_HOURS = float(_get("CONVERSATION_RESET_HOURS", "24"))
 DB_PATH = str(ROOT / _get("DB_PATH", "data/phucan.db"))
 KB_DIR = ROOT / "kien_thuc"

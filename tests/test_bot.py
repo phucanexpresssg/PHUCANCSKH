@@ -999,3 +999,16 @@ def test_zalo_send_marks_bot_text_before_sending(store, monkeypatch):
     monkeypatch.setattr(cl, "_send_message", lambda uid, m: seen.append(store.is_bot_sent(m["text"])))
     cl.send_text("Z1", "Dạ em chào anh ạ")
     assert seen == [True]
+
+
+def test_staff_reply_pause_is_one_hour(monkeypatch, tmp_path):
+    import time as _t
+    from fastapi.testclient import TestClient
+    import app.main as main
+    monkeypatch.setattr(config, "ZALO_VERIFY_SIGNATURE", False)
+    st = Store(str(tmp_path / "p.db"))
+    monkeypatch.setattr(main, "store", st)
+    TestClient(main.app).post("/webhook/zalo", json={"event_name": "oa_send_text", "recipient": {"id": "Z5"},
+                                                     "message": {"text": "nhân viên nhắn"}})
+    until = st._db.execute("SELECT paused_until FROM conversations WHERE conv_key='zalo:Z5'").fetchone()[0]
+    assert 3500 < until - _t.time() <= 3600

@@ -149,7 +149,7 @@ async def fb_webhook(request: Request, background: BackgroundTasks,
     for ev in facebook.parse_events(await request.json()):
         if ev["type"] == "staff_reply":
             # Nhân viên đã trả lời tay trong hộp thư Page => bot nhường lại.
-            store.pause(f"fb:{ev['user_id']}")
+            store.pause(f"fb:{ev['user_id']}", config.STAFF_REPLY_PAUSE_HOURS)
         elif store.first_time_seen(ev["event_id"]):
             background.add_task(handle_fb_event, ev)
     return {"ok": True}  # trả 200 ngay, xử lý sau để Facebook không gửi lại
@@ -251,9 +251,9 @@ async def zalo_webhook(request: Request, background: BackgroundTasks,
             if ev["text"] and store.is_bot_sent(ev["text"]):
                 continue  # tin do bot gửi
             # Nhân viên đã nhắn tay cho khách trong Zalo OA => bot nhường lại khách này.
-            store.pause(f"zalo:{ev['user_id']}")
+            store.pause(f"zalo:{ev['user_id']}", config.STAFF_REPLY_PAUSE_HOURS)
             log.info("Zalo: nhân viên đã nhắn khách zalo:%s => bot tạm dừng với khách này %s giờ",
-                     ev["user_id"], config.HANDOFF_PAUSE_HOURS)
+                     ev["user_id"], config.STAFF_REPLY_PAUSE_HOURS)
             continue
         if store.first_time_seen(ev["event_id"]):
             background.add_task(handle_zalo_event, ev)
