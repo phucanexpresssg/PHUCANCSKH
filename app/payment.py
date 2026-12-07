@@ -1,6 +1,7 @@
 """Tin mời thanh toán, do NHÂN VIÊN ĐIỀU HÀNH kích hoạt sau khi đã xác nhận vé.
 
-Bot không bao giờ tự gửi số tài khoản: chỉ đường dẫn /admin/send-payment mới gửi.
+Gửi bởi nhân viên (/admin/send-payment) hoặc bot sau khi đã giữ chỗ và khách xác nhận thông tin vé
+(công cụ send_payment_info). Số tài khoản luôn nằm trong ảnh do hệ thống gửi, AI không tự viết.
 """
 
 from . import config
@@ -9,7 +10,10 @@ IMAGE_PATH = "static/thong_tin_chuyen_khoan.jpg"
 
 
 def image_url() -> str:
-    return f"{config.PUBLIC_BASE_URL.rstrip('/')}/{IMAGE_PATH}"
+    """Đường dẫn công khai ảnh tài khoản (rỗng nếu chưa có địa chỉ công khai)."""
+    from .seatmap import base_url
+    root = base_url()
+    return f"{root}/{IMAGE_PATH}" if root else ""
 
 
 def format_vnd(amount: int) -> str:

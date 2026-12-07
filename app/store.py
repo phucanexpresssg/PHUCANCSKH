@@ -214,6 +214,11 @@ class Store:
                                  "ORDER BY created_at DESC LIMIT 1", (conv_key, reason_code)).fetchone()
         return dict(r) if r else None
 
+    def get_handoff(self, handoff_id: int) -> dict | None:
+        with self._lock:
+            r = self._db.execute("SELECT * FROM handoffs WHERE id=?", (handoff_id,)).fetchone()
+        return dict(r) if r else None
+
     def update_handoff(self, handoff_id: int, summary: str, customer_phone: str | None = None) -> None:
         with self._lock:
             self._db.execute("UPDATE handoffs SET summary=?, customer_phone=COALESCE(?, customer_phone) WHERE id=?",

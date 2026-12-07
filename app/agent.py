@@ -2,6 +2,7 @@
 
 import datetime as dt
 import logging
+import json
 import re
 import threading
 import time
@@ -10,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import anthropic
 
-from . import config, kb, seatmap, vexere
+from . import config, kb, payment, seatmap, vexere
 from .notify import format_handoff, notify_staff
 from .prompt import SYSTEM_PROMPT
 from .store import Store
@@ -192,10 +193,33 @@ HOLD_SEATS_TOOL = {
     },
     "strict": True,
 }
+SEND_PAYMENT_TOOL = {
+    "name": "send_payment_info",
+    "description": (
+        "GỬI KHÁCH THÔNG TIN CHUYỂN KHOẢN (ảnh tài khoản nhà xe + số tiền + nội dung CK). Hệ thống tự gửi, em KHÔNG "
+        "tự viết số tài khoản. CHỈ gọi khi: em đã giữ chỗ (hold_seats HELD), đã gửi khách thông tin vé, và khách "
+        "vừa XÁC NHẬN thông tin vé đúng (ví dụ \"đúng rồi\", \"ok em\", \"chính xác\"). Khách muốn sửa thông tin thì KHÔNG gọi."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "amount": {"type": "integer", "description": "TỔNG tiền khách cần chuyển (VND) = giá vé theo tài liệu × số "
+                                                       "giường đã giữ, ví dụ 2 giường xe thường 330000 => 660000."},
+            "price_note": {"type": "string", "description": "Cách tính ngắn gọn, ví dụ \"2 x 330.000đ (xe thường)\"."},
+        },
+        "required": ["amount", "price_note"],
+        "additionalProperties": False,
+    },
+    "strict": True,
+}
 if vexere.enabled():
     TOOLS.append(CHECK_SEATS_TOOL)
 if vexere.auto_hold_enabled():
     TOOLS.append(HOLD_SEATS_TOOL)
+    TOOLS.append(SEND_PAYMENT_TOOL)
+
+PAY_WAIT_SECONDS = 24 * 3600  # khách xác nhận thông tin vé trong vòng 1 ngày thì bot tự gửi chuyển khoản
+MIN_SEAT_PRICE, MAX_SEAT_PRICE = 150_000, 1_000_000
 
 
 class _Refused(Exception):
@@ -214,6 +238,8 @@ class Agent:
         self._locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
         self.pending_images: dict[str, list[str]] = defaultdict(list)
         self._holds: dict[str, dict] = {}
+        self._no_pause: set[str] = set()  # khách vừa được giữ chỗ: bot chờ khách xác nhận để gửi chuyển khoản
+        self._payment_text: dict[str, str] = {}
 
     def _history_key(self, conv_key: str) -> str:
         return self.HISTORY_PREFIX + conv_key
@@ -223,6 +249,7 @@ class Agent:
         """Trả về câu trả lời cho khách, hoặc None nếu bot đang tạm dừng với khách này."""
         with self._locks[conv_key]:  # mỗi khách xử lý tuần tự, tránh ghi đè lịch sử
             tet_tracked = self.track_tet(conv_key, channel, text)
+            self._no_pause.discard(conv_key)
             if self.store.is_paused(conv_key):
                 return None
             messages = self.store.load_messages(self._history_key(conv_key))
@@ -243,8 +270,12 @@ class Agent:
                 })
                 self.store.pause(conv_key)
                 return MSG_SYSTEM_ERROR
+            pay_text = self._payment_text.pop(conv_key, None)
+            if pay_text:  # tin chuyển khoản do hệ thống soạn, không để AI viết lại số tiền
+                self._replace_last_answer(messages, answer or "", pay_text)
+                answer = pay_text
             # tin dạng danh sách (thông tin vé, lịch chạy) đã gọn => không rút gọn kẻo mất dòng
-            if answer and len(answer) > config.MAX_REPLY_CHARS and answer.count("\n- ") < 3:
+            elif answer and len(answer) > config.MAX_REPLY_CHARS and answer.count("\n- ") < 3:
                 short = self._shorten(answer)
                 if short:
                     log.info("Rút gọn câu trả lời %d -> %d ký tự", len(answer), len(short))
@@ -332,7 +363,7 @@ class Agent:
             results = []
             for block in tool_uses:
                 content, is_error = self._execute(conv_key, channel, block.name, block.input)
-                if not is_error and self._should_pause(block.name, block.input):
+                if not is_error and self._should_pause(block.name, block.input, conv_key):
                     handed_off = True
                 results.append({
                     "type": "tool_result",
@@ -345,11 +376,11 @@ class Agent:
         # Quá số vòng cho phép: không lưu lượt dở dang, chuyển người thật.
         raise _Refused("quá số vòng gọi công cụ")
 
-    @staticmethod
-    def _should_pause(name: str, args: dict) -> bool:
+    def _should_pause(self, name: str, args: dict, conv_key: str = "") -> bool:
         """Sau công cụ này bot có tạm dừng để nhân viên xử lý không."""
         if name == "submit_booking_request":
-            return True
+            # bot đã giữ chỗ => chưa dừng, chờ khách xác nhận thông tin vé để gửi chuyển khoản
+            return conv_key not in self._no_pause
         return name == "handoff_to_human" and args.get("reason_code") not in NO_PAUSE_REASONS
 
     def _execute(self, conv_key: str, channel: str, name: str, args: dict) -> tuple[str, bool]:
@@ -366,6 +397,11 @@ class Agent:
                     "customer_phone": args.get("customer_phone", ""),
                     "summary": (f"🎫 {hold['text']}. " if hold else "") + booking_summary(args),
                 }, details=details)
+                if hold:
+                    self._await_payment(conv_key, hid, hold)
+                    return (f"OK: đã gửi phiếu #{hid} lên trang điều hành. Giờ GỬI KHÁCH THÔNG TIN VÉ đúng mẫu ở kết quả "
+                            "hold_seats, dòng cuối hỏi khách kiểm tra lại. Khi khách xác nhận đúng thì gọi "
+                            "send_payment_info."), False
                 return (
                     f"OK: đã gửi phiếu đặt vé #{hid} cho điều hành. Báo khách: điều hành sẽ kiểm tra giường trống, "
                     "xác nhận chỗ và gửi thông tin thanh toán; vé CHƯA được xác nhận cho tới lúc đó."
@@ -374,6 +410,8 @@ class Agent:
                 return self._check_seats(conv_key, args), False
             if name == "hold_seats":
                 return self._hold_seats(conv_key, channel, args), False
+            if name == "send_payment_info":
+                return self._send_payment(conv_key, args), False
             if name == "query_knowledge_base":
                 return kb.query(args["category"], args["question"]), False
             if name == "handoff_to_human":
@@ -427,7 +465,8 @@ class Agent:
                     f"\"ĐÃ GIỮ: {', '.join(held)}\"), rồi GỬI KHÁCH THÔNG TIN VÉ đúng mẫu (mỗi dòng 1 ý, có dòng trống):\n"
                     "Dạ em đã giữ chỗ cho anh/chị ạ.\n\n- Tuyến: <đi> → <đến>\n- Ngày đi: <dd/mm/yyyy>, chuyến <giờ>\n"
                     f"- Giường: {', '.join(held)}\n- Điểm đón: <điểm đón>\n- Hành khách: <HỌ TÊN> – <SĐT>\n"
-                    "- Giá vé: <giá theo tài liệu> (chưa thanh toán)\n\nNhân viên sẽ gửi thông tin thanh toán cho anh/chị ngay ạ.\n"
+                    "- Giá vé: <giá theo tài liệu> (chưa thanh toán)\n\nAnh/chị kiểm tra lại giúp em, đúng thông tin thì em gửi thông tin chuyển khoản ạ.\n"
+                    "Khách xác nhận đúng thì gọi send_payment_info.\n"
                     "KHÔNG nói vé đã xác nhận/đã thanh toán.")
         if held:
             return (f"PARTIAL: giữ được {', '.join(held)}, KHÔNG giữ được: {'; '.join(errors)}. Gọi submit_booking_request "
@@ -449,10 +488,44 @@ class Agent:
                    "customer_phone": a["customer_phone"], "route": a["route"], "travel_date": a["travel_date"],
                    "departure_time": a["departure_time"], "pickup_point": a.get("pickup_point", ""),
                    "rooms": ", ".join(a["seats"]), "vexere_hold": hold["text"], "vexere": hold["target"]}
-        self._handoff(conv_key, hold["channel"], {
+        hid = self._handoff(conv_key, hold["channel"], {
             "reason_code": "SEAT_HOLD", "priority": "HIGH", "customer_phone": a["customer_phone"],
-            "summary": f"🎫 {hold['text']}. Bot chưa gửi phiếu đặt vé, nhân viên liên hệ khách và gửi thanh toán."},
+            "summary": f"🎫 {hold['text']}. Bot chờ khách xác nhận thông tin vé rồi tự gửi chuyển khoản."},
             details=details)
+        self._await_payment(conv_key, hid, hold)
+
+    def _await_payment(self, conv_key: str, hid: int, hold: dict) -> None:
+        """Ghi nhớ: khách đã được giữ chỗ, chờ khách xác nhận thông tin vé để gửi thông tin chuyển khoản."""
+        self._no_pause.add(conv_key)
+        self.store.set_kv(f"await_pay:{conv_key}", json.dumps(
+            {"hid": hid, "seats": hold["target"]["seats"], "ts": time.time()}, ensure_ascii=False))
+
+    def _send_payment(self, conv_key: str, args: dict) -> str:
+        key = f"await_pay:{conv_key}"
+        try:
+            wait = json.loads(self.store.get_kv(key) or "null")
+        except ValueError:
+            wait = None
+        if not wait or time.time() - wait.get("ts", 0) > PAY_WAIT_SECONDS:
+            return ("NOT_SENT: khách chưa được giữ chỗ (hoặc đã quá 1 ngày). KHÔNG gửi số tài khoản; "
+                    "nói khách điều hành sẽ gửi thông tin thanh toán.")
+        seats = max(1, len(wait.get("seats") or []))
+        amount = int(args.get("amount") or 0)
+        url = payment.image_url()
+        if amount % 1000 or not MIN_SEAT_PRICE * seats <= amount <= MAX_SEAT_PRICE * seats * 2 or not url:
+            log.warning("Không tự gửi chuyển khoản cho %s: số tiền %s, ảnh %r", conv_key, amount, url)
+            return ("NOT_SENT: số tiền không hợp lệ hoặc chưa cấu hình ảnh tài khoản. Gọi handoff_to_human "
+                    "(BOOKING_REQUEST) để điều hành gửi thanh toán; nói khách điều hành sẽ gửi ngay.")
+        self.pending_images[conv_key].append(url)
+        self._payment_text[conv_key] = payment.build_message(amount)
+        self.store.set_kv(key, "")
+        old = self.store.get_handoff(wait["hid"])
+        note = f"💳 Bot đã gửi khách thông tin chuyển khoản {payment.format_vnd(amount)} ({args.get('price_note', '')}) – chờ ảnh CK."
+        if old:
+            self.store.update_handoff(wait["hid"], f"{old['summary']} | {note}"[:1500])
+        notify_staff(f"#{wait['hid']} {conv_key}: {note}")
+        return ("SENT: hệ thống ĐÃ TỰ GỬI khách ảnh tài khoản và tin hướng dẫn chuyển khoản. "
+                "Em không cần viết gì thêm (không lặp lại số tài khoản/số tiền).")
 
     def pop_images(self, conv_key: str) -> list[str]:
         """Ảnh cần gửi khách trước câu trả lời (sơ đồ giường)."""

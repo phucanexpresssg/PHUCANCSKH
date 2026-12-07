@@ -91,7 +91,7 @@ class OpenAIAgent(Agent):
                     content, is_error = "KB_ERROR: tham số công cụ không hợp lệ (JSON lỗi).", True
                 else:
                     content, is_error = self._execute(conv_key, channel, tc.function.name, args)
-                    if not is_error and self._should_pause(tc.function.name, args):
+                    if not is_error and self._should_pause(tc.function.name, args, conv_key):
                         handed_off = True
                 messages.append({"role": "tool", "tool_call_id": tc.id, "content": content})
 

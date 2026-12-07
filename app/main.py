@@ -450,8 +450,8 @@ def admin_send_payment(conv_key: str, req: PaymentRequest, x_admin_token: str | 
     _check_admin(x_admin_token)
     if req.amount <= 0:
         raise HTTPException(400, "số tiền không hợp lệ")
-    if not config.PUBLIC_BASE_URL:
-        raise HTTPException(500, "chưa cấu hình PUBLIC_BASE_URL")
+    if not payment.image_url():
+        raise HTTPException(500, "chưa cấu hình PUBLIC_BASE_URL (hoặc NGROK_DOMAIN)")
     channel, _, user_id = conv_key.partition(":")
     text = payment.build_message(req.amount)
     if channel == "fb":

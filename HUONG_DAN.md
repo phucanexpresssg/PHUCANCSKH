@@ -160,7 +160,7 @@ curl -X POST -H "X-Admin-Token: <ADMIN_TOKEN>" https://<ten-mien>/admin/resume/z
 curl -X POST -H "X-Admin-Token: <ADMIN_TOKEN>" -H "Content-Type: application/json" -d '{"amount": 660000}' https://<ten-mien>/admin/send-payment/zalo:456
 ```
 
-Bot không bao giờ tự gửi số tài khoản; chỉ lệnh này mới gửi. Muốn đổi ảnh tài khoản, thay file `static/thong_tin_chuyen_khoan.jpg`.
+Ngoài lệnh này, bot tự gửi ảnh tài khoản + số tiền khi bot đã giữ chỗ trên Vexere và khách xác nhận thông tin vé đúng (bật VEXERE_AUTO_HOLD=1). Thẻ "Bot đã giữ chỗ" trên /admin ghi "💳 Bot đã gửi khách thông tin chuyển khoản ..." để nhân viên đối chiếu. Muốn đổi ảnh tài khoản, thay file `static/thong_tin_chuyen_khoan.jpg`.
 
 - Khách gửi ảnh chuyển khoản: nhóm Telegram nhận tin "🧾 Khách ... vừa gửi HÌNH ẢNH". Điều hành kiểm tra tiền đã vào tài khoản, xác nhận vé trên Vexere, rồi gửi khách tin "thanh toán thành công" kèm chính sách vé:
 

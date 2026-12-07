@@ -1307,6 +1307,51 @@ def test_hold_then_submit_makes_one_admin_card(store, monkeypatch):
     assert cards[0]["details"]["vexere_hold"].startswith("ĐÃ GIỮ B5") and cards[0]["details"]["vehicle_type"] == "Xe 32 giường"
 
 
+def test_hold_then_customer_confirms_then_bot_sends_payment(store, monkeypatch):
+    from app import vexere
+    import app.agent as agent_mod
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a: (["A7", "B5"], []))
+    monkeypatch.setattr(agent_mod, "notify_staff", lambda t: None)
+    monkeypatch.setattr(config, "PUBLIC_BASE_URL", "https://bot.example")
+    hold_args = {"route": "Sài Gòn - Nha Trang", "travel_date": "08/12/2026", "departure_time": "20:00",
+                 "seats": ["A7", "B5"], "customer_name": "An", "customer_phone": "0901234567", "birth_year": "1990",
+                 "pickup_point": "VP Q1"}
+    booking = {"customer_name": "An", "birth_year": "1990", "customer_phone": "0901234567", "route": "Sài Gòn → Nha Trang",
+               "travel_date": "08/12/2026", "departure_time": "20h00", "vehicle_type": "Xe 32 giường", "rooms": "A7, B5",
+               "adults": "2", "children": "", "pickup_point": "VP Q1"}
+    client = FakeClient([
+        tool("hold_seats", hold_args, "t1"), tool("submit_booking_request", booking, "t2"),
+        text("Dạ em đã giữ chỗ cho anh/chị ạ.\n\n- Giường: A7, B5\n\nAnh/chị kiểm tra lại giúp em, đúng thông tin "
+             "thì em gửi thông tin chuyển khoản ạ."),
+        # khách bảo sai số tiền => chặn
+        tool("send_payment_info", {"amount": 5000, "price_note": "?"}, "t3"), text("Dạ điều hành sẽ gửi ạ."),
+        tool("send_payment_info", {"amount": 660000, "price_note": "2 x 330.000đ"}, "t4"), text("Dạ đây ạ."),
+        tool("send_payment_info", {"amount": 660000, "price_note": "2 x 330.000đ"}, "t5"), text("Dạ."),
+    ])
+    agent = Agent(store, client)
+    assert "kiểm tra lại" in agent.reply("zalo:P1", "zalo", "Nguyễn An 1990 0901234567")
+    assert not store.is_paused("zalo:P1")  # đã giữ chỗ => bot chưa dừng, chờ khách xác nhận
+    assert store.list_handoffs()[0]["reason_code"] == "SEAT_HOLD"
+    assert agent.reply("zalo:P1", "zalo", "đúng rồi") == "Dạ điều hành sẽ gửi ạ."  # số tiền vô lý => không gửi
+    assert "NOT_SENT" in str(client.calls[-1][-1]) and not agent.pop_images("zalo:P1")
+    out = agent.reply("zalo:P1", "zalo", "đúng rồi em")
+    assert "660.000đ" in out and "SỐ ĐIỆN THOẠI ĐẶT VÉ" in out  # tin chuyển khoản do hệ thống soạn
+    assert agent.pop_images("zalo:P1") == ["https://bot.example/static/thong_tin_chuyen_khoan.jpg"]
+    assert "Bot đã gửi khách thông tin chuyển khoản 660.000đ" in [h for h in store.list_handoffs()
+                                                                         if h["reason_code"] == "SEAT_HOLD"][0]["summary"]
+    assert agent.reply("zalo:P1", "zalo", "ok") == "Dạ."  # gửi rồi thì không gửi lần 2
+    assert not agent.pop_images("zalo:P1")
+
+
+def test_submit_without_hold_still_pauses(store):
+    booking = {"customer_name": "An", "birth_year": "1990", "customer_phone": "0901234567", "route": "Sài Gòn → Nha Trang",
+               "travel_date": "08/12/2026", "departure_time": "20h00", "vehicle_type": "Xe 32 giường", "rooms": "",
+               "adults": "1", "children": "", "pickup_point": "VP Q1"}
+    Agent(store, FakeClient([tool("submit_booking_request", booking), text("Dạ điều hành sẽ gửi ạ.")])).reply(
+        "zalo:P2", "zalo", "đặt vé")
+    assert store.is_paused("zalo:P2")
+
+
 def test_image_alert_goes_to_admin_once(monkeypatch, tmp_path):
     import app.main as main
     monkeypatch.setattr(main, "store", Store(str(tmp_path / "img.db")))
