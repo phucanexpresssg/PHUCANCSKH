@@ -305,14 +305,14 @@ class _Worker:
         Không có hộp (B giữ chỗ ngay) thì thôi. Lỗi thì đóng hộp, để bước U lo phần thông tin."""
         popup = page.locator("#update-popup")
         try:
-            popup.wait_for(state="visible", timeout=6000)
+            popup.wait_for(state="visible", timeout=3000)
         except Exception:
-            return
+            return  # Vexere giữ chỗ ngay khi bấm B (ô giường hiện "B: <tài khoản>"), không có hộp
         try:
             picked = popup.locator("#seat-no").inner_text(timeout=5000).replace("\n", " ")
             if seat.upper() not in picked.upper().split():
                 raise VexereError(f"Hộp giữ chỗ chọn nhầm giường ({picked}).")
-            popup.locator("button.btn-update").click()
+            self._click_update(popup)
             try:
                 popup.wait_for(state="hidden", timeout=6000)
                 return
@@ -320,7 +320,7 @@ class _Worker:
                 pass
             log.info("Hộp B chưa đóng, điền thông tin rồi bấm lại")
             self._fill_customer(page, popup, info)
-            popup.locator("button.btn-update").click()
+            self._click_update(popup)
             popup.wait_for(state="hidden", timeout=15000)
         except VexereError:
             self._close_popup(page)
@@ -328,6 +328,43 @@ class _Worker:
         except Exception as e:
             log.warning("Hộp B giường %s lỗi: %s -> đóng, sang bước U", seat, e)
             self._close_popup(page)
+
+    @staticmethod
+    def _click_update(popup) -> None:
+        """Chỉ bấm đúng nút "Cập nhật" (hộp vé còn có Hủy vé, In vé, QR thanh toán... tuyệt đối không bấm)."""
+        btn = popup.locator("button.btn-update", has_text="Cập nhật")
+        if not btn.count():
+            btn = popup.locator("button", has_text=re.compile(r"^\s*Cập nhật\s*$"))
+        if btn.count() != 1:
+            raise VexereError("Không tìm thấy đúng 1 nút Cập nhật trong hộp vé.")
+        text = btn.inner_text().strip().lower()
+        if any(w in text for w in ("hủy", "huỷ", "in vé", "qr", "xóa", "xoá")):
+            raise VexereError(f"Nút bấm không phải Cập nhật ({text}).")
+        btn.click()
+
+    @staticmethod
+    def _fill_pickup(page, popup, pickup: str) -> None:
+        """Điền ô "Đón" (tìm theo nhãn chữ "Đón" trong hộp vé). Không tìm thấy thì bỏ qua (đã có trong ghi chú)."""
+        if not pickup:
+            return
+        try:
+            ok = popup.evaluate("""(root, v) => {
+              const lab = [...root.querySelectorAll('label, td, div, span')]
+                .find(e => e.children.length === 0 && e.textContent.trim().replace(/[*:]/g, '').trim() === 'Đón');
+              if (!lab) return false;
+              let box = lab.parentElement, inp = null;
+              for (let i = 0; i < 3 && box && !inp; i++, box = box.parentElement)
+                inp = [...box.querySelectorAll('input[type=text], input:not([type])')]
+                  .find(x => !x.readOnly && !x.disabled && x.offsetParent && x.compareDocumentPosition(lab) & 2);
+              if (!inp || inp.value.trim()) return !!inp;
+              inp.focus(); inp.value = v;
+              ['input', 'change', 'blur'].forEach(t => inp.dispatchEvent(new Event(t, {bubbles: true})));
+              return true;
+            }""", pickup)
+            if not ok:
+                log.info("Không thấy ô Đón trong hộp vé, điểm đón chỉ ghi ở ghi chú")
+        except Exception as e:
+            log.info("Không điền được ô Đón: %s", e)
 
     @staticmethod
     def _close_popup(page) -> None:
@@ -369,6 +406,7 @@ class _Worker:
                 self._type(page, popup.locator('input[name="CustomerBirthday"]').first, info["birth_year"])
             except Exception:
                 log.warning("Không điền được năm sinh")
+        self._fill_pickup(page, popup, info.get("pickup", ""))
         note = popup.locator('textarea[name="Note"]').first
         old = note.input_value().strip()
         note.fill(f"{old} {info['note']}".strip()[:250] if old and info["note"] not in old else info["note"][:250])
@@ -402,13 +440,16 @@ class _Worker:
                 who = (li.inner_text(timeout=2000) + " " + popup.inner_text(timeout=2000)).lower()
             except Exception:
                 who = ""
-            by_bot = bool(BOT_USER) and BOT_USER in who
+            m = re.search(r"\bb:\s*([\w.@-]+)", who)  # ô giường ghi "B: <tài khoản đã bấm B>"
+            by_bot = bool(m) and m.group(1) == BOT_USER
+            if m and not by_bot and not got and not allow_blank:
+                log.info("Giường %s do %s giữ (không phải bot), không sửa", seat, m.group(1))
             mine = (got and got[-9:] == info["phone"][-9:]) or (
                 not got and (allow_blank or by_bot or "BOT giữ chỗ" in note))
             if not mine:
                 return False
             self._fill_customer(page, popup, info)
-            popup.locator("button.btn-update").click()
+            self._click_update(popup)
             popup.wait_for(state="hidden", timeout=15000)
             saved = True
         finally:
@@ -437,7 +478,7 @@ class _Worker:
             if missing and fix:
                 log.warning("Vé chưa có %s, điền lại", missing)
                 self._fill_customer(page, popup, info)
-                popup.locator("button.btn-update").click()
+                self._click_update(popup)
                 popup.wait_for(state="hidden", timeout=15000)
                 saved = True
             return missing
@@ -478,7 +519,7 @@ class _Worker:
                 opened = False
                 return f"OK: vé giường {seat} đã có ghi chú {text}."
             box.fill(f"{old} {text}".strip()[:250])
-            popup.locator("button.btn-update").click()
+            self._click_update(popup)
             popup.wait_for(state="hidden", timeout=15000)
             opened = False
         finally:
@@ -534,7 +575,7 @@ def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, ph
         extra = "; ".join(f"{p['name'].strip().upper()} ({p.get('birth_year', '')})".replace(" ()", "")
                           for p in group[1:])
         info = {"phone": phone, "name": first["name"].strip().upper(),
-                "birth_year": (first.get("birth_year") or "").strip(),
+                "birth_year": (first.get("birth_year") or "").strip(), "pickup": (pickup or "").strip()[:120],
                 "note": (note + (f" - Phòng đôi, người 2: {extra}" if extra else ""))[:250]}
         try:
             _worker.hold(route, date, hour, seat, info)
