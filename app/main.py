@@ -228,6 +228,7 @@ def collect_burst(conv: str, text: str) -> str | None:
 
 
 RECEIPT_ACK = "Dạ em đã nhận ảnh chuyển khoản của anh/chị. Bên em kiểm tra và xác nhận vé ngay ạ."
+IMAGE_ACK = "Dạ em đã nhận ảnh, nhân viên bên em kiểm tra ngay ạ."
 
 
 def handle_receipt(conv_key: str, channel: str, image_url: str, send) -> bool:
@@ -237,6 +238,15 @@ def handle_receipt(conv_key: str, channel: str, image_url: str, send) -> bool:
     info = receipt.read_receipt(image_url)
     if not info:
         return False
+    if info.get("unreadable"):
+        # Không đọc được ảnh (lỗi tải/AI): có thể là chuyển khoản => an toàn nhất là dừng bot, nhờ nhân viên xem.
+        data = {"reason_code": "PAYMENT_PROOF", "priority": "HIGH",
+                "summary": "Khách gửi ẢNH nhưng bot không đọc được (có thể là ảnh chuyển khoản). Nhân viên mở Zalo/Facebook xem ảnh."}
+        hid = store.add_handoff(conv_key, channel, data)
+        notify_staff(format_handoff(hid, conv_key, channel, data))
+        store.pause(conv_key)
+        send(IMAGE_ACK)
+        return True
     summary = "Khách gửi ảnh chuyển khoản" + (f" {info['amount']}" if info["amount"] else "") + \
         (f" lúc {info['time']} {info['date']}".rstrip() if info["time"] or info["date"] else "") + \
         ". KIỂM TRA TIỀN ĐÃ VÀO TÀI KHOẢN trước khi xác nhận vé."

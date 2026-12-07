@@ -94,18 +94,23 @@ def _ask_openai(data: bytes, mime: str) -> str:
     return resp.choices[0].message.content or ""
 
 
+UNREADABLE = {"unreadable": True}
+
+
 def read_receipt(url: str) -> dict | None:
-    """Trả về thông tin đọc được nếu là ảnh chuyển khoản, ngược lại None."""
+    """Ảnh chuyển khoản => thông tin đọc được; không phải => None; không đọc được ảnh => UNREADABLE."""
     got = download(url)
     if not got:
-        return None
+        return UNREADABLE
     try:
         raw = _ask_openai(*got) if config.PROVIDER == "openai" else _ask_claude(*got)
     except Exception:
         log.exception("Không đọc được ảnh chuyển khoản")
-        return None
+        return UNREADABLE
     info = _parse_json(raw)
-    if not info or not info.get("is_receipt"):
+    if not info:
+        return UNREADABLE
+    if not info.get("is_receipt"):
         return None
     keys = ("amount", "time", "date", "content", "receiver", "receiver_account", "receiver_bank", "bank")
     info = {k: str(info.get(k) or "").strip() for k in keys}

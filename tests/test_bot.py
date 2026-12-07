@@ -1156,3 +1156,22 @@ def test_tet_entry_survives_staff_done_on_other_request(store):
     store.resume("zalo:T3")
     assert [h["reason_code"] for h in store.list_handoffs()] == ["TET_CALLBACK"]
     assert not store.has_pending("zalo:T3")
+
+
+def test_unreadable_image_pauses_and_alerts(monkeypatch, tmp_path):
+    import app.main as main
+    from app import receipt
+    monkeypatch.setattr(receipt, "download", lambda url: None)
+    assert receipt.read_receipt("https://x/c.jpg") == receipt.UNREADABLE
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "u.db")))
+    monkeypatch.setattr(main, "_agent", Agent(main.store, FakeClient([])))
+    alerts, sent = [], []
+    monkeypatch.setattr(main, "notify_staff", lambda t: alerts.append(t))
+    monkeypatch.setattr(main.zalo_client, "send_text", lambda u, t: sent.append(t))
+    ev = zalo.parse_events({"event_name": "user_send_image", "sender": {"id": "Z9"},
+                            "message": {"msg_id": "i9", "attachments": [{"payload": {"url": "https://x/c.jpg"}}]}})[0]
+    main.handle_zalo_event(ev)
+    assert sent == [main.IMAGE_ACK] and alerts
+    h = main.store.list_handoffs()[0]
+    assert h["reason_code"] == "PAYMENT_PROOF" and "không đọc được" in h["summary"]
+    assert main.store.is_paused("zalo:Z9")
