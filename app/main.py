@@ -187,6 +187,7 @@ def handle_fb_event(ev: dict) -> None:
             if answer:
                 facebook.send_message(ev["user_id"], answer, page_id=page)
                 log.info("Facebook: ĐÃ TRẢ LỜI %s", conv)
+                send_images(conv, lambda url: facebook.send_image(ev["user_id"], url, page_id=page), after=True)
             else:
                 log.info("Facebook: KHÔNG trả lời %s vì khách đang được nhường cho nhân viên "
                          "(vào /admin bấm 'Đã xử lý').", conv)
@@ -348,9 +349,11 @@ def _payment_timer() -> None:
 threading.Thread(target=_payment_timer, daemon=True, name="payment-timer").start()
 
 
-def send_images(conv_key: str, send) -> None:
-    """Gửi ảnh bot đã chuẩn bị (sơ đồ giường) trước câu trả lời; lỗi gửi ảnh không chặn tin chữ."""
-    for url in get_agent().pop_images(conv_key):
+def send_images(conv_key: str, send, after: bool = False) -> None:
+    """Gửi ảnh bot đã chuẩn bị: sơ đồ giường/tài khoản (trước câu trả lời) hoặc ảnh thông tin vé (after=True,
+    sau câu trả lời). Lỗi gửi ảnh không chặn tin chữ."""
+    agent = get_agent()
+    for url in (agent.pop_after_images(conv_key) if after else agent.pop_images(conv_key)):
         try:
             send(url)
         except Exception:
@@ -438,6 +441,7 @@ def handle_zalo_event(ev: dict) -> None:
         if answer:
             zalo_client.send_text(ev["user_id"], answer)
             log.info("Zalo: ĐÃ TRẢ LỜI %s", conv)
+            send_images(conv, lambda url: zalo_client.send_image(ev["user_id"], url), after=True)
         else:
             log.info("Zalo: KHÔNG trả lời %s vì khách đang được nhường cho nhân viên. "
                      "Vào /admin bấm 'Đã xử lý' để bot trả lời lại khách này.", conv)

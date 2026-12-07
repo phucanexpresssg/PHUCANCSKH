@@ -243,8 +243,10 @@ class Agent:
         self.store = store
         self.client = client or anthropic.Anthropic()
         self._locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
-        self.pending_images: dict[str, list[str]] = defaultdict(list)
+        self.pending_images: dict[str, list[str]] = defaultdict(list)  # gửi trước tin trả lời (sơ đồ giường, TK)
+        self.pending_after: dict[str, list[str]] = defaultdict(list)   # gửi sau tin trả lời (ảnh thông tin vé)
         self._holds: dict[str, dict] = {}
+        self._hold_nudged: set[str] = set()
         self._no_pause: set[str] = set()  # khách vừa được bot đặt vé: không dừng bot, chờ khách xác nhận
         self._payment_text: dict[str, str] = {}
 
@@ -257,6 +259,7 @@ class Agent:
         with self._locks[conv_key]:  # mỗi khách xử lý tuần tự, tránh ghi đè lịch sử
             tet_tracked = self.track_tet(conv_key, channel, text)
             self._no_pause.discard(conv_key)
+            self._hold_nudged.discard(conv_key)
             if self.store.is_paused(conv_key):
                 return None
             messages = self.store.load_messages(self._history_key(conv_key))
@@ -398,6 +401,12 @@ class Agent:
         try:
             if name == "submit_booking_request":
                 hold = self._holds.get(conv_key)
+                if (not hold and vexere.auto_hold_enabled() and vexere.SEAT_RE.search(args.get("rooms") or "")
+                        and conv_key not in self._hold_nudged):
+                    # đang bật tự đặt vé mà AI lại gửi phiếu cho điều hành => nhắc đặt trên hệ thống trước (1 lần/lượt)
+                    self._hold_nudged.add(conv_key)
+                    return ("CALL_HOLD_FIRST: đang bật tự đặt vé. KHÔNG gửi phiếu điều hành; gọi hold_seats với giường "
+                            "khách đã chọn (đủ tên, năm sinh, SĐT, điểm đón, giá) để tự đặt trên hệ thống."), True
                 if hold:  # bot đã tự đặt vé: chỉ lưu thêm thông tin, chưa báo điều hành (báo khi khách gửi ảnh CK)
                     hold["booking"] = dict(args)
                     return ("OK: đã lưu (KHÔNG cần gửi điều hành). GỬI KHÁCH THÔNG TIN VÉ đúng mẫu ở kết quả "
@@ -473,16 +482,20 @@ class Agent:
         if held:
             self._no_pause.add(conv_key)
             if self._send_ticket_card(conv_key, args, held):
-                info_tmpl = ("ẢNH THÔNG TIN VÉ (SĐT, họ tên, chuyến, giường, giá) đã được TỰ GỬI cho khách. KHÔNG chép lại "
-                             "thông tin vé; chỉ trả lời đúng 1 tin:\n\"Dạ em đã đặt vé cho anh/chị ạ. Anh/chị kiểm tra lại "
-                             "thông tin trên vé giúp em, đúng thì em gửi thông tin chuyển khoản ạ.\"\n"
+                info_tmpl = ("ẢNH THÔNG TIN VÉ (SĐT, họ tên, chuyến, giường, giá) sẽ được TỰ GỬI NGAY SAU tin trả lời. "
+                             "KHÔNG chép lại thông tin vé. Trả lời đúng 1 tin theo mẫu (có dòng trống):\n"
+                             "\"Dạ khu <khu vực khách nói> anh/chị ra đón ở <điểm đón> ạ.\n\n"
+                             "Dạ em xác nhận đặt vé cho anh/chị, thông tin vé em gửi ngay bên dưới. Anh/chị kiểm tra giúp em, "
+                             "đúng thông tin thì em gửi thông tin chuyển khoản ạ.\"\n"
+                             "(Bỏ dòng điểm đón nếu đã báo điểm đón cho khách ở tin trước.)\n"
                              "KHÔNG gọi submit_booking_request, KHÔNG nói đã thanh toán. Khách xác nhận thì gọi "
                              "send_payment_info; khách im 5 phút thì hệ thống tự gửi thanh toán.")
                 return (f"HELD: đã đặt (giữ chỗ) giường {', '.join(held)} trên hệ thống. " + info_tmpl if not errors else
                         f"PARTIAL: giữ được {', '.join(held)}, KHÔNG giữ được: {'; '.join(errors)}. "
                         + self._partial_card(conv_key, channel, args, held, errors) + info_tmpl)
-        info_tmpl = ("GỬI KHÁCH THÔNG TIN VÉ đúng mẫu (mỗi dòng 1 ý, có dòng trống):\n"
-                     "Dạ em đã đặt vé cho anh/chị ạ.\n\n- Tuyến: <đi> → <đến>\n- Ngày đi: <dd/mm/yyyy>, chuyến <giờ>\n"
+        info_tmpl = ("GỬI KHÁCH THÔNG TIN VÉ đúng mẫu (mỗi dòng 1 ý, có dòng trống; nếu chưa báo điểm đón thì mở đầu "
+                     "bằng \"Dạ khu <khu vực> anh/chị ra đón ở <điểm đón> ạ.\" + dòng trống):\n"
+                     "Dạ em xác nhận đặt vé cho anh/chị ạ.\n\n- Tuyến: <đi> → <đến>\n- Ngày đi: <dd/mm/yyyy>, chuyến <giờ>\n"
                      f"- Giường: {', '.join(held)}\n- Điểm đón: <điểm đón>\n- Hành khách: <HỌ TÊN> – <SĐT>\n"
                      f"- Giá vé: {args.get('ticket_price') or '<giá>'}\n\n"
                      "Anh/chị kiểm tra lại giúp em, thông tin đúng thì em gửi thông tin chuyển khoản ạ.\n"
@@ -521,7 +534,7 @@ class Agent:
         except Exception:
             log.exception("Không vẽ được ảnh thông tin vé")
             return False
-        self.pending_images[conv_key].append(path)
+        self.pending_after[conv_key].append(path)  # ảnh vé gửi SAU câu "Dạ em xác nhận đặt vé..."
         return True
 
     def _flush_hold(self, conv_key: str) -> None:
@@ -587,6 +600,10 @@ class Agent:
     def note_sent(self, conv_key: str, text: str) -> None:
         """Tin hệ thống tự gửi ngoài lượt trả lời (thanh toán) => báo cho bot biết ở lượt sau."""
         self.store.set_kv(f"botnote:{conv_key}", text[:300])
+
+    def pop_after_images(self, conv_key: str) -> list[str]:
+        """Ảnh gửi sau câu trả lời (ảnh thông tin vé)."""
+        return self.pending_after.pop(conv_key, [])
 
     def pop_images(self, conv_key: str) -> list[str]:
         """Ảnh cần gửi khách trước câu trả lời (sơ đồ giường)."""

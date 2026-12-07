@@ -1440,7 +1440,8 @@ def _booked(store, monkeypatch, conv, extra=()):
                          *extra])
     agent = Agent(store, client)
     out = agent.reply(conv, "zalo", "Nguyễn An 1990 0901234567")
-    agent.ticket_imgs = agent.pop_images(conv)  # ảnh thông tin vé gửi trước tin chữ
+    agent.ticket_imgs = agent.pop_after_images(conv)  # ảnh thông tin vé gửi SAU tin chữ
+    assert not agent.pop_images(conv)
     return agent, client, out
 
 
@@ -1450,6 +1451,9 @@ def test_bot_books_and_sends_ticket_without_admin_card(store, monkeypatch):
     assert not store.list_handoffs()  # chưa đẩy điều hành
     sent = json.dumps(client.calls[1], ensure_ascii=False)
     assert "KHÔNG gọi submit_booking_request" in sent and "ẢNH THÔNG TIN VÉ" in sent
+    assert "Dạ em xác nhận đặt vé" in sent and "ra đón ở <điểm đón>" in sent
+    from app.prompt import SYSTEM_PROMPT as p
+    assert "không bao giờ bỏ qua câu báo điểm đón" in p
     assert len(agent.ticket_imgs) == 1 and open(agent.ticket_imgs[0], "rb").read()[:4] == b"\x89PNG"
 
 
@@ -1558,3 +1562,24 @@ def test_pay_at_office_trusted_vs_not(store, monkeypatch):
     ch.set_manual(store, "0911111111", 4, 0)  # nhân viên ghi tay => ưu tiên
     assert agent._check_customer("zalo:C3", "zalo", "0911111111").startswith("TRUSTED")
     assert agent._check_customer("zalo:C4", "zalo", "123").startswith("NEED_PHONE")
+
+
+def test_submit_redirected_to_hold_when_auto_booking_on(store, monkeypatch):
+    from app import vexere
+    monkeypatch.setattr(vexere, "auto_hold_enabled", lambda: True)
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a: (["A2", "A4"], []))
+    booking = {"customer_name": "An", "birth_year": "2005", "customer_phone": "0901234567", "route": "Sài Gòn → Nha Trang",
+               "travel_date": "08/12/2026", "departure_time": "20h00", "vehicle_type": "Xe 32 giường", "rooms": "A2, A4",
+               "adults": "2", "children": "", "pickup_point": "Cây xăng PVOIL số 6"}
+    args = dict(HOLD_ARGS, seats=["A2", "A4"], pickup_point="Cây xăng PVOIL số 6")
+    client = FakeClient([tool("submit_booking_request", booking, "s1"), tool("hold_seats", args, "h1"),
+                         text("Dạ khu Thủ Đức anh/chị ra đón ở Cây xăng PVOIL số 6 ạ.\n\nDạ em xác nhận đặt vé ...")])
+    import tempfile
+    from pathlib import Path
+    from app import seatmap
+    monkeypatch.setattr(seatmap, "DIR", Path(tempfile.mkdtemp()))
+    agent = Agent(store, client)
+    out = agent.reply("zalo:N1", "zalo", "Thủ đức")
+    assert "CALL_HOLD_FIRST" in json.dumps(client.calls[1], ensure_ascii=False)
+    assert "Cây xăng PVOIL số 6" in out and not store.list_handoffs() and not store.is_paused("zalo:N1")
+    assert len(agent.pop_after_images("zalo:N1")) == 1
