@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import json
+import time
 from dataclasses import dataclass, field
 
 import pytest
@@ -1322,3 +1323,48 @@ def test_20h_thu_duc_pickup_at_gas_station():
     assert "kể cả chuyến 20h00 đi Quốc lộ 1A" in out
     from app.prompt import SYSTEM_PROMPT as p
     assert "Khách Thủ Đức (mọi chuyến, kể cả 20h00) ra Cây xăng PVOIL số 6" in p
+
+
+def test_confirm_paid_writes_note_to_vexere(monkeypatch, tmp_path):
+    import threading as th
+    import app.main as main
+    from app import vexere
+    from fastapi.testclient import TestClient
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "n.db")))
+    monkeypatch.setattr(config, "ADMIN_TOKEN", "t")
+    monkeypatch.setattr(main.zalo_client, "send_text", lambda u, t: None)
+    monkeypatch.setattr(main, "notify_staff", lambda t: None)
+    monkeypatch.setattr(vexere, "enabled", lambda: True)
+    details = {"customer_phone": "0901234567", "route": "Sài Gòn → Nha Trang", "vehicle_type": "Xe 32 giường",
+               "travel_date": "08/12/2026", "departure_time": "20h00", "rooms": "2 giường: A7, B5",
+               "vexere": {"route": "Sài Gòn - Nha Trang", "date": "08/12/2026", "hour": "20:00", "seats": ["A7", "B5"]}}
+    hid = main.store.add_handoff("zalo:P1", "ZALO_OA", {"reason_code": "SEAT_HOLD", "summary": "giữ"}, details)
+    calls, done = [], th.Event()
+
+    def fake_note(target, text):
+        calls.append((target, text))
+        done.set()
+        return ["A7"], ["B5: SĐT trên vé giường B5 khác SĐT khách, KHÔNG ghi chú."]
+    monkeypatch.setattr(vexere, "write_note", fake_note)
+    r = TestClient(main.app).post("/admin/confirm-paid/zalo:P1", headers={"X-Admin-Token": "t"},
+                                  json={"tickets": 2, "transaction_time": "09:35 07/12/2026"})
+    assert r.json()["ghi_chu_ve"] == "MB_09:35 07/12/2026" and "A7, B5" in r.json()["vexere"]
+    done.wait(5)
+    for _ in range(50):
+        if len(main.store.list_handoffs(include_resolved=True)) == 2:
+            break
+        time.sleep(0.05)
+    assert calls[0][0]["seats"] == ["A7", "B5"] and calls[0][1] == "MB_09:35 07/12/2026"
+    cards = {h["id"]: h for h in main.store.list_handoffs(include_resolved=True)}
+    assert "✅ Bot đã ghi MB_09:35 07/12/2026 lên vé A7" in cards[hid]["summary"]
+    err = [h for h in cards.values() if h["id"] != hid][0]
+    assert err["reason_code"] == "PAYMENT_PROOF" and "CHƯA ghi được" in err["summary"]
+
+
+def test_ticket_target_from_plain_booking():
+    from app import vexere
+    t = vexere.ticket_target({"route": "Ninh Hòa → Sài Gòn", "vehicle_type": "Xe VIP - phòng đôi",
+                              "travel_date": "9/12/2026", "departure_time": "21h30", "rooms": "VIP5"})
+    assert t == {"route": "Nha Trang - Sài Gòn (VIP)", "date": "09/12/2026", "hour": "21:30", "seats": ["VIP5"], "phone": ""}
+    assert vexere.ticket_target({"route": "Sài Gòn → Nha Trang", "travel_date": "9/12/2026",
+                                 "departure_time": "20h", "rooms": "1"}) is None  # chưa có giường

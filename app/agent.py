@@ -358,6 +358,7 @@ class Agent:
                 details = dict(args)
                 if hold:
                     details["vexere_hold"] = hold["text"]
+                    details["vexere"] = hold["target"]
                 hid = self._handoff(conv_key, channel, {
                     "reason_code": "SEAT_HOLD" if hold else "BOOKING_REQUEST",
                     "priority": "HIGH" if hold else "NORMAL",
@@ -417,7 +418,9 @@ class Agent:
             self._holds[conv_key] = {
                 "text": f"ĐÃ GIỮ {', '.join(held)} – {args['route']} {args['departure_time']} {args['travel_date']} "
                         "(chưa thanh toán)" + (f" | ⚠️ KHÔNG giữ được: {'; '.join(errors)}" if errors else ""),
-                "args": args, "channel": channel}
+                "args": args, "channel": channel,
+                "target": {"route": args["route"], "date": args["travel_date"], "hour": args["departure_time"],
+                           "seats": held}}
         if held and not errors:
             return (f"HELD: đã giữ giường {', '.join(held)} trên hệ thống. Gọi submit_booking_request (rooms ghi "
                     f"\"ĐÃ GIỮ: {', '.join(held)}\"), rồi nói khách: đã giữ giường {', '.join(held)}, "
@@ -441,7 +444,7 @@ class Agent:
         details = {"customer_name": a["customer_name"], "birth_year": a.get("birth_year", ""),
                    "customer_phone": a["customer_phone"], "route": a["route"], "travel_date": a["travel_date"],
                    "departure_time": a["departure_time"], "pickup_point": a.get("pickup_point", ""),
-                   "rooms": ", ".join(a["seats"]), "vexere_hold": hold["text"]}
+                   "rooms": ", ".join(a["seats"]), "vexere_hold": hold["text"], "vexere": hold["target"]}
         self._handoff(conv_key, hold["channel"], {
             "reason_code": "SEAT_HOLD", "priority": "HIGH", "customer_phone": a["customer_phone"],
             "summary": f"🎫 {hold['text']}. Bot chưa gửi phiếu đặt vé, nhân viên liên hệ khách và gửi thanh toán."},

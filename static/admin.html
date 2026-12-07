@@ -508,7 +508,7 @@ Quy tắc bắt buộc:
         const note = $(".note", card);
         $("code", note).textContent = r.ghi_chu_ve || "";
         note.style.display = "flex"; card.dataset.dirty = "1";
-        setMsg(card, "Đã gửi tin xác nhận. Dán ghi chú vào vé trên Vexere.", true);
+        setMsg(card, "Đã gửi tin xác nhận. " + (r.vexere || "Dán ghi chú vào vé trên Vexere."), true);
       } catch (e) { if (e.message !== "401") setMsg(card, "Không gửi được: " + e.message, false); }
       busy(false);
     };

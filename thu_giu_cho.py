@@ -25,5 +25,9 @@ if __name__ == "__main__":
         raise SystemExit("Đã hủy.")
     held, errors = vexere.hold_seats(route, date, hour, [seat], "TEST BOT", "0900000000", "", "TEST", "THU")
     print("ĐÃ GIỮ:", held, "| LỖI:", errors)
+    if held and input("Thử luôn ghi chú MB_ lên vé test này? Gõ CO: ").strip().upper() == "CO":
+        target = {"route": route, "date": vexere.normalize_date(date), "hour": vexere.normalize_hour(hour),
+                  "seats": held, "phone": "0900000000"}
+        print("GHI CHÚ:", vexere.write_note(target, "MB_00:00 TEST"))
     print("\n>>> Mở Vexere kiểm tra giường đó có tên TEST BOT, rồi HỦY vé test này.")
     vexere.shutdown()

@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, confirm, payment, receipt, seatmap
+from . import config, confirm, payment, receipt, seatmap, vexere
 from .agent import Agent, create_agent
 from .notify import format_handoff, notify_staff
 from .channels import facebook, zalo
@@ -486,8 +486,43 @@ def admin_confirm_paid(conv_key: str, req: ConfirmPaidRequest, x_admin_token: st
         raise HTTPException(400, "chỉ gửi được cho khách Facebook Inbox (fb:...) hoặc Zalo OA (zalo:...)")
     result = {"ok": True, "conv_key": conv_key}
     if req.transaction_time:
-        result["ghi_chu_ve"] = confirm.ticket_note(req.transaction_time)
+        note = confirm.ticket_note(req.transaction_time)
+        result["ghi_chu_ve"] = note
+        result["vexere"] = start_ticket_note(conv_key, note)
     return result
+
+
+def _booking_card(conv_key: str) -> dict | None:
+    """Phiếu đặt vé/giữ chỗ gần nhất của khách (có tuyến, ngày, giường)."""
+    for h in store.list_handoffs(include_resolved=True):
+        if h["conv_key"] == conv_key and h.get("details") and vexere.ticket_target(h["details"]):
+            return h
+    return None
+
+
+def start_ticket_note(conv_key: str, note: str) -> str:
+    """Tự ghi chú MB_... lên vé Vexere (chạy nền). Trả về câu báo cho nhân viên."""
+    if not vexere.enabled():
+        return "Chưa bật Vexere trên bot: nhân viên tự dán ghi chú vào vé."
+    card = _booking_card(conv_key)
+    if not card:
+        return "Không tìm thấy phiếu có tuyến/ngày/giờ/giường của khách: nhân viên tự dán ghi chú vào vé."
+    target = vexere.ticket_target(card["details"])
+
+    def run():
+        done, errors = vexere.write_note(target, note)
+        where = f"{target['route']} {target['hour']} {target['date']}"
+        if done:
+            store.update_handoff(card["id"], f"{card['summary']} | ✅ Bot đã ghi {note} lên vé {', '.join(done)}.")
+        if errors:
+            data = {"reason_code": "PAYMENT_PROOF", "priority": "HIGH", "customer_phone": target.get("phone", ""),
+                    "summary": f"⚠️ Bot CHƯA ghi được {note} lên vé ({where}): {'; '.join(errors)}. "
+                               "Nhân viên tự dán ghi chú vào vé trên Vexere."}
+            hid = store.add_handoff(conv_key, card["channel"], data)
+            notify_staff(format_handoff(hid, conv_key, card["channel"], data))
+
+    threading.Thread(target=run, daemon=True, name="vexere-note").start()
+    return f"Bot đang tự ghi {note} lên vé {', '.join(target['seats'])} ({target['route']} {target['hour']} {target['date']}). Lỗi sẽ hiện thành phiếu mới."
 
 
 MAX_FILE_BYTES = 5 * 1024 * 1024

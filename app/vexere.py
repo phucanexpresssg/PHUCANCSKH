@@ -156,6 +156,9 @@ class _Worker:
         self.cache[key] = (time.time(), out)
         return out
 
+    def note(self, route: str, date: str, hour: str, seat: str, text: str, phone: str, timeout: float = 90) -> str:
+        return self._call("note", (route, date, hour, seat, text, phone), timeout)
+
     def hold(self, route: str, date: str, hour: str, seat: str, info: dict, timeout: float = 90) -> str:
         self.cache.clear()  # sơ đồ đổi sau khi giữ
         return self._call("hold", (route, date, hour, seat, info), timeout)
@@ -181,7 +184,7 @@ class _Worker:
                     if ctx is None:
                         ctx = p.chromium.launch_persistent_context(
                             str(PROFILE), headless=config._get("VEXERE_HEADLESS", "1") != "0")
-                    fn = self._read if kind == "read" else self._hold
+                    fn = {"read": self._read, "hold": self._hold, "note": self._note}[kind]
                     box.put((True, fn(ctx, *args)))
                 except VexereError as e:
                     box.put((False, str(e)))
@@ -264,6 +267,46 @@ class _Worker:
             raise VexereError(f"Đã bấm Cập nhật nhưng giường {seat} vẫn trống, chưa chắc giữ được.")
         return f"OK: đã giữ giường {seat}."
 
+    def _note(self, ctx, route: str, date: str, hour: str, seat: str, text: str, phone: str) -> str:
+        """Thêm ghi chú (MB_giờ ngày) vào vé đang có ở giường: bấm U -> nối vào ô Ghi chú -> Cập nhật."""
+        page, ok = self._open_trip(ctx, route, date, hour)
+        data = page.evaluate(_READ_JS) or {}
+        match = [s for s in data.get("seats") or [] if s["code"].upper() == seat.upper()]
+        if not ok or not match:
+            raise VexereError(f"Không thấy giường {seat} chuyến {hour} ngày {date}.")
+        if match[0]["free"]:
+            raise VexereError(f"Giường {seat} đang TRỐNG trên Vexere (chưa có vé để ghi chú).")
+        li = page.locator(f'.vbooking-sheet li.seat[data-position="{match[0]["pos"]}"]')
+        li.hover()
+        li.locator('button[data-type="update"]').first.click(force=True)
+        popup = page.locator("#update-popup")
+        popup.wait_for(state="visible", timeout=15000)
+        opened = True
+        try:
+            picked = popup.locator("#seat-no").inner_text(timeout=5000).replace("\n", " ")
+            if seat.upper() not in picked.upper().split():
+                raise VexereError(f"Mở nhầm vé ({picked}).")
+            got = re.sub(r"\D", "", popup.locator('input[name="PhoneNumbers"]').input_value())
+            if phone and got and got[-9:] != phone[-9:]:
+                raise VexereError(f"SĐT trên vé giường {seat} khác SĐT khách, KHÔNG ghi chú.")
+            box = popup.locator('textarea[name="Note"]')
+            old = box.input_value().strip()
+            if text in old:
+                popup.locator("button.btn-close").click(timeout=3000)
+                opened = False
+                return f"OK: vé giường {seat} đã có ghi chú {text}."
+            box.fill(f"{old} {text}".strip()[:250])
+            popup.locator("button.btn-update").click()
+            popup.wait_for(state="hidden", timeout=15000)
+            opened = False
+        finally:
+            if opened:
+                try:
+                    popup.locator("button.btn-close").click(timeout=3000)
+                except Exception:
+                    pass
+        return f"OK: đã ghi {text} vào vé giường {seat}."
+
 
 _worker = _Worker()
 
@@ -309,6 +352,65 @@ def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, ph
                 _alert_login()
                 break
     return held, errors
+
+
+SEAT_RE = re.compile(r"\b(VIP\s?\d{1,2}|[A-D]\d{1,2})\b", re.IGNORECASE)
+
+
+def route_name(route: str, vehicle: str = "") -> str:
+    """'Sài Gòn → Nha Trang' + 'Xe VIP...' -> tên tuyến trên Vexere."""
+    if route in ROUTES:
+        return route
+    t = (route or "").lower()
+    pos = {}
+    for key, words in (("sg", ("sài gòn", "sai gon", "sg", "hcm", "hồ chí minh")),
+                       ("nt", ("nha trang", "ninh hòa", "ninh diêm", "ninh hoa", "ninh diem", "nt")),
+                       ("vt", ("vũng tàu", "vung tau", "vt"))):
+        hits = [t.find(w) for w in words if t.find(w) >= 0]
+        if hits:
+            pos[key] = min(hits)
+    order = sorted(pos, key=pos.get)
+    if len(order) < 2:
+        return ""
+    names = {"sg": "Sài Gòn", "nt": "Nha Trang", "vt": "Vũng Tàu"}
+    name = f"{names[order[0]]} - {names[order[1]]}"
+    if "vt" in order or "vip" in (vehicle or "").lower() or "vip" in t:
+        name += " (VIP)"
+    return name if name in ROUTES else ""
+
+
+def ticket_target(details: dict) -> dict | None:
+    """Từ phiếu đặt vé/giữ chỗ trên trang điều hành -> {route, date, hour, seats, phone} để tìm vé trên Vexere."""
+    if not details:
+        return None
+    v = details.get("vexere") or {}
+    route = v.get("route") or route_name(details.get("route", ""), details.get("vehicle_type", ""))
+    seats_src = " ".join(v.get("seats") or []) or f"{details.get('vexere_hold', '')} {details.get('rooms', '')}"
+    seats = list(dict.fromkeys(m.upper().replace(" ", "") for m in SEAT_RE.findall(seats_src)))
+    try:
+        date = normalize_date(v.get("date") or details.get("travel_date", ""))
+        hour = normalize_hour(v.get("hour") or details.get("departure_time", ""))
+    except VexereError:
+        return None
+    if not (route and seats):
+        return None
+    return {"route": route, "date": date, "hour": hour, "seats": seats,
+            "phone": re.sub(r"\D", "", details.get("customer_phone", ""))}
+
+
+def write_note(target: dict, text: str) -> tuple[list[str], list[str]]:
+    """Ghi chú text vào vé từng giường. Trả về (giường đã ghi, lỗi)."""
+    done, errors = [], []
+    for seat in target["seats"]:
+        try:
+            _worker.note(target["route"], target["date"], target["hour"], seat, text, target.get("phone", ""))
+            done.append(seat)
+        except VexereError as e:
+            errors.append(f"{seat}: {e}")
+            if str(e).startswith("NEED_LOGIN"):
+                _alert_login()
+                break
+    return done, errors
 
 
 def shutdown() -> None:
