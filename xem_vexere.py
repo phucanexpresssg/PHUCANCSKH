@@ -20,11 +20,12 @@ KEEP_ATTRS = {"id", "class", "name", "type", "role", "aria-label", "placeholder"
 JS = """(keep) => {
   const skip = new Set(['SCRIPT','STYLE','SVG','NOSCRIPT','IMG','PICTURE','VIDEO','IFRAME','LINK','META','PATH']);
   const walk = (el, depth) => {
-    if (skip.has(el.tagName) || depth > 40) return '';
-    const st = getComputedStyle(el);
-    if (st.display === 'none' || st.visibility === 'hidden') return '';
+    if (!el || !el.tagName) return '';
+    if (skip.has(String(el.tagName).toUpperCase()) || depth > 40) return '';
+    
+    try { const st = getComputedStyle(el); if (st.display === 'none' || st.visibility === 'hidden') return ''; } catch (e) {}
     let attrs = '';
-    for (const a of el.attributes) {
+    for (const a of (el.attributes || [])) {
       if (keep.includes(a.name) || a.name.startsWith('data-')) attrs += ` ${a.name}="${String(a.value).slice(0, 80)}"`;
     }
     const pad = '  '.repeat(depth);
@@ -33,9 +34,10 @@ JS = """(keep) => {
     own = own.replace(/\\s+/g, ' ').trim().slice(0, 60);
     let out = `${pad}<${el.tagName.toLowerCase()}${attrs}>${own ? ' ' + own : ''}\\n`;
     for (const c of el.children) out += walk(c, depth + 1);
+    if (el.shadowRoot) for (const c of el.shadowRoot.children) out += walk(c, depth + 1);
     return out;
   };
-  return walk(document.body, 0);
+  return walk(document.body || document.documentElement, 0);
 }"""
 
 
@@ -67,18 +69,28 @@ def main() -> None:
             cmd = input(f"[{n} trang đã chụp] Enter = chụp trang hiện tại, q = xong: ").strip().lower()
             if cmd == "q":
                 break
-            page = ctx.pages[-1]  # tab đang mở mới nhất
-            try:
-                body = page.evaluate(JS, sorted(KEEP_ATTRS))
-                frames = [f for f in page.frames if f != page.main_frame]
-                for f in frames:
-                    try:
-                        body += f"\n--- KHUNG (iframe) {f.url[:100]} ---\n" + f.evaluate(JS, sorted(KEEP_ATTRS))
-                    except Exception:
-                        pass
-            except Exception as e:
-                print(f"  Lỗi chụp: {e}")
+            body, page, err = "", None, ""
+            # chọn tab đang dùng: tab mới nhất không trống
+            pages = [pg for pg in ctx.pages if not pg.is_closed() and not pg.url.startswith("about:")] or ctx.pages
+            for attempt in range(3):
+                page = pages[-1]
+                try:
+                    page.wait_for_load_state("domcontentloaded", timeout=10000)
+                    body = page.evaluate(JS, sorted(KEEP_ATTRS))
+                    break
+                except Exception as e:  # trang đang tải/chuyển trang => chờ rồi thử lại
+                    err = str(e).splitlines()[0][:200]
+                    page.wait_for_timeout(2000)
+            if not body:
+                print(f"  Lỗi chụp: {err}\n  -> Đợi trang tải xong rồi bấm Enter lại. Vẫn lỗi thì chụp màn hình dòng này gửi kỹ thuật.")
                 continue
+            for f in page.frames:
+                if f == page.main_frame:
+                    continue
+                try:
+                    body += f"\n--- KHUNG (iframe) {f.url[:100]} ---\n" + f.evaluate(JS, sorted(KEEP_ATTRS))
+                except Exception:
+                    pass
             n += 1
             parts.append(f"===== TRANG {n}: {page.title()} | {page.url.split('?')[0]} =====\n{clean(body)}")
             OUT.write_text("\n\n".join(parts), encoding="utf-8")
