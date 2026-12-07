@@ -274,14 +274,19 @@ class _Worker:
         match = [s for s in data["seats"] if s["code"].upper() == seat.upper()]
         if not match:
             raise VexereError(f"SEAT_NOT_FOUND: chuyến này không có giường {seat}.")
+        pos = match[0]["pos"]
         if not match[0]["free"]:
+            # giường đã có vé: nếu là vé của chính khách này / vé bot giữ dở lần trước -> bấm U điền tiếp
+            if self._adopt(page, pos, seat, info, allow_blank=False):
+                return f"OK: đã giữ giường {seat} (cập nhật vé có sẵn)."
             raise VexereError(f"SEAT_TAKEN: giường {seat} vừa có người đặt.")
-        li = page.locator(f'.vbooking-sheet li.seat[data-position="{match[0]["pos"]}"]')
+        li = page.locator(f'.vbooking-sheet li.seat[data-position="{pos}"]')
         li.hover()
         li.locator('button[data-type="book"]').click(force=True)
         popup = page.locator("#update-popup")
         popup.wait_for(state="visible", timeout=15000)
         opened = True
+        err = None
         try:
             picked = popup.locator("#seat-no").inner_text(timeout=5000).replace("\n", " ")
             if seat.upper() not in picked.upper().split():
@@ -290,17 +295,32 @@ class _Worker:
             popup.locator("button.btn-update").click()
             popup.wait_for(state="hidden", timeout=15000)
             opened = False
+        except VexereError:
+            raise
+        except Exception as e:  # lỗi giữa chừng: thử lại bằng nút U ở dưới
+            err = e
+            log.warning("Giữ chỗ %s bằng B lỗi: %s -> thử U", seat, e)
         finally:
-            if opened:  # lỗi giữa chừng: đóng hộp, nhân viên kiểm tra giường có bị giữ trống không
+            if opened:
                 try:
                     popup.locator("button.btn-close").click(timeout=3000)
+                    popup.wait_for(state="hidden", timeout=5000)
                 except Exception:
-                    pass
+                    try:
+                        page.keyboard.press("Escape")
+                    except Exception:
+                        pass
         page.wait_for_timeout(1500)
         after = page.evaluate(_READ_JS) or {}
         now = [s for s in after.get("seats") or [] if s["code"].upper() == seat.upper()]
         if not now or now[0]["free"]:
+            if err:
+                raise VexereError(f"Không giữ được giường {seat} (lỗi hộp đặt vé: {str(err)[:150]}).")
             raise VexereError(f"Đã bấm Cập nhật nhưng giường {seat} vẫn trống, chưa chắc giữ được.")
+        if err:  # giường đã bị giữ nhưng có thể vé trống -> bấm U điền thông tin
+            if self._adopt(page, now[0]["pos"], seat, info, allow_blank=True):
+                return f"OK: đã giữ giường {seat}."
+            raise VexereError(f"Giường {seat} đã có vé của SĐT khác, bot không sửa.")
         # mở lại vé kiểm tra SĐT + họ tên đã lưu thật; thiếu thì điền lại và lưu lần nữa
         for attempt in range(2):
             missing = self._check_saved(page, now[0]["pos"], info, fix=attempt == 0)
@@ -349,6 +369,38 @@ class _Worker:
                     "(el, v) => { el.value = v; ['input','change','blur'].forEach(t => "
                     "el.dispatchEvent(new Event(t, {bubbles: true}))); }", val)
             page.wait_for_timeout(300)
+
+    def _adopt(self, page, pos: str, seat: str, info: dict, allow_blank: bool) -> bool:
+        """Bấm U vào vé đang có ở giường. Vé của đúng SĐT khách, hoặc vé trống do bot giữ dở
+        (ghi chú có 'BOT giữ chỗ' / allow_blank vừa bấm B) -> điền thông tin + Cập nhật. Vé người khác: không đụng."""
+        li = page.locator(f'.vbooking-sheet li.seat[data-position="{pos}"]')
+        li.hover()
+        li.locator('button[data-type="update"]').first.click(force=True)
+        popup = page.locator("#update-popup")
+        popup.wait_for(state="visible", timeout=15000)
+        saved = False
+        try:
+            picked = popup.locator("#seat-no").inner_text(timeout=5000).replace("\n", " ")
+            if seat.upper() not in picked.upper().split():
+                return False
+            got = re.sub(r"\D", "", popup.locator('input[name="PhoneNumbers"]').first.input_value())
+            note = popup.locator('textarea[name="Note"]').first.input_value()
+            mine = (got and got[-9:] == info["phone"][-9:]) or (not got and (allow_blank or "BOT giữ chỗ" in note))
+            if not mine:
+                return False
+            self._fill_customer(page, popup, info)
+            popup.locator("button.btn-update").click()
+            popup.wait_for(state="hidden", timeout=15000)
+            saved = True
+        finally:
+            if not saved:
+                try:
+                    popup.locator("button.btn-close").click(timeout=3000)
+                    popup.wait_for(state="hidden", timeout=5000)
+                except Exception:
+                    pass
+        page.wait_for_timeout(1500)
+        return not self._check_saved(page, pos, info, fix=True) or not self._check_saved(page, pos, info, fix=False)
 
     def _check_saved(self, page, pos: str, info: dict, fix: bool) -> str:
         """Mở vé ở giường vừa giữ, đọc SĐT + họ tên. Trả về phần còn thiếu ('' nếu đủ). fix: thiếu thì điền lại + lưu."""
