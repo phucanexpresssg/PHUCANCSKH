@@ -161,7 +161,14 @@ class _Worker:
         with sync_playwright() as p:
             ctx = None
             while True:
-                route, date, hour, box = self.q.get()
+                item = self.q.get()
+                if item is None:  # lệnh đóng
+                    try:
+                        ctx and ctx.close()
+                    except Exception:
+                        pass
+                    return
+                route, date, hour, box = item
                 try:
                     if ctx is None:
                         ctx = p.chromium.launch_persistent_context(
@@ -180,8 +187,10 @@ class _Worker:
 
     def _fail_all(self, msg: str):
         while True:
-            *_, box = self.q.get()
-            box.put((False, msg))
+            item = self.q.get()
+            if item is None:
+                return
+            item[-1].put((False, msg))
 
     @staticmethod
     def _read(ctx, route: str, date: str, hour: str) -> str:
@@ -202,6 +211,13 @@ class _Worker:
 
 
 _worker = _Worker()
+
+
+def shutdown() -> None:
+    """Đóng trình duyệt (dùng cho công cụ chạy thử)."""
+    if _worker.thread and _worker.thread.is_alive():
+        _worker.q.put(None)
+        _worker.thread.join(timeout=10)
 
 
 def check_seats(route: str, date: str, hour: str) -> tuple[str, list]:

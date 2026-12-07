@@ -1,12 +1,39 @@
-"""Thử tra giường trên Vexere (chỉ xem): py thu_tra_giuong.py "Sài Gòn - Nha Trang" 08/12/2026 20:00"""
+"""Thử tra giường trên Vexere (chỉ xem). Bấm đúp thu_tra_giuong.bat rồi trả lời các câu hỏi."""
 
+import datetime as dt
 import sys
 
 from app import vexere
 
+
+def ask() -> tuple[str, str, str]:
+    routes = list(vexere.ROUTES)
+    print("Chọn tuyến:")
+    for i, r in enumerate(routes, 1):
+        print(f"  {i}. {r}")
+    n = input("Gõ số tuyến rồi Enter [1]: ").strip() or "1"
+    route = routes[int(n) - 1]
+    tomorrow = (dt.date.today() + dt.timedelta(days=1)).strftime("%d/%m/%Y")
+    date = input(f"Ngày đi (dd/mm/yyyy) [{tomorrow}]: ").strip() or tomorrow
+    hour = input("Giờ chuyến (ví dụ 20:00, 22:15) [20:00]: ").strip() or "20:00"
+    return route, date, hour
+
+
 if __name__ == "__main__":
-    if len(sys.argv) < 4:
-        print('Cách dùng: thu_tra_giuong.bat "Sài Gòn - Nha Trang" 08/12/2026 20:00')
-        print("Tuyến đã khai trong .env:", ", ".join(vexere.ROUTES) or "(chưa có - thêm dòng VEXERE_ROUTES)")
+    if not vexere.ROUTES:
+        print("LỖI: chưa có mã tuyến. Chạy cap_nhat.bat để lấy bản mới.")
         sys.exit()
-    print(vexere.check_seats(sys.argv[1], sys.argv[2], sys.argv[3]))
+    route, date, hour = sys.argv[1:4] if len(sys.argv) >= 4 else ask()
+    print(f"\nĐang tra {route} • {hour} • {date} (mất khoảng 10–30 giây)...\n")
+    text, seats = vexere.check_seats(route, date, hour)
+    print(text)
+    if seats:
+        from app import seatmap
+        out = seatmap.DIR / "thu_so_do.png"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(seatmap.render_png(seats, f"{route} • {hour} • {date}"))
+        print(f"\nẢnh sơ đồ (giống ảnh gửi khách): {out}")
+        import os
+        if os.name == "nt":
+            os.startfile(out)  # mở ảnh để so với Vexere
+    vexere.shutdown()
