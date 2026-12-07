@@ -83,7 +83,7 @@ def test_kb_returns_real_content_without_placeholders():
     assert "30/12/2026" in out and "cọc 380.000đ" in out and "cọc 550.000đ" in out
     assert "[CẦN ĐIỀN" not in out
     assert "Ngã 4 Thủ Đức" in out and "Bến xe Vũng Tàu" in out  # điểm đón dọc đường
-    assert "chuyến 20h00 có mặt 19h45" in out and "264 Mai Chí Thọ" in out  # giờ có mặt ở SG
+    assert "Chuyến 20h00: Văn phòng Q1 có mặt 19h45" in out and "264 Mai Chí Thọ" in out  # giờ có mặt ở SG
 
 
 def test_kb_unknown_category():
@@ -879,7 +879,7 @@ def test_booking_asks_less_and_schedule():
     assert "MỖI TIN CHỈ HỎI TỐI ĐA 1 CÂU HỎI" in SYSTEM_PROMPT and "BƯỚC 3" in SYSTEM_PROMPT
     assert "gợi ý 1 điểm GẦN NHẤT" in SYSTEM_PROMPT
     out = kb.query("TICKET_BOOKING", "có chuyến sáng không")
-    assert "Chuyến trưa 12h00 xe VIP 22 phòng: TÙY NGÀY" in out
+    assert "Chuyến trưa 12h15 xe VIP 22 phòng: TÙY NGÀY" in out
     assert "xe thường (32 giường) 20h00 và 22h30; xe VIP (22 phòng) 22h15" in out
     assert "từ 5 tuổi trở xuống" in out and "6–10 tuổi: phụ thu 50%" in out and "7–13" not in out
 
@@ -1072,7 +1072,7 @@ def test_expressway_trip_pickups():
 
 def test_confirmed_answers_round3():
     from app.prompt import SYSTEM_PROMPT
-    assert "Dạ chuyến trưa 12h tùy ngày mới có ạ." in SYSTEM_PROMPT
+    assert "Dạ chuyến trưa 12h15 tùy ngày mới có ạ." in SYSTEM_PROMPT
     assert "Vạn Giã – Vạn Ninh (đã ngưng tuyến" in kb.query("TICKET_BOOKING", "vạn giã")
     assert "tính cả bé đúng 5 tuổi" in kb.query("TICKET_BOOKING", "bé 5 tuổi")
 
@@ -1276,3 +1276,12 @@ def test_hold_seats_validation_and_agent_flow(store, monkeypatch):
     assert a._hold_seats("zalo:H1", "ZALO_OA", args).startswith("NOT_HELD")  # không giữ lặp trong 2 giờ
     monkeypatch.setattr(vexere, "hold_seats", lambda *a: ([], ["A7: SEAT_TAKEN: giường A7 vừa có người đặt."]))
     assert "check_seats" in a._hold_seats("zalo:H2", "ZALO_OA", args)
+
+
+def test_pickup_without_time_and_meeting_table():
+    from app.prompt import SYSTEM_PROMPT as p
+    assert "KHÔNG hẹn giờ" in p and "ngày đi sẽ có nhân viên gọi xác nhận giờ đón" in p
+    assert "KHÔNG kèm giờ" in p and "xe tới khoảng 15 phút" not in p
+    out = kb.query("TICKET_BOOKING", "giờ đón ở Sài Gòn")
+    assert "Chuyến 12h15 (trưa, tùy ngày): Văn phòng Q1 có mặt 11h45" in out and "KHÔNG BÁO GIỜ CHO KHÁCH" in out
+    assert "Cây xăng số 6 có mặt 22h00" in out and "[CẦN ĐIỀN" not in out

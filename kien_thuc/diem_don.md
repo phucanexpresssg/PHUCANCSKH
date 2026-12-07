@@ -1,7 +1,7 @@
 # Điểm đón dọc đường
 
 Hướng dẫn cho trợ lý:
-- Thời gian ghi kèm mỗi điểm là thời gian DỰ KIẾN, có thể lệch do kẹt xe. Luôn nói "khoảng", và nhắc khách có mặt sớm; giờ đón chính xác do điều hành báo khi xác nhận vé.
+- Thời gian ghi kèm mỗi điểm là thời gian DỰ KIẾN, CHỈ để nội bộ tham khảo, KHÔNG báo cho khách. Khách hỏi giờ đón thì nói: "Dạ ngày đi sẽ có nhân viên gọi xác nhận giờ đón cho anh/chị ạ."
 - Đường link Google Maps chỉ gửi qua tin nhắn riêng (Inbox/Zalo), không gửi dưới bình luận công khai.
 - Giá vé tính theo giá niêm yết của tuyến, KHÔNG thay đổi theo điểm đón.
 - Chuyến Vũng Tàu → Nha Trang không ghé Sài Gòn.
@@ -42,22 +42,27 @@ LỊCH CHẠY:
 - Sài Gòn → Nha Trang – Ninh Hòa, chuyến TỐI hằng ngày: xe thường (32 giường) 20h00 và 22h30; xe VIP (22 phòng) 22h15.
 - Nha Trang → Sài Gòn, chuyến tối: xe thường 20h30 và 21h00; xe VIP 21h30 (giờ tính ở Nha Trang; Ninh Diêm – Ninh Hòa xuất phát sớm hơn, xem phần chiều về). Chiều về: CHUYẾN XE THƯỜNG SỚM NHẤT (20h30 ở Nha Trang, 19h00 ở Ninh Diêm) đi Quốc lộ 1A (trả khách được dọc Quốc lộ 1A như Long Khánh, Xuân Lộc, Trảng Bom, Biên Hòa); các chuyến còn lại đi cao tốc.
 - Vũng Tàu → Nha Trang: xe VIP chuyến tối (xuất bến 20h10–20h30); chuyến sáng tùy ngày mới có. Nha Trang → Vũng Tàu: xe VIP 21h00.
-- Chuyến SÁNG/TRƯA không phải ngày nào cũng có, tùy ngày. Chuyến trưa 12h00 xe VIP 22 phòng: TÙY NGÀY (ngày vắng khách có thể cắt chuyến), không có lịch cố định; nhân viên kiểm tra trên hệ thống bán vé ngày khách đi. Ngày khác muốn đi ban ngày thì điều hành kiểm tra, không khẳng định có.
+- Chuyến SÁNG/TRƯA không phải ngày nào cũng có, tùy ngày. Chuyến trưa 12h15 xe VIP 22 phòng: TÙY NGÀY (ngày vắng khách có thể cắt chuyến), không có lịch cố định; nhân viên kiểm tra trên hệ thống bán vé ngày khách đi. Ngày khác muốn đi ban ngày thì điều hành kiểm tra, không khẳng định có.
 - Thời gian đi: chuyến trưa từ Nha Trang tới Sài Gòn khoảng 19h30 – 20h tối. Chiều về, xe xuất bến ở Ninh Diêm – Ninh Hòa SỚM hơn giờ ghi cho Nha Trang.
 Giờ có mặt tính theo GIỜ CHUYẾN GHI TRÊN VÉ. Còn chỗ hay không, giờ chính xác: do điều hành xác nhận.
 
+GIỜ HẸN KHÁCH Ở SÀI GÒN (chiều Sài Gòn → Nha Trang) – CHỈ ĐỂ THAM KHẢO NỘI BỘ, KHÔNG BÁO GIỜ CHO KHÁCH. Khách hỏi mấy giờ có mặt/xe tới mấy giờ thì nói: "Dạ ngày đi sẽ có nhân viên gọi xác nhận giờ đón cho anh/chị ạ."
+- Chuyến 9h45 (sáng, tùy ngày): Văn phòng Q1 có mặt 9h30; Bãi xe 264 Mai Chí Thọ có mặt 10h15.
+- Chuyến 12h15 (trưa, tùy ngày): Văn phòng Q1 có mặt 11h45; Bãi xe 264 Mai Chí Thọ có mặt 12h30.
+- Chuyến 20h00: Văn phòng Q1 có mặt 19h45; Bãi xe 264 Mai Chí Thọ có mặt 19h45.
+- Cây xăng số 6 chuyến 20h00: [CẦN ĐIỀN giờ hẹn]
+- Chuyến 22h30: Nhà chờ Mai Chí Thọ có mặt 22h30; Cây xăng số 6 có mặt 22h00 (xe trung chuyển đón ra xe); Văn phòng Q1 có mặt 22h15.
+- Chuyến 22h15 (VIP): Văn phòng Q1 có mặt 22h00.
+
 Lên xe ở VĂN PHÒNG Sài Gòn – 171 Nguyễn Cư Trinh, P. Cầu Ông Lãnh (Q1 cũ):
-- Có mặt TRƯỚC giờ chuyến 15 phút. Ví dụ: chuyến 10h00 có mặt 9h45; chuyến 12h00 có mặt 11h45; chuyến 20h00 có mặt 19h45; chuyến 22h15 có mặt 22h00; chuyến 22h30 có mặt 22h15; chuyến 22h45 có mặt 22h30.
-- Các chuyến 10h00, 12h00, 20h00: khách đi xe trung chuyển từ văn phòng ra bãi xe. Các chuyến đêm sau 22h: xe vào tận Quận 1 đón khách.
+- Các chuyến 9h45, 12h15, 20h00: khách đi xe trung chuyển từ văn phòng ra bãi xe. Các chuyến đêm sau 22h: xe vào tận Quận 1 đón khách.
 - Đến nơi, khách vào văn phòng đọc số điện thoại để in vé.
 
 Lên xe ở BÃI XE:
-- Có mặt SAU giờ chuyến 15 phút (vì xe xuất phát ở văn phòng Q1 rồi mới ra bãi). Ví dụ: chuyến 10h00 có mặt 10h15; chuyến 12h00 có mặt 12h15; chuyến 20h00 có mặt 20h15.
-- Các chuyến sau 22h: có mặt ở bãi xe lúc 21h45, sau đó theo xe vào Quận 1 đón khách.
 - Bãi xe mặc định cho chuyến ban ngày và chuyến 20h00: Bãi xe 24/24, số 264 Mai Chí Thọ, P. Bình Trưng (Q2 cũ), Thủ Đức – https://maps.app.goo.gl/CxMLGAHjvzcqRKY96
 - Chuyến sau 22h: bãi xe tùy ngày, có thể là bãi 264 Mai Chí Thọ hoặc Bãi xe Hồng Đức, số 368 Mai Chí Thọ, P. An Phú (Q2 cũ) – https://maps.app.goo.gl/gEkgdnxFRo72bfUd6. Điều hành báo bãi cụ thể khi xác nhận vé.
 
-Lưu ý chuyến ban ngày (10h00, 12h00): xe chạy suốt không dừng nghỉ, khách nên ăn trưa trước khi lên xe.
+Lưu ý chuyến ban ngày (9h45, 12h15): xe chạy suốt không dừng nghỉ, khách nên ăn trưa trước khi lên xe.
 
 ### Điểm đón dọc đường
 
