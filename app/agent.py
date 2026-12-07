@@ -118,7 +118,7 @@ TOOLS = [
                 "customer_phone": {"type": "string", "description": "SĐT đặt vé (bắt buộc)."},
                 "route": {"type": "string", "description": "Chiều đi, ví dụ 'Sài Gòn → Nha Trang', 'Ninh Hòa → Vũng Tàu'."},
                 "travel_date": {"type": "string", "description": "Ngày đi dạng DD/MM/YYYY."},
-                "departure_time": {"type": "string", "description": "Giờ chuyến khách muốn, ví dụ '20h00' hoặc 'tối'."},
+                "departure_time": {"type": "string", "description": "Giờ chuyến ghi trên vé, ví dụ '20h00'. Chiều về ghi giờ ở NHA TRANG (20h30, 21h00, 21h30) kể cả khách lên ở Ninh Hòa/Ninh Diêm."},
                 "vehicle_type": {
                     "type": "string",
                     "enum": ["Xe 32 giường", "Xe VIP - 1 người/phòng", "Xe VIP - phòng đôi", "Chưa chọn"],
@@ -160,7 +160,7 @@ CHECK_SEATS_TOOL = {
                 "description": "Tuyến trên hệ thống: xe thường = tên không có (VIP); xe VIP phòng = có (VIP). "
                                "Khách Ninh Hòa/Ninh Diêm cùng tuyến với Nha Trang."},
             "travel_date": {"type": "string", "description": "Ngày đi dạng DD/MM/YYYY."},
-            "departure_time": {"type": "string", "description": "Giờ xuất bến đầu tuyến dạng HH:MM, ví dụ 20:00, 22:15."},
+            "departure_time": {"type": "string", "description": "Giờ chuyến dạng HH:MM theo GIỜ GHI TRÊN VÉ: chiều đi là giờ Sài Gòn/Vũng Tàu (20:00, 22:15, 22:30); chiều về là giờ ở NHA TRANG (20:30, 21:00, 21:30) kể cả khách lên ở Ninh Hòa/Ninh Diêm."},
         },
         "required": ["route", "travel_date", "departure_time"],
         "additionalProperties": False,
