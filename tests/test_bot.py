@@ -1684,3 +1684,17 @@ def test_double_room_note_has_second_passenger(monkeypatch):
     vexere.hold_seats("Sài Gòn - Nha Trang", "08/12/2026", "20:00", ["A2", "A4"], "Nguyễn An", "0901234567", "1990",
                       "VP Q1", "zalo", "660.000đ", two, False)
     assert [i[1]["name"] for i in infos] == ["NGUYỄN AN", "TRẦN BÌNH"] and infos[1][1]["birth_year"] == "1992"
+
+
+def test_staff_card_says_why_bot_did_not_book(store, monkeypatch):
+    from app import vexere
+    booking = {"customer_name": "An", "birth_year": "2005", "customer_phone": "0901234567", "route": "Sài Gòn → Nha Trang",
+               "travel_date": "08/12/2026", "departure_time": "20h00", "vehicle_type": "Xe 32 giường", "rooms": "",
+               "adults": "1", "children": "", "pickup_point": "Cây xăng PVOIL số 6"}
+    Agent(store, FakeClient([tool("submit_booking_request", booking), text("Dạ.")])).reply("zalo:W1", "zalo", "ok")
+    assert "tự đặt vé đang TẮT" in store.list_handoffs()[0]["summary"]
+    monkeypatch.setattr(vexere, "auto_hold_enabled", lambda: True)
+    client = FakeClient([tool("submit_booking_request", booking, "a"), text("Dạ em gửi sơ đồ ạ.")])
+    Agent(store, client).reply("zalo:W2", "zalo", "ok")
+    assert "khách CHƯA chọn giường" in json.dumps(client.calls[1], ensure_ascii=False)
+    assert not [h for h in store.list_handoffs() if h["conv_key"] == "zalo:W2"]

@@ -194,7 +194,8 @@
     <div class="logo">PA</div>
     <div class="brand"><b>Phúc An Express</b><span>Trang điều hành</span></div>
     <div class="spacer"></div>
-    <div class="live" id="live"><i></i><span id="updated">Đang tải…</span></div>
+    <div class="live" id="autohold" title="Bot tự đặt vé trên Vexere"><span>…</span></div>
+      <div class="live" id="live"><i></i><span id="updated">Đang tải…</span></div>
     <button class="btn-ghost btn-sm" id="refresh" title="Tải lại">⟳<span class="hide-sm"> Tải lại</span></button>
     <button class="btn-ghost btn-sm" id="logout">Đăng xuất</button>
   </header>
@@ -627,6 +628,21 @@ Quy tắc bắt buộc:
       document.title = n ? `(${n}) Điều hành Phúc An` : "Điều hành Phúc An";
       renderStats(); renderList();
       $("#live").classList.remove("err");
+      api("GET", "/admin/status").then(st => {
+        const el = $("#autohold span");
+        el.textContent = st.auto_hold ? "🎫 Tự đặt vé: BẬT" : "⛔ Tự đặt vé: TẮT";
+        el.style.color = st.auto_hold ? "var(--ok)" : "var(--danger)";
+        $("#autohold").title = st.auto_hold ? "Bot tự đặt vé trên Vexere" :
+          "Bot KHÔNG tự đặt vé: thêm VEXERE_ENABLED=1 và VEXERE_AUTO_HOLD=1 vào file .env rồi chạy lại bot";
+        const le = st.last_hold_error;
+        if (st.auto_hold && le && Date.now() / 1000 - le.t < 86400) {
+          el.textContent = "⚠️ Tự đặt vé: lỗi lúc " + new Date(le.t * 1000).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+          el.style.color = "var(--warn, #d97706)";
+          $("#autohold").title = "Lần đặt vé gần nhất bị lỗi: " + le.err;
+          $("#autohold").onclick = () => alert("Lần bot tự đặt vé gần nhất bị lỗi:\n\n" + le.err + "\n\nChụp màn hình này gửi người bảo trì bot.");
+          $("#autohold").style.cursor = "pointer";
+        }
+      }).catch(() => {});
       $("#updated").textContent = "Cập nhật " + new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
     } catch (e) {
       if (e.message !== "401") { $("#live").classList.add("err"); $("#updated").textContent = "Lỗi tải: " + e.message; }

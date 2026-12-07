@@ -426,17 +426,23 @@ class Agent:
         try:
             if name == "submit_booking_request":
                 hold = self._holds.get(conv_key)
-                if (not hold and vexere.auto_hold_enabled() and vexere.SEAT_RE.search(args.get("rooms") or "")
+                if (not hold and vexere.auto_hold_enabled() and conv_key not in self._hold_errors
                         and conv_key not in self._hold_nudged):
-                    # đang bật tự đặt vé mà AI lại gửi phiếu cho điều hành => nhắc đặt trên hệ thống trước (1 lần/lượt)
+                    # đang bật tự đặt vé mà AI lại gửi phiếu cho điều hành (chưa thử đặt) => bắt đặt trước (1 lần/lượt)
                     self._hold_nudged.add(conv_key)
-                    return ("CALL_HOLD_FIRST: đang bật tự đặt vé. KHÔNG gửi phiếu điều hành; gọi hold_seats với giường "
-                            "khách đã chọn (đủ tên, năm sinh, SĐT, điểm đón, giá) để tự đặt trên hệ thống."), True
+                    if vexere.SEAT_RE.search(args.get("rooms") or ""):
+                        return ("CALL_HOLD_FIRST: đang bật tự đặt vé. KHÔNG gửi phiếu điều hành; gọi hold_seats với giường "
+                                "khách đã chọn (đủ tên, năm sinh, SĐT, điểm đón, giá) để tự đặt trên hệ thống."), True
+                    return ("CALL_HOLD_FIRST: đang bật tự đặt vé nhưng khách CHƯA chọn giường. KHÔNG gửi phiếu điều hành; "
+                            "gọi check_seats (gửi sơ đồ) và mời khách chọn giường, chọn xong thì gọi hold_seats."), True
                 if hold:  # bot đã tự đặt vé: chỉ lưu thêm thông tin, chưa báo điều hành (báo khi khách gửi ảnh CK)
                     hold["booking"] = dict(args)
                     return ("OK: đã lưu (KHÔNG cần gửi điều hành). GỬI KHÁCH THÔNG TIN VÉ đúng mẫu ở kết quả "
                             "hold_seats."), False
                 why = self._hold_errors.pop(conv_key, "")
+                if not why:  # ghi rõ vì sao bot không tự đặt, để nhân viên/người cài bot biết sửa đâu
+                    why = ("tự đặt vé đang TẮT (thiếu VEXERE_AUTO_HOLD=1 trong .env)" if not vexere.auto_hold_enabled()
+                           else "khách chưa chọn giường trên sơ đồ")
                 details = dict(args)
                 if why:
                     details["vexere_hold"] = f"⚠️ Bot KHÔNG đặt được trên Vexere: {why}"
@@ -592,12 +598,19 @@ class Agent:
             return (f"PARTIAL: giữ được {', '.join(held)}, KHÔNG giữ được: {'; '.join(errors)}. "
                     + self._partial_card(conv_key, channel, args, held, errors) + info_tmpl)
         self._hold_errors[conv_key] = "; ".join(errors)[:400]
+        log.warning("Vexere giữ chỗ lỗi %s: %s", conv_key, self._hold_errors[conv_key])
+        try:
+            self.store.set_kv("vexere_last_hold_error", json.dumps(
+                {"t": int(time.time()), "err": self._hold_errors[conv_key]}, ensure_ascii=False))
+        except Exception:
+            pass
         taken = [e for e in errors if "SEAT_TAKEN" in e]
         if taken:
             return (f"NOT_HELD: {'; '.join(errors)}. Xin lỗi khách ngắn gọn, gọi lại check_seats để gửi sơ đồ mới "
                     "và mời khách chọn giường khác.")
-        return (f"NOT_HELD: không giữ được ({'; '.join(errors)}). Gọi submit_booking_request ghi giường khách muốn; "
-                "nói khách điều hành sẽ kiểm tra và giữ chỗ.")
+        return (f"NOT_HELD: không giữ được ({'; '.join(errors)}). Gọi submit_booking_request ghi giường khách muốn. "
+                "Trả lời khách: nếu khách đã nói khu vực thì BÁO ĐIỂM ĐÓN trước (dòng 'Dạ khu ... anh/chị ra đón ở ... ạ.'), "
+                "rồi nói em đã ghi nhận giường, nhân viên giữ chỗ và gửi thông tin vé ngay ạ. KHÔNG nói chữ 'điều hành'.")
 
     def _partial_card(self, conv_key: str, channel: str, args: dict, held: list, errors: list) -> str:
         self._handoff(conv_key, channel, {

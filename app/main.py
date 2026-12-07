@@ -463,6 +463,17 @@ def admin_page():
     return FileResponse(config.ROOT / "static" / "admin.html")
 
 
+@app.get("/admin/status")
+def admin_status(x_admin_token: str | None = Header(default=None)):
+    """Trạng thái bot cho thanh đầu trang điều hành."""
+    _check_admin(x_admin_token)
+    try:
+        last = json.loads(store.get_kv("vexere_last_hold_error") or "null")
+    except Exception:
+        last = None
+    return {"vexere": vexere.enabled(), "auto_hold": vexere.auto_hold_enabled(), "last_hold_error": last}
+
+
 @app.get("/admin/handoffs")
 def admin_handoffs(all: bool = False, status: str = "", x_admin_token: str | None = Header(default=None)):
     """Danh sách yêu cầu. status=pending (mặc định) | done."""
