@@ -65,7 +65,7 @@
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 
   /* ---------- thống kê ---------- */
-  .stats { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
   .stat { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
           padding: 12px 14px; box-shadow: var(--shadow); font-weight: 400; color: var(--text); position: relative; }
   .stat { white-space: normal; }
@@ -157,7 +157,7 @@
   .g-tet { --c: var(--warn); --cs: var(--warn-soft); }
   .g-all { --c: var(--text); }
 
-  @media (max-width: 1000px) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 1000px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 760px) {
     .layout { grid-template-columns: 1fr; }
     nav.side { position: sticky; top: 55px; z-index: 9; display: flex; gap: 6px; padding: 8px 16px; background: var(--bg);
@@ -317,13 +317,11 @@
     TET_CALLBACK: "Khách đặt vé Tết", SEAT_HOLD: "Bot đã giữ chỗ", PAY_AT_OFFICE: "Khách quen trả tại VP", SYSTEM_ALERT: "Cảnh báo hệ thống",
   };
   const GROUPS = [
-    { key: "all", label: "Tất cả", icon: "📥" },
-    { key: "booking", label: "Đặt vé", icon: "🎫", codes: ["BOOKING_REQUEST", "GROUP_BOOKING", "LAST_MINUTE", "SEAT_HOLD", "PAY_AT_OFFICE"] },
-    { key: "tet", label: "Khách đặt vé Tết", icon: "🧧", codes: ["TET_CALLBACK"] },
-    { key: "payment", label: "Chuyển khoản", icon: "💳", codes: ["PAYMENT_PROOF"] },
-    { key: "invoice", label: "Hóa đơn", icon: "🧾", codes: ["INVOICE_REQUEST", "INVOICE_FOLLOWUP"] },
+    { key: "booking", label: "Vé xe", icon: "🎫", codes: ["BOOKING_REQUEST", "GROUP_BOOKING", "LAST_MINUTE", "SEAT_HOLD", "PAY_AT_OFFICE"] },
+    { key: "tet", label: "Đặt chỗ vé Tết", icon: "🧧", codes: ["TET_CALLBACK"] },
+    { key: "payment", label: "Xác nhận chuyển khoản", icon: "💳", codes: ["PAYMENT_PROOF"] },
     { key: "issue", label: "Khiếu nại / sự cố", icon: "⚠️", codes: ["COMPLAINT", "CARGO_INCIDENT"] },
-    { key: "other", label: "Khác", icon: "💬" },
+    { key: "other", label: "Khác", icon: "💬" },  // hóa đơn, cảnh báo hệ thống, yêu cầu khác
   ];
   const groupOf = code => (GROUPS.find(g => g.codes && g.codes.includes(code)) || { key: "other" }).key;
   const iconOf = code => GROUPS.find(g => g.key === groupOf(code)).icon;
@@ -485,7 +483,7 @@ Quy tắc bắt buộc:
             copy(prompt, card, "Đã sao chép lệnh. Dán vào Claude in Chrome trên tab Vexere.");
           };
         }
-        const total = priceTotal(h.details.estimated_price);  // giá vé trên phiếu => tự điền số tiền
+        const total = priceTotal(h.details.estimated_price) || priceTotal(h.details.amount);  // giá vé trên phiếu => tự điền số tiền
         if (total && !$(".f-amount", card).value) $(".f-amount", card).value = total;
         if (h.details.vexere && h.details.vexere.seats && h.details.vexere.seats.length) {
           $(".f-tickets", card).value = h.details.vexere.seats.length;
@@ -584,16 +582,22 @@ Quy tắc bắt buộc:
   }
 
   // ---------- danh sách + thống kê ----------
-  let view = "pending", filter = "all", items = [], pending = [];
+  let view = "pending", filter = "booking", items = [], pending = [];
+  try { filter = localStorage.getItem("phucan_tab") || "booking"; } catch (e) {}
+  if (!GROUPS.some(g => g.key === filter)) filter = "booking";
   function renderStats() {
     const box = $("#stats"); box.replaceChildren();
     GROUPS.forEach(g => {
-      const n = g.key === "all" ? pending.length : pending.filter(h => groupOf(h.reason_code) === g.key).length;
+      const n = pending.filter(h => groupOf(h.reason_code) === g.key).length;
       const b = document.createElement("button");
       b.className = `stat g-${g.key}` + (filter === g.key ? " active" : "");
       b.innerHTML = `<span class="n"></span><span class="t"></span>`;
       $(".n", b).textContent = n; $(".t", b).textContent = g.icon + " " + g.label;
-      b.onclick = () => { filter = filter === g.key ? "all" : g.key; renderStats(); renderList(); };
+      b.onclick = () => {  // 5 mục như 5 thẻ: bấm mục nào xem mục đó
+        filter = g.key;
+        try { localStorage.setItem("phucan_tab", filter); } catch (e) {}
+        renderStats(); renderList();
+      };
       box.append(b);
     });
   }
@@ -604,8 +608,8 @@ Quy tắc bắt buộc:
     const list = $("#list"); list.replaceChildren();
     if (!shown.length) {
       const d = document.createElement("div"); d.className = "panel empty";
-      d.innerHTML = view === "pending" && !q && filter === "all"
-        ? "<b>Không còn việc nào chờ xử lý 🎉</b>Bot đang tự trả lời khách." : "<b>Không có yêu cầu phù hợp</b>Thử bỏ bộ lọc hoặc từ khóa tìm kiếm.";
+      d.innerHTML = view === "pending" && !q
+        ? "<b>Mục này không còn việc chờ xử lý 🎉</b>Xem số ở các mục khác phía trên." : "<b>Không có yêu cầu phù hợp</b>Thử mục khác hoặc bỏ từ khóa tìm kiếm.";
       list.append(d);
     }
     shown.forEach(h => list.append(buildCard(h)));

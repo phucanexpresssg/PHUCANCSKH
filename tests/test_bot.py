@@ -1611,3 +1611,16 @@ def test_my_tickets_only_for_phone_linked_to_conversation(store, monkeypatch):
     assert out.startswith("OK") and "A7, B5" in out
     assert agent._my_tickets("zalo:T2", "0901234567").startswith("NOT_ALLOWED")  # người khác dò SĐT
     assert agent._my_tickets("zalo:T1", "12").startswith("NEED_PHONE")
+
+
+def test_not_held_reason_goes_on_staff_card(store, monkeypatch):
+    from app import vexere
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a: ([], ["A2: Không mở được chuyến 20:00 ngày 08/12/2026."]))
+    booking = {"customer_name": "An", "birth_year": "2005", "customer_phone": "0901234567", "route": "Sài Gòn → Nha Trang",
+               "travel_date": "08/12/2026", "departure_time": "20h00", "vehicle_type": "Xe 32 giường", "rooms": "A2",
+               "adults": "1", "children": "", "pickup_point": "Cây xăng PVOIL số 6"}
+    client = FakeClient([tool("hold_seats", dict(HOLD_ARGS, seats=["A2"]), "h"), tool("submit_booking_request", booking, "s"),
+                         text("Dạ em đã báo điều hành giữ chỗ ạ.")])
+    Agent(store, client).reply("zalo:E1", "zalo", "ok")
+    card = store.list_handoffs()[0]
+    assert "Không mở được chuyến 20:00" in card["summary"] and card["details"]["vexere_hold"].startswith("⚠️")

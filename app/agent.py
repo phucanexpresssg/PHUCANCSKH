@@ -262,6 +262,7 @@ class Agent:
         self.pending_after: dict[str, list[str]] = defaultdict(list)   # gửi sau tin trả lời (ảnh thông tin vé)
         self._holds: dict[str, dict] = {}
         self._hold_nudged: set[str] = set()
+        self._hold_errors: dict[str, str] = {}  # lý do bot không đặt được trên Vexere (ghi lên phiếu điều hành)
         self._no_pause: set[str] = set()  # khách vừa được bot đặt vé: không dừng bot, chờ khách xác nhận
         self._payment_text: dict[str, str] = {}
 
@@ -429,10 +430,16 @@ class Agent:
                     hold["booking"] = dict(args)
                     return ("OK: đã lưu (KHÔNG cần gửi điều hành). GỬI KHÁCH THÔNG TIN VÉ đúng mẫu ở kết quả "
                             "hold_seats."), False
+                why = self._hold_errors.pop(conv_key, "")
+                details = dict(args)
+                if why:
+                    details["vexere_hold"] = f"⚠️ Bot KHÔNG đặt được trên Vexere: {why}"
                 hid = self._handoff(conv_key, channel, {
-                    "reason_code": "BOOKING_REQUEST", "priority": "NORMAL",
-                    "customer_phone": args.get("customer_phone", ""), "summary": booking_summary(args),
-                }, details=dict(args))
+                    "reason_code": "BOOKING_REQUEST", "priority": "HIGH" if why else "NORMAL",
+                    "customer_phone": args.get("customer_phone", ""),
+                    "summary": (f"⚠️ Bot không đặt được trên Vexere ({why}) – nhân viên giữ chỗ tay. " if why else "")
+                               + booking_summary(args),
+                }, details=details)
                 return (
                     f"OK: đã gửi phiếu đặt vé #{hid} cho điều hành. Báo khách: điều hành sẽ kiểm tra giường trống, "
                     "xác nhận chỗ và gửi thông tin thanh toán; vé CHƯA được xác nhận cho tới lúc đó."
@@ -526,6 +533,7 @@ class Agent:
         if held:
             return (f"PARTIAL: giữ được {', '.join(held)}, KHÔNG giữ được: {'; '.join(errors)}. "
                     + self._partial_card(conv_key, channel, args, held, errors) + info_tmpl)
+        self._hold_errors[conv_key] = "; ".join(errors)[:400]
         taken = [e for e in errors if "SEAT_TAKEN" in e]
         if taken:
             return (f"NOT_HELD: {'; '.join(errors)}. Xin lỗi khách ngắn gọn, gọi lại check_seats để gửi sơ đồ mới "
