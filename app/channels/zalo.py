@@ -58,6 +58,8 @@ def parse_events(payload: dict) -> list[dict]:
         if recipient:
             return [{"type": "oa_sent", "user_id": recipient, "text": msg.get("text") or ""}]
         return []
+    if name in {"user_reacted_message", "user_react_message"} and sender:
+        return [{"type": "reaction", "user_id": sender}]
     if name == "user_send_text" and sender and msg.get("text"):
         return [{"type": "message", "event_id": f"zalo:{msg.get('msg_id')}", "user_id": sender, "text": msg["text"]}]
     if name == "user_send_image" and sender:

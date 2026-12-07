@@ -430,7 +430,9 @@
         const box = $(".booking", card); box.hidden = false;
         const dl = $("dl", box);
         const isReceipt = h.reason_code === "PAYMENT_PROOF";
-        const rows = bookingRows(h.details, isReceipt ? RECEIPT_LABELS : BOOKING_LABELS);
+        // phiếu chuyển khoản của vé bot đã đặt: hiện cả thông tin vé (khách, chuyến, giường, giá) + giao dịch
+        const rows = isReceipt ? bookingRows(h.details, BOOKING_LABELS).concat(bookingRows(h.details, RECEIPT_LABELS))
+                               : bookingRows(h.details, BOOKING_LABELS);
         if (isReceipt) {
           $(".b-title", box).textContent = "🧾 Đọc từ ảnh chuyển khoản — đối chiếu với tài khoản";
           const when = [h.details.time, h.details.date].filter(Boolean).join(" ");
@@ -471,7 +473,9 @@ Quy tắc bắt buộc:
           const digits = String(h.details.estimated_price).replace(/[^0-9]/g, "");
           if (digits) $(".f-amount", card).placeholder = digits;
         }
-        if (h.details.adults) {
+        if (h.details.vexere && h.details.vexere.seats && h.details.vexere.seats.length) {
+          $(".f-tickets", card).value = h.details.vexere.seats.length;
+        } else if (h.details.adults) {
           const n = parseInt(h.details.rooms, 10);
           if (n > 0) $(".f-tickets", card).value = n;
         }

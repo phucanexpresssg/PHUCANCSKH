@@ -1273,10 +1273,10 @@ def test_hold_seats_validation_and_agent_flow(store, monkeypatch):
             "customer_name": "An", "customer_phone": "0901234567", "birth_year": "1990", "pickup_point": "VP Q1"}
     a = Agent(store, FakeClient([]))
     assert a._hold_seats("zalo:H1", "ZALO_OA", args).startswith("HELD")
-    a._flush_hold("zalo:H1")  # bot không gửi phiếu => vẫn có phiếu trên trang điều hành
-    h = store.list_handoffs()[0]
-    assert h["reason_code"] == "SEAT_HOLD" and h["priority"] == "HIGH" and "ĐÃ GIỮ A7" in h["summary"]
-    assert "ĐÃ GIỮ A7" in h["details"]["vexere_hold"]
+    a._flush_hold("zalo:H1")  # bot tự đặt => chưa báo điều hành, chỉ theo dõi đơn
+    assert not store.list_handoffs()
+    from app import booking_flow
+    assert "ĐÃ GIỮ A7" in booking_flow.get(store, "zalo:H1")["details"]["vexere_hold"]
     assert a._hold_seats("zalo:H1", "ZALO_OA", args).startswith("NOT_HELD")  # không giữ lặp trong 2 giờ
     monkeypatch.setattr(vexere, "hold_seats", lambda *a: ([], ["A7: SEAT_TAKEN: giường A7 vừa có người đặt."]))
     assert "check_seats" in a._hold_seats("zalo:H2", "ZALO_OA", args)
@@ -1289,58 +1289,6 @@ def test_pickup_without_time_and_meeting_table():
     out = kb.query("TICKET_BOOKING", "giờ đón ở Sài Gòn")
     assert "Chuyến 12h15 (trưa, tùy ngày): Văn phòng Q1 có mặt 11h45" in out and "KHÔNG BÁO GIỜ CHO KHÁCH" in out
     assert "Cây xăng số 6 có mặt 22h00" in out and "[CẦN ĐIỀN" not in out
-
-
-def test_hold_then_submit_makes_one_admin_card(store, monkeypatch):
-    from app import vexere
-    monkeypatch.setattr(vexere, "hold_seats", lambda *a: (["B5"], []))
-    hold_args = {"route": "Sài Gòn - Nha Trang", "travel_date": "08/12/2026", "departure_time": "20:00", "seats": ["B5"],
-                 "customer_name": "An", "customer_phone": "0901234567", "birth_year": "1990", "pickup_point": "VP Q1"}
-    booking = {"customer_name": "An", "birth_year": "1990", "customer_phone": "0901234567", "route": "Sài Gòn → Nha Trang",
-               "travel_date": "08/12/2026", "departure_time": "20h00", "vehicle_type": "Xe 32 giường", "rooms": "B5",
-               "adults": "1", "children": "", "pickup_point": "VP Q1"}
-    client = FakeClient([tool("hold_seats", hold_args, "t1"), tool("submit_booking_request", booking, "t2"),
-                         text("Dạ em đã giữ giường B5 ạ.")])
-    Agent(store, client).reply("zalo:H9", "zalo", "đồng ý B5")
-    cards = store.list_handoffs()
-    assert len(cards) == 1 and cards[0]["reason_code"] == "SEAT_HOLD"
-    assert cards[0]["details"]["vexere_hold"].startswith("ĐÃ GIỮ B5") and cards[0]["details"]["vehicle_type"] == "Xe 32 giường"
-
-
-def test_hold_then_customer_confirms_then_bot_sends_payment(store, monkeypatch):
-    from app import vexere
-    import app.agent as agent_mod
-    monkeypatch.setattr(vexere, "hold_seats", lambda *a: (["A7", "B5"], []))
-    monkeypatch.setattr(agent_mod, "notify_staff", lambda t: None)
-    monkeypatch.setattr(config, "PUBLIC_BASE_URL", "https://bot.example")
-    hold_args = {"route": "Sài Gòn - Nha Trang", "travel_date": "08/12/2026", "departure_time": "20:00",
-                 "seats": ["A7", "B5"], "customer_name": "An", "customer_phone": "0901234567", "birth_year": "1990",
-                 "pickup_point": "VP Q1"}
-    booking = {"customer_name": "An", "birth_year": "1990", "customer_phone": "0901234567", "route": "Sài Gòn → Nha Trang",
-               "travel_date": "08/12/2026", "departure_time": "20h00", "vehicle_type": "Xe 32 giường", "rooms": "A7, B5",
-               "adults": "2", "children": "", "pickup_point": "VP Q1"}
-    client = FakeClient([
-        tool("hold_seats", hold_args, "t1"), tool("submit_booking_request", booking, "t2"),
-        text("Dạ em đã giữ chỗ cho anh/chị ạ.\n\n- Giường: A7, B5\n\nAnh/chị kiểm tra lại giúp em, đúng thông tin "
-             "thì em gửi thông tin chuyển khoản ạ."),
-        # khách bảo sai số tiền => chặn
-        tool("send_payment_info", {"amount": 5000, "price_note": "?"}, "t3"), text("Dạ điều hành sẽ gửi ạ."),
-        tool("send_payment_info", {"amount": 660000, "price_note": "2 x 330.000đ"}, "t4"), text("Dạ đây ạ."),
-        tool("send_payment_info", {"amount": 660000, "price_note": "2 x 330.000đ"}, "t5"), text("Dạ."),
-    ])
-    agent = Agent(store, client)
-    assert "kiểm tra lại" in agent.reply("zalo:P1", "zalo", "Nguyễn An 1990 0901234567")
-    assert not store.is_paused("zalo:P1")  # đã giữ chỗ => bot chưa dừng, chờ khách xác nhận
-    assert store.list_handoffs()[0]["reason_code"] == "SEAT_HOLD"
-    assert agent.reply("zalo:P1", "zalo", "đúng rồi") == "Dạ điều hành sẽ gửi ạ."  # số tiền vô lý => không gửi
-    assert "NOT_SENT" in str(client.calls[-1][-1]) and not agent.pop_images("zalo:P1")
-    out = agent.reply("zalo:P1", "zalo", "đúng rồi em")
-    assert "660.000đ" in out and "SỐ ĐIỆN THOẠI ĐẶT VÉ" in out  # tin chuyển khoản do hệ thống soạn
-    assert agent.pop_images("zalo:P1")[0].endswith("static/thong_tin_chuyen_khoan.jpg")
-    assert "Bot đã gửi khách thông tin chuyển khoản 660.000đ" in [h for h in store.list_handoffs()
-                                                                         if h["reason_code"] == "SEAT_HOLD"][0]["summary"]
-    assert agent.reply("zalo:P1", "zalo", "ok") == "Dạ."  # gửi rồi thì không gửi lần 2
-    assert not agent.pop_images("zalo:P1")
 
 
 def test_local_images_are_uploaded_not_linked(monkeypatch, tmp_path):
@@ -1376,22 +1324,6 @@ def test_local_images_are_uploaded_not_linked(monkeypatch, tmp_path):
     assert got["kw"][1]["json"]["message"]["attachment"]["payload"]["elements"][0]["attachment_id"] == "ATT1"
     facebook.send_image("P1", str(img))
     assert '"type": "image"' in got["kw"][2]["data"]["message"] and "filedata" in got["kw"][2]["files"]
-
-
-def test_hold_card_shows_price_and_missing_info_warning(store, monkeypatch):
-    from app import vexere
-    got = {}
-    monkeypatch.setattr(vexere, "hold_seats", lambda *a: got.setdefault("a", a) and (
-        ["A7"], ["A7: INFO_MISSING: đã giữ giường A7 nhưng vé chưa lưu được họ tên; nhân viên điền tay."]))
-    args = {"route": "Sài Gòn - Nha Trang", "travel_date": "08/12/2026", "departure_time": "20:00", "seats": ["A7"],
-            "customer_name": "An", "customer_phone": "0901234567", "birth_year": "1990", "pickup_point": "VP Q1",
-            "ticket_price": "330.000đ"}
-    a = Agent(store, FakeClient([tool("hold_seats", args), text("Dạ em đã giữ chỗ ạ.")]))
-    a.reply("zalo:PR1", "zalo", "A7")
-    assert got["a"][-1] == "330.000đ"  # giá được ghi vào ghi chú vé Vexere
-    card = [h for h in store.list_handoffs() if h["reason_code"] == "SEAT_HOLD"][0]
-    assert card["details"]["estimated_price"] == "330.000đ" and "Giá: 330.000đ" in card["details"]["vexere_hold"]
-    assert "CHƯA CÓ THÔNG TIN KHÁCH" in card["details"]["vexere_hold"]
 
 
 def test_submit_without_hold_still_pauses(store):
@@ -1486,4 +1418,88 @@ def test_confirm_paid_takes_time_from_customer_receipt(monkeypatch, tmp_path):
 def test_seat_step_is_mandatory_and_ticket_info_sent():
     from app.prompt import SYSTEM_PROMPT as p
     assert "gọi check_seats LUÔN trong lượt đó, TRƯỚC khi hỏi khu vực/điểm đón" in p
-    assert "gọi hold_seats NGAY (không hỏi khách xác nhận lại)" in p
+    assert "gọi hold_seats NGAY (không hỏi khách xác nhận lại, KHÔNG gửi điều hành)" in p
+
+
+HOLD_ARGS = {"route": "Sài Gòn - Nha Trang", "travel_date": "08/12/2026", "departure_time": "20:00",
+             "seats": ["A7", "B5"], "customer_name": "An", "customer_phone": "0901234567", "birth_year": "1990",
+             "pickup_point": "VP Q1", "ticket_price": "330.000đ x 2", "total_amount": 660000}
+
+
+def _booked(store, monkeypatch, conv, extra=()):
+    from app import vexere
+    import app.agent as agent_mod
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a: (["A7", "B5"], []))
+    monkeypatch.setattr(agent_mod, "notify_staff", lambda t: None)
+    client = FakeClient([tool("hold_seats", HOLD_ARGS, "t1"),
+                         text("Dạ em đã đặt vé cho anh/chị ạ.\n\n- Giường: A7, B5\n- Giá vé: 330.000đ x 2\n\n"
+                              "Anh/chị kiểm tra lại giúp em, thông tin đúng thì em gửi thông tin chuyển khoản ạ."),
+                         *extra])
+    agent = Agent(store, client)
+    out = agent.reply(conv, "zalo", "Nguyễn An 1990 0901234567")
+    return agent, client, out
+
+
+def test_bot_books_and_sends_ticket_without_admin_card(store, monkeypatch):
+    agent, client, out = _booked(store, monkeypatch, "zalo:B1")
+    assert "kiểm tra lại" in out and not store.is_paused("zalo:B1")
+    assert not store.list_handoffs()  # chưa đẩy điều hành
+    assert "KHÔNG gọi submit_booking_request" in json.dumps(client.calls[1], ensure_ascii=False)
+
+
+def test_customer_confirms_then_bot_sends_payment_once(store, monkeypatch):
+    agent, client, _ = _booked(store, monkeypatch, "zalo:B2", [
+        tool("send_payment_info", {}, "t2"), text("Dạ đây ạ."),
+        tool("send_payment_info", {}, "t3"), text("Dạ."),
+    ])
+    out = agent.reply("zalo:B2", "zalo", "đúng rồi em")
+    assert "660.000đ" in out and "SỐ ĐIỆN THOẠI ĐẶT VÉ" in out
+    assert agent.pop_images("zalo:B2")[0].endswith("thong_tin_chuyen_khoan.jpg")
+    assert agent.reply("zalo:B2", "zalo", "ok") == "Dạ."  # không gửi lần 2
+    assert "NOT_SENT" in json.dumps(client.calls[-1], ensure_ascii=False)
+
+
+def test_payment_sent_on_reaction_or_after_5_minutes(store, monkeypatch, tmp_path):
+    import app.main as main
+    from app import booking_flow
+    agent, _, _ = _booked(store, monkeypatch, "zalo:B3")
+    monkeypatch.setattr(main, "store", store)
+    monkeypatch.setattr(main, "get_agent", lambda: agent)
+    sent = []
+    monkeypatch.setattr(main.zalo_client, "send_image", lambda u, url: sent.append(("img", u)))
+    monkeypatch.setattr(main.zalo_client, "send_text", lambda u, t: sent.append(("txt", u, t)))
+    assert booking_flow.due(store) == []  # chưa đủ 5 phút
+    b = json.loads(store.get_kv("booking:zalo:B3"))
+    b["ts"] -= 301
+    store.set_kv("booking:zalo:B3", json.dumps(b))
+    assert booking_flow.due(store) == ["zalo:B3"]
+    assert main.deliver_payment("zalo:B3", "im 5 phút")
+    assert sent[0] == ("img", "B3") and "660.000đ" in sent[1][2]
+    assert not main.deliver_payment("zalo:B3", "thả cảm xúc") and len(sent) == 2  # chỉ 1 lần
+    assert booking_flow.due(store) == []
+    assert "660.000đ" in store.get_kv("botnote:zalo:B3")
+    from app.channels import zalo as zch, facebook as fbch
+    assert zch.parse_events({"event_name": "user_reacted_message", "sender": {"id": "B3"}})[0]["type"] == "reaction"
+    fb = {"object": "page", "entry": [{"id": "P", "messaging": [
+        {"sender": {"id": "U"}, "recipient": {"id": "P"}, "reaction": {"reaction": "like", "action": "react"}}]}]}
+    assert fbch.parse_events(fb)[0]["type"] == "reaction"
+
+
+def test_receipt_pushes_full_ticket_with_price_to_admin(store, monkeypatch):
+    import app.main as main
+    agent, _, _ = _booked(store, monkeypatch, "zalo:B4")
+    monkeypatch.setattr(main, "store", store)
+    monkeypatch.setattr(main, "notify_staff", lambda t: None)
+    monkeypatch.setattr(main.receipt, "read_receipt", lambda url: {
+        "amount": "600.000đ", "time": "09:35", "date": "08/12/2026", "content": "0901234567", "receiver": "",
+        "receiver_account": "", "receiver_bank": "", "bank": "", "account_check": "OK",
+        "account_check_text": "Đúng tài khoản", "note": "MB_09:35 08/12/2026"})
+    replies = []
+    assert main.handle_receipt("zalo:B4", "ZALO_OA", "https://x/img.jpg", replies.append)
+    card = store.list_handoffs()[0]
+    assert card["reason_code"] == "PAYMENT_PROOF" and store.is_paused("zalo:B4")
+    assert "Vé bot đã đặt: giường A7, B5" in card["summary"] and "GIÁ VÉ 660.000đ" in card["summary"]
+    assert "KHÁC GIÁ VÉ" in card["summary"]  # chuyển 600k mà vé 660k
+    d = card["details"]
+    assert d["customer_name"] == "An" and d["estimated_price"].startswith("660.000đ") and d["time"] == "09:35"
+    assert d["vexere"]["seats"] == ["A7", "B5"]  # để nhân viên xác nhận xong bot ghi MB_ lên vé

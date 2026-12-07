@@ -47,6 +47,10 @@ def parse_events(payload: dict) -> list[dict]:
     for entry in payload.get("entry", []):
         page_id = str(entry.get("id", ""))
         for ev in entry.get("messaging", []):
+            react = ev.get("reaction") or {}
+            if react and react.get("action", "react") == "react" and (ev.get("sender") or {}).get("id"):
+                events.append({"type": "reaction", "user_id": ev["sender"]["id"], "page_id": page_id})
+                continue
             msg = ev.get("message") or {}
             if msg.get("is_echo"):
                 # Tin do Page gửi đi. Không phải bot gửi => nhân viên đang trả lời tay.

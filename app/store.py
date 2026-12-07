@@ -298,6 +298,12 @@ class Store:
             row = self._db.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()
         return row["value"] if row else None
 
+    def kv_items(self, prefix: str) -> list[tuple[str, str]]:
+        with self._lock:
+            rows = self._db.execute("SELECT key, value FROM kv WHERE key LIKE ? AND value != ''",
+                                    (prefix.replace("%", "") + "%",)).fetchall()
+        return [(r["key"], r["value"]) for r in rows]
+
     def set_kv(self, key: str, value: str) -> None:
         with self._lock:
             self._db.execute(

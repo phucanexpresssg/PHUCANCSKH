@@ -14,8 +14,8 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, confirm, payment, receipt, seatmap, vexere
-from .agent import Agent, create_agent
+from . import booking_flow, config, confirm, payment, receipt, seatmap, vexere
+from .agent import Agent, booking_summary, create_agent, payment_fallback
 from .notify import format_handoff, notify_staff
 from .channels import facebook, zalo
 from .store import Store
@@ -154,6 +154,10 @@ async def fb_webhook(request: Request, background: BackgroundTasks,
         if ev["type"] == "staff_reply":
             # Nhân viên đã trả lời tay trong hộp thư Page => bot nhường lại.
             store.pause(f"fb:{ev['user_id']}", config.STAFF_REPLY_PAUSE_HOURS)
+        elif ev["type"] == "reaction":  # khách thả cảm xúc vào tin (thông tin vé) => coi như xác nhận
+            if ev.get("page_id"):
+                store.set_kv(f"fbpage:{ev['user_id']}", ev["page_id"])
+            background.add_task(deliver_payment, f"fb:{ev['user_id']}", "khách thả cảm xúc")
         elif store.first_time_seen(ev["event_id"]):
             background.add_task(handle_fb_event, ev)
     return {"ok": True}  # trả 200 ngay, xử lý sau để Facebook không gửi lại
@@ -241,11 +245,13 @@ def handle_receipt(conv_key: str, channel: str, image_url: str, send) -> bool:
     info = receipt.read_receipt(image_url)
     if not info:
         return False
+    booking = booking_flow.finish(store, conv_key)  # vé bot đã đặt cho khách (nếu có)
     if info.get("unreadable"):
         # Không đọc được ảnh (lỗi tải/AI): có thể là chuyển khoản => an toàn nhất là dừng bot, nhờ nhân viên xem.
         data = {"reason_code": "PAYMENT_PROOF", "priority": "HIGH",
-                "summary": "Khách gửi ẢNH nhưng bot không đọc được (có thể là ảnh chuyển khoản). Nhân viên mở Zalo/Facebook xem ảnh."}
-        hid = store.add_handoff(conv_key, channel, data)
+                "summary": _ticket_line(booking) + "Khách gửi ẢNH nhưng bot không đọc được (có thể là ảnh chuyển khoản). "
+                           "Nhân viên mở Zalo/Facebook xem ảnh."}
+        hid = store.add_handoff(conv_key, channel, data, _ticket_details(booking) or None)
         notify_staff(format_handoff(hid, conv_key, channel, data))
         store.pause(conv_key)
         send(IMAGE_ACK)
@@ -255,9 +261,14 @@ def handle_receipt(conv_key: str, channel: str, image_url: str, send) -> bool:
         ". KIỂM TRA TIỀN ĐÃ VÀO TÀI KHOẢN trước khi xác nhận vé."
     if info["account_check"] == "SAI":
         summary = "⚠️ SAI TÀI KHOẢN NHẬN. " + summary
+    if booking and booking.get("amount") and info.get("amount"):
+        got = int("".join(ch for ch in str(info["amount"]) if ch.isdigit()) or 0)
+        if got and got != booking["amount"]:
+            summary = f"⚠️ SỐ TIỀN CK ({info['amount']}) KHÁC GIÁ VÉ ({payment.format_vnd(booking['amount'])}). " + summary
+    summary = _ticket_line(booking) + summary
     data = {"reason_code": "PAYMENT_PROOF", "priority": "URGENT" if info["account_check"] == "SAI" else "HIGH",
             "summary": summary}
-    hid = store.add_handoff(conv_key, channel, data, info)
+    hid = store.add_handoff(conv_key, channel, data, {**_ticket_details(booking), **info})
     lines = [format_handoff(hid, conv_key, channel, data)]
     lines.append(info["account_check_text"])
     for label, key in (("Số tiền", "amount"), ("Thời gian GD", "time"), ("Ngày GD", "date"),
@@ -271,6 +282,70 @@ def handle_receipt(conv_key: str, channel: str, image_url: str, send) -> bool:
     store.pause(conv_key)
     send(RECEIPT_ACK)
     return True
+
+
+def _ticket_details(booking: dict | None) -> dict:
+    return dict((booking or {}).get("details") or {})
+
+
+def _ticket_line(booking: dict | None) -> str:
+    """Dòng đầu phiếu chuyển khoản: vé bot đã đặt + giá vé."""
+    d = _ticket_details(booking)
+    if not d:
+        return ""
+    seats = ", ".join((d.get("vexere") or {}).get("seats") or []) or d.get("rooms", "")
+    price = d.get("estimated_price") or "chưa rõ"
+    return f"🎫 Vé bot đã đặt: giường {seats} – {booking_summary(d)} – GIÁ VÉ {price}. "
+
+
+def _send_to(conv_key: str):
+    """Hàm gửi (ảnh, chữ) cho khách theo kênh."""
+    channel, _, user_id = conv_key.partition(":")
+    if channel == "fb":
+        page = store.get_kv(f"fbpage:{user_id}") or ""
+        return (lambda u: facebook.send_image(user_id, u, page_id=page),
+                lambda t: facebook.send_message(user_id, t, page_id=page))
+    if channel == "zalo":
+        return (lambda u: zalo_client.send_image(user_id, u), lambda t: zalo_client.send_text(user_id, t))
+    return None
+
+
+def deliver_payment(conv_key: str, why: str) -> bool:
+    """Gửi khách thông tin chuyển khoản cho vé bot đã đặt (khi khách thả cảm xúc / im 5 phút). Mỗi vé 1 lần."""
+    if store.is_paused(conv_key):
+        return False  # nhân viên đang xử lý khách này
+    b = booking_flow.claim_payment(store, conv_key)
+    if not b:
+        return False
+    senders = _send_to(conv_key)
+    img = payment.image_path()
+    if not (b["amount"] and img and senders):
+        payment_fallback(get_agent(), conv_key, b)
+        return False
+    send_img, send_txt = senders
+    text = payment.build_message(b["amount"])
+    try:
+        send_img(img)
+    except Exception:
+        log.exception("Không gửi được ảnh tài khoản cho %s", conv_key)
+    send_txt(text)
+    get_agent().note_sent(conv_key, text)
+    log.info("Đã tự gửi thông tin chuyển khoản %s cho %s (%s)", payment.format_vnd(b["amount"]), conv_key, why)
+    return True
+
+
+def _payment_timer() -> None:
+    """Khách nhận thông tin vé mà im 5 phút => tự gửi thông tin chuyển khoản."""
+    while True:
+        time.sleep(20)
+        try:
+            for conv in booking_flow.due(store):
+                deliver_payment(conv, "khách chưa phản hồi 5 phút")
+        except Exception:
+            log.exception("Lỗi hẹn giờ gửi thanh toán")
+
+
+threading.Thread(target=_payment_timer, daemon=True, name="payment-timer").start()
 
 
 def send_images(conv_key: str, send) -> None:
@@ -333,6 +408,9 @@ async def zalo_webhook(request: Request, background: BackgroundTasks,
             store.pause(f"zalo:{ev['user_id']}", config.STAFF_REPLY_PAUSE_HOURS)
             log.info("Zalo: nhân viên đã nhắn khách zalo:%s => bot tạm dừng với khách này %s giờ",
                      ev["user_id"], config.STAFF_REPLY_PAUSE_HOURS)
+            continue
+        if ev["type"] == "reaction":  # khách thả cảm xúc vào tin (thông tin vé) => coi như xác nhận
+            background.add_task(deliver_payment, f"zalo:{ev['user_id']}", "khách thả cảm xúc")
             continue
         if store.first_time_seen(ev["event_id"]):
             background.add_task(handle_zalo_event, ev)
