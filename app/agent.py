@@ -268,7 +268,10 @@ class Agent:
             if note:
                 self.store.set_kv(f"botnote:{conv_key}", "")
                 note = f"[Hệ thống đã tự gửi khách: {note}]\n"
-            messages.append({"role": "user", "content": f"[Kênh: {channel} | Hôm nay: {today}]\n{note or ''}{text}"})
+            known = known_info([*_user_texts(messages), text])
+            known = f"[Khách ĐÃ cung cấp trong cuộc trò chuyện: {known} => KHÔNG hỏi lại]\n" if known else ""
+            messages.append({"role": "user",
+                             "content": f"[Kênh: {channel} | Hôm nay: {today}]\n{known}{note or ''}{text}"})
             handed_off = False
             handoffs_before = self.store.count_handoffs(conv_key)
             try:
@@ -688,3 +691,43 @@ def payment_fallback(agent, conv_key: str, b: dict) -> None:
         "reason_code": "BOOKING_REQUEST", "priority": "HIGH", "customer_phone": d.get("customer_phone", ""),
         "summary": "🎫 Bot đã đặt vé nhưng CHƯA gửi được thông tin thanh toán (chưa rõ số tiền). Nhân viên gửi thanh "
                    "toán cho khách. " + booking_summary(d)}, details=d)
+
+
+_YEAR_RE = re.compile(r"(?<!\d)(19[3-9]\d|200\d|201\d)(?!\d)")
+_HEADER_RE = re.compile(r"^\[(Kênh|Khách ĐÃ|Hệ thống)[^\]]*\]\n?", re.MULTILINE)
+
+
+def _user_texts(messages: list) -> list[str]:
+    """Chữ khách đã nhắn trong lịch sử (bỏ các dòng hệ thống bot tự chèn)."""
+    out = []
+    for m in messages:
+        if m.get("role") == "user" and isinstance(m.get("content"), str):
+            out.append(_HEADER_RE.sub("", m["content"]))
+    return out
+
+
+def known_info(texts: list[str]) -> str:
+    """Rút nhanh các thông tin chắc chắn khách đã nhắn (SĐT, năm sinh, mã giường) để bot không hỏi lại."""
+    phones, years, seats = [], [], []
+    for t in texts:
+        for m in _PHONE_RE.finditer(t):
+            p = re.sub(r"\D", "", m.group())
+            p = "0" + p[2:] if p.startswith("84") else p
+            if p not in phones:
+                phones.append(p)
+        clean = _PHONE_RE.sub(" ", t)
+        for y in _YEAR_RE.findall(clean):
+            if y not in years:
+                years.append(y)
+        for sm in vexere.SEAT_RE.finditer(clean):
+            code = sm.group().upper().replace(" ", "")
+            if code not in seats:
+                seats.append(code)
+    parts = []
+    if phones:
+        parts.append("SĐT " + ", ".join(phones[-2:]))
+    if years:
+        parts.append("năm sinh " + ", ".join(years[-3:]))
+    if seats:
+        parts.append("giường " + ", ".join(seats[-6:]))
+    return "; ".join(parts)

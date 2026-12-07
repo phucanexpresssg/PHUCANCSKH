@@ -1583,3 +1583,18 @@ def test_submit_redirected_to_hold_when_auto_booking_on(store, monkeypatch):
     assert "CALL_HOLD_FIRST" in json.dumps(client.calls[1], ensure_ascii=False)
     assert "Cây xăng PVOIL số 6" in out and not store.list_handoffs() and not store.is_paused("zalo:N1")
     assert len(agent.pop_after_images("zalo:N1")) == 1
+
+
+def test_known_info_prevents_asking_again(store):
+    from app.agent import known_info
+    assert known_info(["A2", "A4", "Huỳnh Ngọc Thông 2005 0342 547 122"]) == \
+        "SĐT 0342547122; năm sinh 2005; giường A2, A4"
+    assert known_info(["mai 2 người đi 20h"]) == ""
+    client = FakeClient([text("Dạ em ghi nhận ạ."), text("Dạ khu Thủ Đức anh/chị ra đón ở Cây xăng PVOIL số 6 ạ.")])
+    a = Agent(store, client)
+    a.reply("zalo:K1", "zalo", "Huỳnh Văn A 2005 0901234567")
+    a.reply("zalo:K1", "zalo", "Thủ đức")
+    last = client.calls[1][-1]["content"]
+    assert "[Khách ĐÃ cung cấp trong cuộc trò chuyện: SĐT 0901234567; năm sinh 2005 => KHÔNG hỏi lại]" in last
+    from app.prompt import SYSTEM_PROMPT as p
+    assert "KHÔNG HỎI LẠI" in p
