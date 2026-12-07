@@ -270,7 +270,8 @@ class _Worker:
         return text, (data.get("seats") or []) if ok and text.startswith("OK") else []
 
     def _hold(self, ctx, route: str, date: str, hour: str, seat: str, info: dict) -> str:
-        """Giữ 1 giường: bấm B ở giường trống -> điền SĐT, tên, năm sinh, ghi chú -> Cập nhật -> kiểm tra lại."""
+        """Giữ 1 giường, làm liền một mạch như nhân viên:
+        bấm B (giữ chỗ) -> bấm U ở vé vừa giữ -> điền SĐT, họ tên, năm sinh, ghi chú -> Cập nhật -> mở U kiểm tra lại."""
         page, ok = self._open_trip(ctx, route, date, hour)
         data = page.evaluate(_READ_JS) or {}
         if not ok or not summarize(route, date, hour, data).startswith("OK"):
@@ -280,58 +281,66 @@ class _Worker:
             raise VexereError(f"SEAT_NOT_FOUND: chuyến này không có giường {seat}.")
         pos = match[0]["pos"]
         if not match[0]["free"]:
-            # giường đã có vé: nếu là vé của chính khách này / vé bot giữ dở lần trước -> bấm U điền tiếp
+            # giường đã có vé: nếu là vé của chính khách này / vé bot giữ dở -> bấm U điền tiếp
             if self._adopt(page, pos, seat, info, allow_blank=False):
                 return f"OK: đã giữ giường {seat} (cập nhật vé có sẵn)."
             raise VexereError(f"SEAT_TAKEN: giường {seat} vừa có người đặt.")
+        # 1) bấm B giữ chỗ
         li = page.locator(f'.vbooking-sheet li.seat[data-position="{pos}"]')
         li.hover()
         li.locator('button[data-type="book"]').click(force=True)
-        popup = page.locator("#update-popup")
-        popup.wait_for(state="visible", timeout=15000)
-        opened = True
-        err = None
-        try:
-            picked = popup.locator("#seat-no").inner_text(timeout=5000).replace("\n", " ")
-            if seat.upper() not in picked.upper().split():
-                raise VexereError(f"Hộp giữ chỗ chọn nhầm giường ({picked}).")
-            self._fill_customer(page, popup, info)
-            popup.locator("button.btn-update").click()
-            popup.wait_for(state="hidden", timeout=15000)
-            opened = False
-        except VexereError:
-            raise
-        except Exception as e:  # lỗi giữa chừng: thử lại bằng nút U ở dưới
-            err = e
-            log.warning("Giữ chỗ %s bằng B lỗi: %s -> thử U", seat, e)
-        finally:
-            if opened:
-                try:
-                    popup.locator("button.btn-close").click(timeout=3000)
-                    popup.wait_for(state="hidden", timeout=5000)
-                except Exception:
-                    try:
-                        page.keyboard.press("Escape")
-                    except Exception:
-                        pass
+        self._finish_book_popup(page, seat, info)
         page.wait_for_timeout(1500)
         after = page.evaluate(_READ_JS) or {}
         now = [s for s in after.get("seats") or [] if s["code"].upper() == seat.upper()]
         if not now or now[0]["free"]:
-            if err:
-                raise VexereError(f"Không giữ được giường {seat} (lỗi hộp đặt vé: {str(err)[:150]}).")
-            raise VexereError(f"Đã bấm Cập nhật nhưng giường {seat} vẫn trống, chưa chắc giữ được.")
-        if err:  # giường đã bị giữ nhưng có thể vé trống -> bấm U điền thông tin
-            if self._adopt(page, now[0]["pos"], seat, info, allow_blank=True):
-                return f"OK: đã giữ giường {seat}."
-            raise VexereError(f"Giường {seat} đã có vé của SĐT khác, bot không sửa.")
-        # mở lại vé kiểm tra SĐT + họ tên đã lưu thật; thiếu thì điền lại và lưu lần nữa
-        for attempt in range(2):
-            missing = self._check_saved(page, now[0]["pos"], info, fix=attempt == 0)
-            if not missing:
-                return f"OK: đã giữ giường {seat}."
-            page.wait_for_timeout(1500)
-        raise VexereError(f"INFO_MISSING: đã giữ giường {seat} nhưng vé chưa lưu được {missing}; nhân viên điền tay.")
+            raise VexereError(f"Đã bấm B nhưng giường {seat} vẫn trống, chưa giữ được.")
+        # 2) bấm U điền thông tin vé -> Cập nhật -> kiểm tra
+        if self._adopt(page, now[0]["pos"], seat, info, allow_blank=True):
+            return f"OK: đã giữ giường {seat}."
+        raise VexereError(f"INFO_MISSING: đã giữ giường {seat} nhưng chưa điền được thông tin vé; nhân viên bấm U điền tay.")
+
+    def _finish_book_popup(self, page, seat: str, info: dict) -> None:
+        """Sau khi bấm B: có hộp hiện ra thì bấm Cập nhật để giữ chỗ (hộp đòi SĐT/tên thì điền rồi bấm lại).
+        Không có hộp (B giữ chỗ ngay) thì thôi. Lỗi thì đóng hộp, để bước U lo phần thông tin."""
+        popup = page.locator("#update-popup")
+        try:
+            popup.wait_for(state="visible", timeout=6000)
+        except Exception:
+            return
+        try:
+            picked = popup.locator("#seat-no").inner_text(timeout=5000).replace("\n", " ")
+            if seat.upper() not in picked.upper().split():
+                raise VexereError(f"Hộp giữ chỗ chọn nhầm giường ({picked}).")
+            popup.locator("button.btn-update").click()
+            try:
+                popup.wait_for(state="hidden", timeout=6000)
+                return
+            except Exception:
+                pass
+            log.info("Hộp B chưa đóng, điền thông tin rồi bấm lại")
+            self._fill_customer(page, popup, info)
+            popup.locator("button.btn-update").click()
+            popup.wait_for(state="hidden", timeout=15000)
+        except VexereError:
+            self._close_popup(page)
+            raise
+        except Exception as e:
+            log.warning("Hộp B giường %s lỗi: %s -> đóng, sang bước U", seat, e)
+            self._close_popup(page)
+
+    @staticmethod
+    def _close_popup(page) -> None:
+        popup = page.locator("#update-popup")
+        try:
+            if popup.is_visible():
+                popup.locator("button.btn-close").click(timeout=3000)
+                popup.wait_for(state="hidden", timeout=5000)
+        except Exception:
+            try:
+                page.keyboard.press("Escape")
+            except Exception:
+                pass
 
     @staticmethod
     def _type(page, box, value: str) -> None:
