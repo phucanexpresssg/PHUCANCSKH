@@ -455,6 +455,15 @@ class Agent:
                            "seats": held}}
         if held:
             self._no_pause.add(conv_key)
+            if self._send_ticket_card(conv_key, args, held):
+                info_tmpl = ("ẢNH THÔNG TIN VÉ (SĐT, họ tên, chuyến, giường, giá) đã được TỰ GỬI cho khách. KHÔNG chép lại "
+                             "thông tin vé; chỉ trả lời đúng 1 tin:\n\"Dạ em đã đặt vé cho anh/chị ạ. Anh/chị kiểm tra lại "
+                             "thông tin trên vé giúp em, đúng thì em gửi thông tin chuyển khoản ạ.\"\n"
+                             "KHÔNG gọi submit_booking_request, KHÔNG nói đã thanh toán. Khách xác nhận thì gọi "
+                             "send_payment_info; khách im 5 phút thì hệ thống tự gửi thanh toán.")
+                return (f"HELD: đã đặt (giữ chỗ) giường {', '.join(held)} trên hệ thống. " + info_tmpl if not errors else
+                        f"PARTIAL: giữ được {', '.join(held)}, KHÔNG giữ được: {'; '.join(errors)}. "
+                        + self._partial_card(conv_key, channel, args, held, errors) + info_tmpl)
         info_tmpl = ("GỬI KHÁCH THÔNG TIN VÉ đúng mẫu (mỗi dòng 1 ý, có dòng trống):\n"
                      "Dạ em đã đặt vé cho anh/chị ạ.\n\n- Tuyến: <đi> → <đến>\n- Ngày đi: <dd/mm/yyyy>, chuyến <giờ>\n"
                      f"- Giường: {', '.join(held)}\n- Điểm đón: <điểm đón>\n- Hành khách: <HỌ TÊN> – <SĐT>\n"
@@ -465,18 +474,38 @@ class Agent:
         if held and not errors:
             return f"HELD: đã đặt (giữ chỗ) giường {', '.join(held)} trên hệ thống. " + info_tmpl
         if held:
-            self._handoff(conv_key, channel, {
-                "reason_code": "BOOKING_REQUEST", "priority": "HIGH", "customer_phone": args["customer_phone"],
-                "summary": f"Bot đã giữ {', '.join(held)} nhưng KHÔNG giữ được: {'; '.join(errors)}. "
-                           "Nhân viên xử lý giường còn lại."})
-            return (f"PARTIAL: giữ được {', '.join(held)}, KHÔNG giữ được: {'; '.join(errors)} (đã báo điều hành). "
-                    "Nói khách giường còn lại điều hành sẽ báo sau, rồi " + info_tmpl)
+            return (f"PARTIAL: giữ được {', '.join(held)}, KHÔNG giữ được: {'; '.join(errors)}. "
+                    + self._partial_card(conv_key, channel, args, held, errors) + info_tmpl)
         taken = [e for e in errors if "SEAT_TAKEN" in e]
         if taken:
             return (f"NOT_HELD: {'; '.join(errors)}. Xin lỗi khách ngắn gọn, gọi lại check_seats để gửi sơ đồ mới "
                     "và mời khách chọn giường khác.")
         return (f"NOT_HELD: không giữ được ({'; '.join(errors)}). Gọi submit_booking_request ghi giường khách muốn; "
                 "nói khách điều hành sẽ kiểm tra và giữ chỗ.")
+
+    def _partial_card(self, conv_key: str, channel: str, args: dict, held: list, errors: list) -> str:
+        self._handoff(conv_key, channel, {
+            "reason_code": "BOOKING_REQUEST", "priority": "HIGH", "customer_phone": args["customer_phone"],
+            "summary": f"Bot đã giữ {', '.join(held)} nhưng KHÔNG giữ được: {'; '.join(errors)}. "
+                       "Nhân viên xử lý giường còn lại."})
+        return "Đã báo điều hành; nói khách giường còn lại điều hành sẽ báo sau. "
+
+    def _send_ticket_card(self, conv_key: str, args: dict, held: list) -> bool:
+        """Vẽ ảnh thông tin vé (giống thẻ vé Vexere, trạng thái "Đã đặt") gửi khách. Lỗi thì dùng tin chữ."""
+        try:
+            amount = booking_flow.valid_amount(args.get("total_amount"), len(held))
+            path = seatmap.save(seatmap.render_ticket({
+                "phone": re.sub(r"\D", "", args["customer_phone"]), "name": args["customer_name"],
+                "birth_year": args.get("birth_year", ""), "seats": held,
+                "hour": vexere.normalize_hour(args["departure_time"]).replace(".", ":"),
+                "date": vexere.normalize_date(args["travel_date"]).replace(".", "/"),
+                "route": args["route"], "price": payment.format_vnd(amount) if amount else args.get("ticket_price", ""),
+                "pickup": args.get("pickup_point", "")}))
+        except Exception:
+            log.exception("Không vẽ được ảnh thông tin vé")
+            return False
+        self.pending_images[conv_key].append(path)
+        return True
 
     def _flush_hold(self, conv_key: str) -> None:
         """Bot đã đặt vé trong lượt này => bắt đầu theo dõi đơn (chờ xác nhận -> gửi thanh toán -> chờ ảnh CK)."""

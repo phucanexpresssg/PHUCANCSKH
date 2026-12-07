@@ -108,3 +108,79 @@ def path_of(name: str):
         return None
     p = DIR / f"{name}.png"
     return p if p.exists() else None
+
+
+# ---------------- Ảnh thông tin vé gửi khách (giống thẻ vé trên Vexere) ----------------
+BLUE, CYAN_BG, HEAD_BG, CARD_BORDER = (31, 111, 178), (128, 222, 234), (241, 243, 245), (214, 218, 223)
+GREY, DARK, OK_GREEN = (140, 146, 153), (40, 44, 52), (30, 150, 75)
+
+
+def _wrap(d, text: str, font, width: int) -> list[str]:
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        t = f"{cur} {w}".strip()
+        if d.textlength(t, font=font) <= width or not cur:
+            cur = t
+        else:
+            lines.append(cur)
+            cur = w
+    return lines + ([cur] if cur else [])
+
+
+def render_ticket(t: dict) -> bytes:
+    """t: phone, name, birth_year, seats[list], hour 'HH:MM', date 'dd/mm/yyyy', route, price, pickup.
+    Ảnh chỉ có thông tin của chính khách đặt vé."""
+    import io
+
+    from PIL import Image, ImageDraw
+
+    S = 2  # vẽ gấp đôi cho nét
+    W, pad = 460 * S, 16 * S
+    f_date, f_head, f_big = _font(17 * S, True), _font(16 * S, True), _font(17 * S)
+    f_mid, f_small, f_status = _font(15 * S), _font(14 * S), _font(15 * S, True)
+    probe = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    seats = t.get("seats") or []
+    who = " ".join(x for x in (t.get("name", "").upper(), t.get("birth_year", "")) if x)
+    count = f"{len(seats)} vé" if seats else ""
+    phone_w = probe.textlength(t.get("phone", ""), font=f_head) + 8 * S
+    head_lines = _wrap(probe, "• " + who, f_head, W - 2 * pad - phone_w - probe.textlength(count, font=f_head) - 30 * S)
+    head_h = max(1, len(head_lines)) * 24 * S + 18 * S
+    trip = " • ".join(x for x in (t.get("hour", ""), t.get("date", ""), t.get("route", "")) if x)
+    trip_lines = _wrap(probe, trip, f_big, W - 2 * pad - 16 * S)
+    pickup_lines = _wrap(probe, f"Điểm đón: {t['pickup']}", f_small, W - 2 * pad - 16 * S) if t.get("pickup") else []
+    body_h = 14 * S + len(trip_lines) * 28 * S + 30 * S + len(pickup_lines) * 22 * S + 14 * S
+    top = 40 * S
+    H = top + head_h + body_h + pad
+    img = Image.new("RGB", (W, H), "white")
+    d = ImageDraw.Draw(img)
+    d.text((pad, 12 * S), t.get("date", ""), fill=BLUE, font=f_date)
+    x0, x1, y0 = pad, W - pad, top
+    d.rounded_rectangle([x0, y0, x1, H - pad], radius=8 * S, fill="white", outline=CARD_BORDER, width=2 * S)
+    d.rounded_rectangle([x0 + S, y0 + S, x1 - S, y0 + head_h], radius=8 * S, fill=HEAD_BG)
+    d.rectangle([x0 + S, y0 + head_h - 8 * S, x1 - S, y0 + head_h], fill=HEAD_BG)
+    d.line([x0, y0 + head_h, x1, y0 + head_h], fill=CARD_BORDER, width=S)
+    # dòng đầu: SĐT (tô xanh) • HỌ TÊN NĂM SINH ............ N vé
+    hx, hy = x0 + 10 * S, y0 + 9 * S
+    pw = probe.textlength(t.get("phone", ""), font=f_head)
+    d.rectangle([hx - 2 * S, hy - S, hx + pw + 2 * S, hy + 21 * S], fill=CYAN_BG)
+    d.text((hx, hy), t.get("phone", ""), fill=DARK, font=f_head)
+    for i, line in enumerate(head_lines):
+        d.text((hx + pw + 6 * S, hy + i * 24 * S), line, fill=DARK, font=f_head)
+    d.text((x1 - 10 * S, hy), count, fill=DARK, font=f_head, anchor="ra")
+    # thân thẻ
+    y = y0 + head_h + 14 * S
+    for line in trip_lines:
+        d.text((x0 + 10 * S, y), line, fill=GREY, font=f_big)
+        y += 28 * S
+    d.text((x0 + 10 * S, y), "Đã đặt", fill=OK_GREEN, font=f_status)
+    sx = x0 + 10 * S + probe.textlength("Đã đặt", font=f_status) + 8 * S
+    d.text((sx, y), ", ".join(seats), fill=BLUE, font=f_mid)
+    if t.get("price"):
+        d.text((x1 - 10 * S, y), t["price"], fill=GREY, font=f_mid, anchor="ra")
+    y += 30 * S
+    for line in pickup_lines:
+        d.text((x0 + 10 * S, y), line, fill=GREY, font=f_small)
+        y += 22 * S
+    buf = io.BytesIO()
+    img.save(buf, "PNG", optimize=True)
+    return buf.getvalue()

@@ -1427,7 +1427,10 @@ HOLD_ARGS = {"route": "Sài Gòn - Nha Trang", "travel_date": "08/12/2026", "dep
 
 
 def _booked(store, monkeypatch, conv, extra=()):
-    from app import vexere
+    import tempfile
+    from pathlib import Path
+    from app import seatmap, vexere
+    monkeypatch.setattr(seatmap, "DIR", Path(tempfile.mkdtemp()))
     import app.agent as agent_mod
     monkeypatch.setattr(vexere, "hold_seats", lambda *a: (["A7", "B5"], []))
     monkeypatch.setattr(agent_mod, "notify_staff", lambda t: None)
@@ -1437,6 +1440,7 @@ def _booked(store, monkeypatch, conv, extra=()):
                          *extra])
     agent = Agent(store, client)
     out = agent.reply(conv, "zalo", "Nguyễn An 1990 0901234567")
+    agent.ticket_imgs = agent.pop_images(conv)  # ảnh thông tin vé gửi trước tin chữ
     return agent, client, out
 
 
@@ -1444,7 +1448,17 @@ def test_bot_books_and_sends_ticket_without_admin_card(store, monkeypatch):
     agent, client, out = _booked(store, monkeypatch, "zalo:B1")
     assert "kiểm tra lại" in out and not store.is_paused("zalo:B1")
     assert not store.list_handoffs()  # chưa đẩy điều hành
-    assert "KHÔNG gọi submit_booking_request" in json.dumps(client.calls[1], ensure_ascii=False)
+    sent = json.dumps(client.calls[1], ensure_ascii=False)
+    assert "KHÔNG gọi submit_booking_request" in sent and "ẢNH THÔNG TIN VÉ" in sent
+    assert len(agent.ticket_imgs) == 1 and open(agent.ticket_imgs[0], "rb").read()[:4] == b"\x89PNG"
+
+
+def test_ticket_card_image_renders_vietnamese():
+    from app import seatmap
+    png = seatmap.render_ticket({"phone": "0901234567", "name": "Nguyễn Văn An", "birth_year": "1990",
+                                 "seats": ["VIP8", "VIP14"], "hour": "22:00", "date": "24/11/2026",
+                                 "route": "Nha Trang - Sài Gòn (VIP)", "price": "900.000đ", "pickup": "VP Nha Trang"})
+    assert png[:4] == b"\x89PNG" and len(png) > 2000
 
 
 def test_customer_confirms_then_bot_sends_payment_once(store, monkeypatch):
