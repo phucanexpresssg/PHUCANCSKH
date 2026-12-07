@@ -20,6 +20,7 @@ log = logging.getLogger("phucan.zalo")
 SEND_URL = "https://openapi.zalo.me/v3.0/oa/message/cs"
 TOKEN_URL = "https://oauth.zaloapp.com/v4/oa/access_token"
 UPLOAD_FILE_URL = "https://openapi.zalo.me/v2.0/oa/upload/file"
+UPLOAD_IMAGE_URL = "https://openapi.zalo.me/v2.0/oa/upload/image"
 MAX_LEN = 2000
 TOKEN_ERRORS = {-216, -124}  # access token hết hạn / không hợp lệ
 
@@ -113,12 +114,29 @@ class ZaloClient:
             self._send_one(user_id, text[start:start + MAX_LEN])
 
     def send_image(self, user_id: str, url: str) -> None:
+        """url là đường dẫn https hoặc file ảnh trên máy bot (file trên máy được tải thẳng lên Zalo,
+        không cần Zalo truy cập được máy bot)."""
+        if url.startswith("http"):
+            element = {"media_type": "image", "url": url}
+        else:
+            element = {"media_type": "image", "attachment_id": self._upload_image(url)}
         self._send_message(user_id, {
-            "attachment": {
-                "type": "template",
-                "payload": {"template_type": "media", "elements": [{"media_type": "image", "url": url}]},
-            }
+            "attachment": {"type": "template", "payload": {"template_type": "media", "elements": [element]}}
         })
+
+    def _upload_image(self, path: str, retried: bool = False) -> str:
+        from pathlib import Path
+        p = Path(path)
+        mime = "image/png" if p.suffix.lower() == ".png" else "image/jpeg"
+        r = httpx.post(UPLOAD_IMAGE_URL, headers={"access_token": self._token()},
+                       files={"file": (p.name, p.read_bytes(), mime)}, timeout=60)
+        data = r.json()
+        if data.get("error", 0) != 0:
+            if data.get("error") in TOKEN_ERRORS and not retried:
+                self._refresh()
+                return self._upload_image(path, retried=True)
+            raise RuntimeError(f"Zalo tải ảnh lỗi: {data}")
+        return (data.get("data") or {})["attachment_id"]
 
     def send_file(self, user_id: str, filename: str, content: bytes, retried: bool = False) -> None:
         """Gửi file (PDF hóa đơn...) cho khách: tải file lên Zalo lấy token rồi gửi tin đính kèm."""

@@ -242,7 +242,7 @@ def test_admin_send_payment(monkeypatch, tmp_path):
     assert c.post("/admin/send-payment/fb:U1", json={"amount": 660000}).status_code == 401
     r = c.post("/admin/send-payment/fb:U1", json={"amount": 660000}, headers={"X-Admin-Token": "pw"})
     assert r.status_code == 200
-    assert sent[0] == ("img", "U1", "https://bot.example.vn/static/thong_tin_chuyen_khoan.jpg")
+    assert sent[0][:2] == ("img", "U1") and sent[0][2].endswith("thong_tin_chuyen_khoan.jpg")  # tải thẳng file lên
     assert sent[1][0] == "txt" and "660.000đ" in sent[1][2]
     assert c.get("/static/thong_tin_chuyen_khoan.jpg").status_code == 200
     bad = c.post("/admin/send-payment/fbc:C1", json={"amount": 1}, headers={"X-Admin-Token": "pw"})
@@ -1234,7 +1234,7 @@ def test_seat_image_is_sent_before_answer(monkeypatch, tmp_path):
     ev = zalo.parse_events({"event_name": "user_send_text", "sender": {"id": "Z8"},
                             "message": {"msg_id": "t8", "text": "20h mai còn giường không"}})[0]
     main.handle_zalo_event(ev)
-    assert sent[0][0] == "img" and sent[0][1].startswith("https://bot.example/seatmap/")
+    assert sent[0][0] == "img" and sent[0][1].startswith(str(tmp_path / "maps")) and sent[0][1].endswith(".png")
     assert sent[1] == ("txt", "Dạ em gửi sơ đồ giường, ô đỏ là đã có người. Anh/chị chọn giường nào ạ?")
     assert "TỰ GỬI" in json.dumps(client.calls[1], ensure_ascii=False)
     name = sent[0][1].rsplit("/", 1)[1][:-4]
@@ -1336,11 +1336,46 @@ def test_hold_then_customer_confirms_then_bot_sends_payment(store, monkeypatch):
     assert "NOT_SENT" in str(client.calls[-1][-1]) and not agent.pop_images("zalo:P1")
     out = agent.reply("zalo:P1", "zalo", "đúng rồi em")
     assert "660.000đ" in out and "SỐ ĐIỆN THOẠI ĐẶT VÉ" in out  # tin chuyển khoản do hệ thống soạn
-    assert agent.pop_images("zalo:P1") == ["https://bot.example/static/thong_tin_chuyen_khoan.jpg"]
+    assert agent.pop_images("zalo:P1")[0].endswith("static/thong_tin_chuyen_khoan.jpg")
     assert "Bot đã gửi khách thông tin chuyển khoản 660.000đ" in [h for h in store.list_handoffs()
                                                                          if h["reason_code"] == "SEAT_HOLD"][0]["summary"]
     assert agent.reply("zalo:P1", "zalo", "ok") == "Dạ."  # gửi rồi thì không gửi lần 2
     assert not agent.pop_images("zalo:P1")
+
+
+def test_local_images_are_uploaded_not_linked(monkeypatch, tmp_path):
+    from app.channels import facebook, zalo
+    img = tmp_path / "a.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\nxx")
+    got = {}
+
+    class R:
+        status_code = 200
+        text = ""
+
+        def __init__(self, data=None):
+            self._d = data or {}
+
+        def json(self):
+            return self._d
+
+        def raise_for_status(self):
+            pass
+
+    def fake_post(url, **kw):
+        got.setdefault("urls", []).append(url)
+        got.setdefault("kw", []).append(kw)
+        return R({"error": 0, "data": {"attachment_id": "ATT1"}})
+    monkeypatch.setattr(zalo.httpx, "post", fake_post)
+    monkeypatch.setattr(facebook.httpx, "post", fake_post)
+    monkeypatch.setattr(config, "fb_token", lambda page="": "tok", raising=False)
+    zc = zalo.ZaloClient.__new__(zalo.ZaloClient)
+    monkeypatch.setattr(zc, "_token", lambda: "tok", raising=False)
+    zc.send_image("U1", str(img))
+    assert got["urls"][0] == zalo.UPLOAD_IMAGE_URL
+    assert got["kw"][1]["json"]["message"]["attachment"]["payload"]["elements"][0]["attachment_id"] == "ATT1"
+    facebook.send_image("P1", str(img))
+    assert '"type": "image"' in got["kw"][2]["data"]["message"] and "filedata" in got["kw"][2]["files"]
 
 
 def test_submit_without_hold_still_pauses(store):

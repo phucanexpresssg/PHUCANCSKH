@@ -9,6 +9,12 @@ from . import config
 IMAGE_PATH = "static/thong_tin_chuyen_khoan.jpg"
 
 
+def image_path() -> str:
+    """File ảnh tài khoản trên máy bot (tải thẳng lên Zalo/Facebook)."""
+    p = config.ROOT / IMAGE_PATH
+    return str(p) if p.exists() else ""
+
+
 def image_url() -> str:
     """Đường dẫn công khai ảnh tài khoản (rỗng nếu chưa có địa chỉ công khai)."""
     from .seatmap import base_url

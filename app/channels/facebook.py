@@ -131,6 +131,12 @@ def send_message(psid: str, text: str, page_id: str = "") -> None:
 
 
 def send_image(psid: str, url: str, page_id: str = "") -> None:
+    """url là đường dẫn https hoặc file ảnh trên máy bot (file trên máy được tải thẳng lên Facebook)."""
+    if not url.startswith("http"):
+        from pathlib import Path
+        p = Path(url)
+        mime = "image/png" if p.suffix.lower() == ".png" else "image/jpeg"
+        return send_file(psid, p.name, p.read_bytes(), mime, page_id, kind="image")
     _post("me/messages", {
         "recipient": {"id": psid},
         "messaging_type": "RESPONSE",
@@ -141,7 +147,7 @@ def send_image(psid: str, url: str, page_id: str = "") -> None:
     }, page_id)
 
 
-def send_file(psid: str, filename: str, content: bytes, mime: str, page_id: str = "") -> None:
+def send_file(psid: str, filename: str, content: bytes, mime: str, page_id: str = "", kind: str = "file") -> None:
     """Gửi file đính kèm (tải thẳng lên Facebook, không cần đường dẫn công khai)."""
     r = httpx.post(
         _graph("me/messages"),
@@ -149,7 +155,7 @@ def send_file(psid: str, filename: str, content: bytes, mime: str, page_id: str 
         data={
             "recipient": json.dumps({"id": psid}),
             "messaging_type": "RESPONSE",
-            "message": json.dumps({"attachment": {"type": "file", "payload": {"is_reusable": False}},
+            "message": json.dumps({"attachment": {"type": kind, "payload": {"is_reusable": False}},
                                    "metadata": BOT_METADATA}),
         },
         files={"filedata": (filename, content, mime)},

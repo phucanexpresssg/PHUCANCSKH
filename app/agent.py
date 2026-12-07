@@ -511,7 +511,7 @@ class Agent:
                     "nói khách điều hành sẽ gửi thông tin thanh toán.")
         seats = max(1, len(wait.get("seats") or []))
         amount = int(args.get("amount") or 0)
-        url = payment.image_url()
+        url = payment.image_path()
         if amount % 1000 or not MIN_SEAT_PRICE * seats <= amount <= MAX_SEAT_PRICE * seats * 2 or not url:
             log.warning("Không tự gửi chuyển khoản cho %s: số tiền %s, ảnh %r", conv_key, amount, url)
             return ("NOT_SENT: số tiền không hợp lệ hoặc chưa cấu hình ảnh tài khoản. Gọi handoff_to_human "

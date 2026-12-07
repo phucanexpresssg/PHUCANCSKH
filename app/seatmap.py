@@ -91,16 +91,16 @@ def base_url() -> str:
 
 
 def save(png: bytes) -> str:
-    """Lưu ảnh, trả về đường dẫn công khai (rỗng nếu chưa có địa chỉ công khai)."""
+    """Lưu ảnh, trả về đường dẫn file trên máy (kênh chat tải thẳng file lên, không cần địa chỉ công khai)."""
     DIR.mkdir(parents=True, exist_ok=True)
     now = time.time()
     for old in DIR.glob("*.png"):  # dọn ảnh cũ
         if now - old.stat().st_mtime > KEEP_SECONDS:
             old.unlink(missing_ok=True)
     name = secrets.token_hex(12)
-    (DIR / f"{name}.png").write_bytes(png)
-    root = base_url()
-    return f"{root}/seatmap/{name}.png" if root else ""
+    path = DIR / f"{name}.png"
+    path.write_bytes(png)
+    return str(path)
 
 
 def path_of(name: str):

@@ -450,16 +450,16 @@ def admin_send_payment(conv_key: str, req: PaymentRequest, x_admin_token: str | 
     _check_admin(x_admin_token)
     if req.amount <= 0:
         raise HTTPException(400, "số tiền không hợp lệ")
-    if not payment.image_url():
-        raise HTTPException(500, "chưa cấu hình PUBLIC_BASE_URL (hoặc NGROK_DOMAIN)")
+    if not payment.image_path():
+        raise HTTPException(500, "thiếu file static/thong_tin_chuyen_khoan.jpg")
     channel, _, user_id = conv_key.partition(":")
     text = payment.build_message(req.amount)
     if channel == "fb":
         page = store.get_kv(f"fbpage:{user_id}") or ""
-        facebook.send_image(user_id, payment.image_url(), page_id=page)
+        facebook.send_image(user_id, payment.image_path(), page_id=page)
         facebook.send_message(user_id, text, page_id=page)
     elif channel == "zalo":
-        zalo_client.send_image(user_id, payment.image_url())
+        zalo_client.send_image(user_id, payment.image_path())
         zalo_client.send_text(user_id, text)
     else:
         raise HTTPException(400, "chỉ gửi được cho khách Facebook Inbox (fb:...) hoặc Zalo OA (zalo:...)")
