@@ -221,8 +221,23 @@ CHECK_CUSTOMER_TOOL = {
     "strict": True,
 }
 TOOLS.append(CHECK_CUSTOMER_TOOL)
+MY_TICKETS_TOOL = {
+    "name": "lookup_my_tickets",
+    "description": (
+        "Tra trên hệ thống bán vé các vé của CHÍNH khách đang nhắn (theo SĐT đặt vé): ngày, giờ, tuyến, giường, trạng thái, "
+        "giá, mã vé. Gọi khi khách hỏi về vé mình đã đặt (mấy giờ, giường số mấy, mã vé, vé còn không, đã hủy chưa)."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {"customer_phone": {"type": "string", "description": "SĐT đặt vé khách đưa."}},
+        "required": ["customer_phone"],
+        "additionalProperties": False,
+    },
+    "strict": True,
+}
 if vexere.enabled():
     TOOLS.append(CHECK_SEATS_TOOL)
+    TOOLS.append(MY_TICKETS_TOOL)
 if vexere.auto_hold_enabled():
     TOOLS.append(HOLD_SEATS_TOOL)
     TOOLS.append(SEND_PAYMENT_TOOL)
@@ -426,6 +441,8 @@ class Agent:
                 return self._check_seats(conv_key, args), False
             if name == "hold_seats":
                 return self._hold_seats(conv_key, channel, args), False
+            if name == "lookup_my_tickets":
+                return self._my_tickets(conv_key, args.get("customer_phone", "")), False
             if name == "check_customer_history":
                 return self._check_customer(conv_key, channel, args.get("customer_phone", "")), False
             if name == "send_payment_info":
@@ -556,6 +573,37 @@ class Agent:
         details["estimated_price"] = (payment.format_vnd(amount) if amount else "") + (
             f" ({a['ticket_price']})" if a.get("ticket_price") else "")
         booking_flow.start(self.store, conv_key, hold["channel"], details, amount)
+
+    def _linked_phones(self, conv_key: str) -> set[str]:
+        """SĐT đã gắn với cuộc trò chuyện này (bot đặt vé / phiếu điều hành trước đó của chính khách này)."""
+        out = set()
+        b = booking_flow.get(self.store, conv_key)
+        if b:
+            out.add(customer_history.norm_phone((b.get("details") or {}).get("customer_phone", "")))
+        for h in self.store.list_handoffs(include_resolved=True):
+            if h["conv_key"] == conv_key:
+                out.add(customer_history.norm_phone(h.get("customer_phone") or ""))
+                out.add(customer_history.norm_phone((h.get("details") or {}).get("customer_phone", "")))
+        out.discard("")
+        return out
+
+    def _my_tickets(self, conv_key: str, phone: str) -> str:
+        phone = customer_history.norm_phone(phone)
+        if not phone:
+            return "NEED_PHONE: hỏi khách SĐT đặt vé (1 câu ngắn) rồi gọi lại."
+        if phone not in self._linked_phones(conv_key):
+            # chống người lạ dò lịch đi của người khác bằng SĐT
+            return ("NOT_ALLOWED: SĐT này chưa từng đặt vé qua cuộc trò chuyện này nên em KHÔNG đọc thông tin vé. Gọi "
+                    "handoff_to_human (CUSTOMER_REQUEST) ghi SĐT + điều khách hỏi, trả lời \"Dạ em báo nhân viên kiểm tra "
+                    "ngay ạ.\"")
+        h = vexere.customer_lookup(phone)
+        if not h:
+            return ("NOT_FOUND: chưa tra được hệ thống. Gọi handoff_to_human (CUSTOMER_REQUEST), trả lời \"Dạ em báo nhân "
+                    "viên kiểm tra ngay ạ.\"")
+        if not h.get("cards"):
+            return "OK: không thấy vé nào của SĐT này trên hệ thống. Hỏi lại khách SĐT đặt vé có đúng không."
+        return ("OK: các vé của khách trên hệ thống (mới nhất trước):\n- " + "\n- ".join(h["cards"]) +
+                "\nChỉ trả lời đúng điều khách hỏi, ngắn gọn (giờ, ngày, giường, trạng thái, mã vé). KHÔNG nói giờ đón.")
 
     def _check_customer(self, conv_key: str, channel: str, phone: str) -> str:
         if not customer_history.norm_phone(phone):

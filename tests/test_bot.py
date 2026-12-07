@@ -1600,3 +1600,14 @@ def test_known_info_prevents_asking_again(store):
     assert "[Khách ĐÃ cung cấp trong cuộc trò chuyện: nơi đi/khu vực đón: thủ đức; SĐT 0901234567; năm sinh 2005 => KHÔNG hỏi lại]" in last
     from app.prompt import SYSTEM_PROMPT as p
     assert "KHÔNG HỎI LẠI" in p
+
+
+def test_my_tickets_only_for_phone_linked_to_conversation(store, monkeypatch):
+    from app import vexere
+    agent, _, _ = _booked(store, monkeypatch, "zalo:T1")  # khách này đặt vé bằng 0901234567
+    monkeypatch.setattr(vexere, "customer_lookup", lambda p: {"trips": 0, "cancels": 0, "upcoming": 1, "source": "Vexere",
+        "cards": ["0901234567 • AN 1990 | 20:00 • 08/12/2026 • Sài Gòn - Nha Trang | Giữ chỗ A7, B5 | 660,000đ"]})
+    out = agent._my_tickets("zalo:T1", "0901 234 567")
+    assert out.startswith("OK") and "A7, B5" in out
+    assert agent._my_tickets("zalo:T2", "0901234567").startswith("NOT_ALLOWED")  # người khác dò SĐT
+    assert agent._my_tickets("zalo:T1", "12").startswith("NEED_PHONE")

@@ -564,7 +564,8 @@ def parse_ticket_cards(cards: list[str], today: dt.date | None = None) -> dict:
             trips += 1
         else:
             upcoming += 1
-    return {"trips": trips, "cancels": cancels, "upcoming": upcoming, "source": "Vexere"}
+    return {"trips": trips, "cancels": cancels, "upcoming": upcoming, "source": "Vexere",
+            "cards": [re.sub(r"\s*\n\s*", " | ", c)[:300] for c in cards[:12]]}
 
 
 def _dump_page(page, why: str) -> None:
