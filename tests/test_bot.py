@@ -1241,3 +1241,9 @@ def test_seat_image_is_sent_before_answer(monkeypatch, tmp_path):
     r = TestClient(main.app).get(f"/seatmap/{name}.png")
     assert r.status_code == 200 and r.content[:4] == b"\x89PNG"
     assert TestClient(main.app).get("/seatmap/..%2Fx.png").status_code == 404
+
+
+def test_ok_during_booking_is_not_goodbye():
+    from app.prompt import SYSTEM_PROMPT as p
+    assert "ĐANG ĐẶT VÉ DỞ" in p and "KHÔNG phải kết thúc" in p
+    assert "Chỉ khi KHÔNG còn việc dở" in p
