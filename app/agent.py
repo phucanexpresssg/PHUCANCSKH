@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import anthropic
 
-from . import config, kb
+from . import config, kb, vexere
 from .notify import format_handoff, notify_staff
 from .prompt import SYSTEM_PROMPT
 from .store import Store
@@ -143,6 +143,31 @@ TOOLS = [
         "strict": True,
     },
 ]
+
+CHECK_SEATS_TOOL = {
+    "name": "check_seats",
+    "description": (
+        "Tra sơ đồ giường TRỐNG theo thời gian thực trên hệ thống bán vé (chỉ xem, không giữ chỗ). "
+        "Gọi khi khách đã chọn chiều đi, ngày đi, loại xe và giờ chuyến. Trả về số giường trống và SƠ ĐỒ để gửi khách."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "route": {"type": "string", "enum": [
+                "Sài Gòn - Nha Trang", "Sài Gòn - Nha Trang (VIP)", "Nha Trang - Sài Gòn",
+                "Nha Trang - Sài Gòn (VIP)", "Vũng Tàu - Nha Trang (VIP)", "Nha Trang - Vũng Tàu (VIP)"],
+                "description": "Tuyến trên hệ thống: xe thường = tên không có (VIP); xe VIP phòng = có (VIP). "
+                               "Khách Ninh Hòa/Ninh Diêm cùng tuyến với Nha Trang."},
+            "travel_date": {"type": "string", "description": "Ngày đi dạng DD/MM/YYYY."},
+            "departure_time": {"type": "string", "description": "Giờ xuất bến đầu tuyến dạng HH:MM, ví dụ 20:00, 22:15."},
+        },
+        "required": ["route", "travel_date", "departure_time"],
+        "additionalProperties": False,
+    },
+    "strict": True,
+}
+if vexere.enabled():
+    TOOLS.append(CHECK_SEATS_TOOL)
 
 
 class _Refused(Exception):
@@ -308,6 +333,8 @@ class Agent:
                     f"OK: đã gửi phiếu đặt vé #{hid} cho điều hành. Báo khách: điều hành sẽ kiểm tra giường trống, "
                     "xác nhận chỗ và gửi thông tin thanh toán; vé CHƯA được xác nhận cho tới lúc đó."
                 ), False
+            if name == "check_seats":
+                return vexere.check_seats(args["route"], args["travel_date"], args["departure_time"]), False
             if name == "query_knowledge_base":
                 return kb.query(args["category"], args["question"]), False
             if name == "handoff_to_human":

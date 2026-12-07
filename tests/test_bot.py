@@ -1175,3 +1175,38 @@ def test_unreadable_image_pauses_and_alerts(monkeypatch, tmp_path):
     h = main.store.list_handoffs()[0]
     assert h["reason_code"] == "PAYMENT_PROOF" and "không đọc được" in h["summary"]
     assert main.store.is_paused("zalo:Z9")
+
+
+# ---------------- Vexere (chỉ xem) ----------------
+def test_vexere_render_and_summary():
+    from app import vexere
+    seats = [{"code": "C1", "pos": "1_1_1", "free": False}, {"code": "A1", "pos": "1_1_5", "free": True},
+             {"code": "B1", "pos": "1_2_3", "free": True}, {"code": "C2", "pos": "2_1_1", "free": True}]
+    m = vexere.render_map(seats)
+    assert m.startswith("Tầng dưới:\n⚫C1  🟢A1\n🟢B1") and "Tầng trên:\n🟢C2" in m
+    out = vexere.summarize("Sài Gòn - Nha Trang", "07/12/2026", "20:00", {"seats": seats, "head": ["20:00", "07/12/2026"]})
+    assert out.startswith("OK:") and "còn 3/4 giường trống (A1, B1, C2)" in out
+    assert vexere.summarize("X", "07/12/2026", "22:15", {"seats": seats, "head": ["20:00"]}).startswith("NOT_FOUND")
+    assert vexere.summarize("X", "07/12/2026", "20:00", {"seats": []}).startswith("NOT_FOUND")
+    assert vexere.trip_url("2039098", "07/12/2026", "20:00") == "https://nhaxe.vexere.com/#t=2039098&d=07.12.2026&h=20.00"
+    assert vexere.normalize_hour("22h15") == "22:15" and vexere.normalize_hour("20h") == "20:00"
+    assert vexere.normalize_date("7/12/2026") == "07/12/2026"
+
+
+def test_check_seats_disabled_or_unknown_route(monkeypatch):
+    from app import vexere
+    assert vexere.check_seats("Sài Gòn - Nha Trang", "07/12/2026", "20:00").startswith("NOT_FOUND")
+    monkeypatch.setattr(vexere, "enabled", lambda: True)
+    monkeypatch.setattr(vexere, "ROUTES", {"Sài Gòn - Nha Trang": "1"})
+    assert "chưa khai mã tuyến" in vexere.check_seats("Nha Trang - Sài Gòn", "07/12/2026", "20:30")
+    monkeypatch.setattr(vexere._worker, "ask", lambda r, d, h: f"OK {r} {d} {h}")
+    assert vexere.check_seats("Sài Gòn - Nha Trang", "7/12/2026", "20h") == "OK Sài Gòn - Nha Trang 07/12/2026 20:00"
+
+
+def test_agent_runs_check_seats_tool(store, monkeypatch):
+    from app import vexere
+    monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: "OK: còn 2 giường\n🟢A1")
+    client = FakeClient([tool("check_seats", {"route": "Sài Gòn - Nha Trang", "travel_date": "07/12/2026",
+                                              "departure_time": "20:00"}), text("Dạ còn giường ạ.")])
+    Agent(store, client).reply("zalo:V1", "zalo", "còn giường 20h tối nay không")
+    assert "🟢A1" in json.dumps(client.calls[1], ensure_ascii=False)

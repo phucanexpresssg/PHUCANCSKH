@@ -217,3 +217,19 @@ tests/                Kiểm thử tự động
 1. Bấm đúp `xuat_hoi_thoai.bat` (bot không cần tắt). Mặc định lấy 300 cuộc chat gần nhất, mỗi cuộc 60 tin.
 2. Xong, máy tự mở thư mục chứa file `data\hoi_thoai_zalo.txt`.
 3. File đã che SĐT, số tài khoản, email, tên khách. Tin ghi BOT là bot gửi, NHÂN VIÊN là người gửi. Chỉ gửi file cho người chỉnh bot, không gửi vào nhóm chung.
+
+## Bot tra giường trống trên Vexere (chỉ xem)
+
+Bot mở trang nhaxe.vexere.com bằng phiên đăng nhập đã lưu, đọc sơ đồ giường của chuyến khách hỏi và gửi khách sơ đồ do bot tự vẽ (🟢 trống / ⚫ đã có người, không có thông tin khách khác). Bot KHÔNG đặt, giữ hay hủy vé; khách chọn giường thì mã giường được ghi vào phiếu đặt vé để nhân viên giữ.
+
+1. Chạy `xem_vexere.bat`, đăng nhập Vexere trong cửa sổ trình duyệt hiện ra, gõ `q` để đóng. (Phiên đăng nhập lưu ở `data\vexere_profile`, không lưu mật khẩu.)
+2. Lấy mã từng tuyến: trên Vexere chọn tuyến, nhìn thanh địa chỉ `...#t=2039098&d=...` → số sau `t=` là mã tuyến.
+3. Mở `.env`, thêm:
+   ```
+   VEXERE_ENABLED=1
+   VEXERE_ROUTES=Sài Gòn - Nha Trang=2039098;Sài Gòn - Nha Trang (VIP)=...;Nha Trang - Sài Gòn=...;Nha Trang - Sài Gòn (VIP)=...;Vũng Tàu - Nha Trang (VIP)=...;Nha Trang - Vũng Tàu (VIP)=...
+   ```
+4. Thử: `thu_tra_giuong.bat "Sài Gòn - Nha Trang" 08/12/2026 20:00` → phải hiện số giường trống và sơ đồ khớp với Vexere.
+5. Tắt rồi bật lại bot. Phiên Vexere hết hạn thì nhóm nhân viên nhận cảnh báo; làm lại bước 1.
+
+Lưu ý: không mở `xem_vexere.bat` trong lúc bot đang chạy (cùng dùng 1 hồ sơ trình duyệt).
