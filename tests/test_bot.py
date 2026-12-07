@@ -1385,3 +1385,9 @@ def test_confirm_paid_takes_time_from_customer_receipt(monkeypatch, tmp_path):
     assert r.json()["ghi_chu_ve"] == "MB_14:02 07/12/2026"
     r = c.post("/admin/confirm-paid/zalo:R2", headers={"X-Admin-Token": "t"}, json={"tickets": 1})
     assert "ghi_chu_ve" not in r.json() and "Chưa có giờ giao dịch" in r.json()["vexere"]
+
+
+def test_seat_step_is_mandatory_and_ticket_info_sent():
+    from app.prompt import SYSTEM_PROMPT as p
+    assert "gọi check_seats LUÔN trong lượt đó, TRƯỚC khi hỏi khu vực/điểm đón" in p
+    assert "gọi hold_seats NGAY (không hỏi khách xác nhận lại)" in p

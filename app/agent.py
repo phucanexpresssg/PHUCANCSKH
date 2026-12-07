@@ -243,7 +243,8 @@ class Agent:
                 })
                 self.store.pause(conv_key)
                 return MSG_SYSTEM_ERROR
-            if answer and len(answer) > config.MAX_REPLY_CHARS:
+            # tin dạng danh sách (thông tin vé, lịch chạy) đã gọn => không rút gọn kẻo mất dòng
+            if answer and len(answer) > config.MAX_REPLY_CHARS and answer.count("\n- ") < 3:
                 short = self._shorten(answer)
                 if short:
                     log.info("Rút gọn câu trả lời %d -> %d ký tự", len(answer), len(short))
@@ -423,8 +424,11 @@ class Agent:
                            "seats": held}}
         if held and not errors:
             return (f"HELD: đã giữ giường {', '.join(held)} trên hệ thống. Gọi submit_booking_request (rooms ghi "
-                    f"\"ĐÃ GIỮ: {', '.join(held)}\"), rồi nói khách: đã giữ giường {', '.join(held)}, "
-                    "điều hành sẽ gửi thông tin thanh toán. KHÔNG nói vé đã xác nhận.")
+                    f"\"ĐÃ GIỮ: {', '.join(held)}\"), rồi GỬI KHÁCH THÔNG TIN VÉ đúng mẫu (mỗi dòng 1 ý, có dòng trống):\n"
+                    "Dạ em đã giữ chỗ cho anh/chị ạ.\n\n- Tuyến: <đi> → <đến>\n- Ngày đi: <dd/mm/yyyy>, chuyến <giờ>\n"
+                    f"- Giường: {', '.join(held)}\n- Điểm đón: <điểm đón>\n- Hành khách: <HỌ TÊN> – <SĐT>\n"
+                    "- Giá vé: <giá theo tài liệu> (chưa thanh toán)\n\nNhân viên sẽ gửi thông tin thanh toán cho anh/chị ngay ạ.\n"
+                    "KHÔNG nói vé đã xác nhận/đã thanh toán.")
         if held:
             return (f"PARTIAL: giữ được {', '.join(held)}, KHÔNG giữ được: {'; '.join(errors)}. Gọi submit_booking_request "
                     "ghi rõ cả 2 phần, nói khách giường đã giữ và điều hành sẽ xử lý giường còn lại.")

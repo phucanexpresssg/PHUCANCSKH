@@ -43,6 +43,8 @@ def _startup_report() -> None:
         f"Facebook        : {len(config.FB_PAGES)} Page, APP_SECRET {co(config.FB_APP_SECRET)}, "
         f"VERIFY_TOKEN {co(config.FB_VERIFY_TOKEN)}",
         f"Telegram        : {co(config.TELEGRAM_BOT_TOKEN and config.TELEGRAM_CHAT_ID)}",
+        f"Vexere          : tra giường {'BẬT' if vexere.enabled() else 'TẮT (VEXERE_ENABLED=1 để bật)'}, "
+        f"tự giữ chỗ {'BẬT' if vexere.auto_hold_enabled() else 'TẮT (VEXERE_AUTO_HOLD=1 để bật)'}",
         "==========================================",
     ]
     print("\n".join(lines), flush=True)
