@@ -343,5 +343,11 @@ def _alert_login() -> None:
         return
     _last_alert = time.time()
     from .notify import notify_staff
-    notify_staff("⚠️ Bot không tra được giường vì phiên đăng nhập Vexere đã hết. "
-                 "Trên máy chạy bot: tắt bot, chạy xem_vexere.bat, đăng nhập lại, gõ q, rồi bật lại bot.")
+    from .store import Store
+    msg = ("⚠️ Bot không tra/giữ được giường vì phiên đăng nhập Vexere đã hết. "
+           "Trên máy chạy bot: tắt bot, chạy xem_vexere.bat, đăng nhập lại, gõ q, rồi bật lại bot.")
+    try:  # hiện trên trang điều hành
+        Store().add_handoff("he-thong:vexere", "SYSTEM", {"reason_code": "SYSTEM_ALERT", "priority": "URGENT", "summary": msg})
+    except Exception:
+        log.exception("Không ghi được cảnh báo lên trang điều hành")
+    notify_staff(msg)

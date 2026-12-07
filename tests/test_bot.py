@@ -1272,7 +1272,10 @@ def test_hold_seats_validation_and_agent_flow(store, monkeypatch):
             "customer_name": "An", "customer_phone": "0901234567", "birth_year": "1990", "pickup_point": "VP Q1"}
     a = Agent(store, FakeClient([]))
     assert a._hold_seats("zalo:H1", "ZALO_OA", args).startswith("HELD")
-    assert "BOT ĐÃ GIỮ CHỖ" in alerts[0]
+    a._flush_hold("zalo:H1")  # bot không gửi phiếu => vẫn có phiếu trên trang điều hành
+    h = store.list_handoffs()[0]
+    assert h["reason_code"] == "SEAT_HOLD" and h["priority"] == "HIGH" and "ĐÃ GIỮ A7" in h["summary"]
+    assert "ĐÃ GIỮ A7" in h["details"]["vexere_hold"]
     assert a._hold_seats("zalo:H1", "ZALO_OA", args).startswith("NOT_HELD")  # không giữ lặp trong 2 giờ
     monkeypatch.setattr(vexere, "hold_seats", lambda *a: ([], ["A7: SEAT_TAKEN: giường A7 vừa có người đặt."]))
     assert "check_seats" in a._hold_seats("zalo:H2", "ZALO_OA", args)
@@ -1285,3 +1288,29 @@ def test_pickup_without_time_and_meeting_table():
     out = kb.query("TICKET_BOOKING", "giờ đón ở Sài Gòn")
     assert "Chuyến 12h15 (trưa, tùy ngày): Văn phòng Q1 có mặt 11h45" in out and "KHÔNG BÁO GIỜ CHO KHÁCH" in out
     assert "Cây xăng số 6 có mặt 22h00" in out and "[CẦN ĐIỀN" not in out
+
+
+def test_hold_then_submit_makes_one_admin_card(store, monkeypatch):
+    from app import vexere
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a: (["B5"], []))
+    hold_args = {"route": "Sài Gòn - Nha Trang", "travel_date": "08/12/2026", "departure_time": "20:00", "seats": ["B5"],
+                 "customer_name": "An", "customer_phone": "0901234567", "birth_year": "1990", "pickup_point": "VP Q1"}
+    booking = {"customer_name": "An", "birth_year": "1990", "customer_phone": "0901234567", "route": "Sài Gòn → Nha Trang",
+               "travel_date": "08/12/2026", "departure_time": "20h00", "vehicle_type": "Xe 32 giường", "rooms": "B5",
+               "adults": "1", "children": "", "pickup_point": "VP Q1"}
+    client = FakeClient([tool("hold_seats", hold_args, "t1"), tool("submit_booking_request", booking, "t2"),
+                         text("Dạ em đã giữ giường B5 ạ.")])
+    Agent(store, client).reply("zalo:H9", "zalo", "đồng ý B5")
+    cards = store.list_handoffs()
+    assert len(cards) == 1 and cards[0]["reason_code"] == "SEAT_HOLD"
+    assert cards[0]["details"]["vexere_hold"].startswith("ĐÃ GIỮ B5") and cards[0]["details"]["vehicle_type"] == "Xe 32 giường"
+
+
+def test_image_alert_goes_to_admin_once(monkeypatch, tmp_path):
+    import app.main as main
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "img.db")))
+    monkeypatch.setattr(main, "notify_staff", lambda t: None)
+    main.notify_image("zalo:IMG1")
+    main.notify_image("zalo:IMG1")
+    cards = main.store.list_handoffs()
+    assert len(cards) == 1 and cards[0]["reason_code"] == "PAYMENT_PROOF" and "gửi thêm ảnh" in cards[0]["summary"]

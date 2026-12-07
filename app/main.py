@@ -291,7 +291,17 @@ def seatmap_image(name: str):
 
 def notify_image(conv_key: str) -> None:
     """Khách đang được nhân viên xử lý (bot tạm dừng) gửi ảnh => báo ngay, thường là ảnh chuyển khoản."""
-    notify_staff(f"🧾 Khách {conv_key} vừa gửi HÌNH ẢNH (có thể là ảnh chuyển khoản). Vui lòng kiểm tra.")
+    """Ghi lên trang điều hành (mục Chuyển khoản) để nhân viên mở chat xem ảnh; mỗi khách 1 phiếu chờ."""
+    old = store.pending_handoff(conv_key, "PAYMENT_PROOF")
+    if old:
+        store.update_handoff(old["id"], (old["summary"] or "") + " | Khách gửi thêm ảnh.")
+        return
+    channel = "ZALO_OA" if conv_key.startswith("zalo:") else "FB_INBOX"
+    data = {"reason_code": "PAYMENT_PROOF", "priority": "HIGH",
+            "summary": "Khách gửi HÌNH ẢNH (có thể là ảnh chuyển khoản). Nhân viên mở Zalo/Facebook xem ảnh, "
+                       "KIỂM TRA TIỀN ĐÃ VÀO TÀI KHOẢN trước khi xác nhận vé."}
+    hid = store.add_handoff(conv_key, channel, data)
+    notify_staff(format_handoff(hid, conv_key, channel, data))
 
 
 # ======================= ZALO OA =======================

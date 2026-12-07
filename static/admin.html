@@ -314,11 +314,11 @@
     LAST_MINUTE: "Sát giờ chạy", BOOKING_REQUEST: "Đặt vé", API_ERROR: "Lỗi hệ thống",
     CUSTOMER_REQUEST: "Khách cần hỗ trợ", OUT_OF_SCOPE: "Ngoài phạm vi", INVOICE_REQUEST: "Xuất hóa đơn",
     INVOICE_FOLLOWUP: "Lấy hóa đơn", BOT_PROMISED: "Bot hứa báo nhân viên", PAYMENT_PROOF: "Ảnh chuyển khoản",
-    TET_CALLBACK: "Khách đặt vé Tết",
+    TET_CALLBACK: "Khách đặt vé Tết", SEAT_HOLD: "Bot đã giữ chỗ", SYSTEM_ALERT: "Cảnh báo hệ thống",
   };
   const GROUPS = [
     { key: "all", label: "Tất cả", icon: "📥" },
-    { key: "booking", label: "Đặt vé", icon: "🎫", codes: ["BOOKING_REQUEST", "GROUP_BOOKING", "LAST_MINUTE"] },
+    { key: "booking", label: "Đặt vé", icon: "🎫", codes: ["BOOKING_REQUEST", "GROUP_BOOKING", "LAST_MINUTE", "SEAT_HOLD"] },
     { key: "tet", label: "Khách đặt vé Tết", icon: "🧧", codes: ["TET_CALLBACK"] },
     { key: "payment", label: "Chuyển khoản", icon: "💳", codes: ["PAYMENT_PROOF"] },
     { key: "invoice", label: "Hóa đơn", icon: "🧾", codes: ["INVOICE_REQUEST", "INVOICE_FOLLOWUP"] },
@@ -335,6 +335,7 @@
     ["rooms", "Số phòng/giường"], ["adults", "Người lớn"], ["children", "Trẻ em"],
     ["pickup_point", "Điểm đón"], ["dropoff_point", "Điểm trả"], ["estimated_price", "Giá tạm tính"],
     ["is_tet_deposit", "Cọc Tết"], ["invoice_needed", "Xuất hóa đơn"], ["notes", "Ghi chú"],
+    ["vexere_hold", "🎫 Giữ chỗ Vexere"],
   ];
   const RECEIPT_LABELS = [
     ["account_check_text", "Tài khoản nhận"],

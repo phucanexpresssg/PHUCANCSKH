@@ -22,6 +22,8 @@ REASON_LABELS = {
     "BOT_PROMISED": "Bot đã hứa báo nhân viên",
     "PAYMENT_PROOF": "Ảnh chuyển khoản",
     "TET_CALLBACK": "Khách đặt vé Tết (gọi lại)",
+    "SEAT_HOLD": "Bot đã giữ chỗ trên Vexere",
+    "SYSTEM_ALERT": "Cảnh báo hệ thống",
 }
 
 
@@ -31,6 +33,7 @@ BOOKING_LABELS = [
     ("rooms", "Số phòng/giường"), ("adults", "Người lớn"), ("children", "Trẻ em"),
     ("pickup_point", "Điểm đón"), ("dropoff_point", "Điểm trả"), ("estimated_price", "Giá tạm tính"),
     ("is_tet_deposit", "Cọc Tết"), ("invoice_needed", "Xuất hóa đơn"), ("notes", "Ghi chú"),
+    ("vexere_hold", "🎫 Giữ chỗ Vexere"),
 ]
 
 

@@ -213,6 +213,7 @@ class Agent:
         self.client = client or anthropic.Anthropic()
         self._locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
         self.pending_images: dict[str, list[str]] = defaultdict(list)
+        self._holds: dict[str, dict] = {}
 
     def _history_key(self, conv_key: str) -> str:
         return self.HISTORY_PREFIX + conv_key
@@ -231,6 +232,7 @@ class Agent:
             handoffs_before = self.store.count_handoffs(conv_key)
             try:
                 answer, handed_off = self._run(conv_key, channel, messages)
+                self._flush_hold(conv_key)
             except (*self.API_ERRORS, _Refused) as e:
                 # Không lưu lượt dở dang vào lịch sử; chuyển người thật và tạm dừng bot với khách này.
                 log.exception("Không trả lời được: %r", e)
@@ -352,12 +354,16 @@ class Agent:
     def _execute(self, conv_key: str, channel: str, name: str, args: dict) -> tuple[str, bool]:
         try:
             if name == "submit_booking_request":
+                hold = self._holds.pop(conv_key, None)
+                details = dict(args)
+                if hold:
+                    details["vexere_hold"] = hold["text"]
                 hid = self._handoff(conv_key, channel, {
-                    "reason_code": "BOOKING_REQUEST",
-                    "priority": "NORMAL",
+                    "reason_code": "SEAT_HOLD" if hold else "BOOKING_REQUEST",
+                    "priority": "HIGH" if hold else "NORMAL",
                     "customer_phone": args.get("customer_phone", ""),
-                    "summary": booking_summary(args),
-                }, details=args)
+                    "summary": (f"🎫 {hold['text']}. " if hold else "") + booking_summary(args),
+                }, details=details)
                 return (
                     f"OK: đã gửi phiếu đặt vé #{hid} cho điều hành. Báo khách: điều hành sẽ kiểm tra giường trống, "
                     "xác nhận chỗ và gửi thông tin thanh toán; vé CHƯA được xác nhận cho tới lúc đó."
@@ -407,10 +413,11 @@ class Agent:
             args["customer_phone"], args.get("birth_year", ""), args.get("pickup_point", ""), channel)
         if held:
             self.store.set_kv(key, str(time.time()))
-            notify_staff(f"🎫 BOT ĐÃ GIỮ CHỖ trên Vexere: {args['route']} {args['departure_time']} {args['travel_date']}, "
-                         f"giường {', '.join(held)}, khách {args['customer_name']} {args['customer_phone']} ({conv_key}). "
-                         "Chưa thanh toán – nhân viên gửi thông tin thanh toán."
-                         + (f" ⚠️ Lỗi: {'; '.join(errors)}" if errors else ""))
+            # ghi vào phiếu đặt vé trên trang điều hành (submit_booking_request trong cùng lượt sẽ nhận kết quả này)
+            self._holds[conv_key] = {
+                "text": f"ĐÃ GIỮ {', '.join(held)} – {args['route']} {args['departure_time']} {args['travel_date']} "
+                        "(chưa thanh toán)" + (f" | ⚠️ KHÔNG giữ được: {'; '.join(errors)}" if errors else ""),
+                "args": args, "channel": channel}
         if held and not errors:
             return (f"HELD: đã giữ giường {', '.join(held)} trên hệ thống. Gọi submit_booking_request (rooms ghi "
                     f"\"ĐÃ GIỮ: {', '.join(held)}\"), rồi nói khách: đã giữ giường {', '.join(held)}, "
@@ -424,6 +431,21 @@ class Agent:
                     "và mời khách chọn giường khác.")
         return (f"NOT_HELD: không giữ được ({'; '.join(errors)}). Vẫn gọi submit_booking_request ghi giường khách muốn; "
                 "nói khách điều hành sẽ kiểm tra và giữ chỗ.")
+
+    def _flush_hold(self, conv_key: str) -> None:
+        """Bot giữ chỗ nhưng không gửi phiếu => vẫn tạo phiếu trên trang điều hành để nhân viên thu tiền."""
+        hold = self._holds.pop(conv_key, None)
+        if not hold:
+            return
+        a = hold["args"]
+        details = {"customer_name": a["customer_name"], "birth_year": a.get("birth_year", ""),
+                   "customer_phone": a["customer_phone"], "route": a["route"], "travel_date": a["travel_date"],
+                   "departure_time": a["departure_time"], "pickup_point": a.get("pickup_point", ""),
+                   "rooms": ", ".join(a["seats"]), "vexere_hold": hold["text"]}
+        self._handoff(conv_key, hold["channel"], {
+            "reason_code": "SEAT_HOLD", "priority": "HIGH", "customer_phone": a["customer_phone"],
+            "summary": f"🎫 {hold['text']}. Bot chưa gửi phiếu đặt vé, nhân viên liên hệ khách và gửi thanh toán."},
+            details=details)
 
     def pop_images(self, conv_key: str) -> list[str]:
         """Ảnh cần gửi khách trước câu trả lời (sơ đồ giường)."""
