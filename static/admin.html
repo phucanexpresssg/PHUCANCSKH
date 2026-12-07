@@ -284,7 +284,7 @@
           <button class="btn-primary a-pay">① Gửi thông tin thanh toán</button>
           <button class="btn-ok a-paid">② Xác nhận đã thanh toán</button>
         </div>
-        <div class="note"><span>Ghi chú vé:</span><code></code><button class="btn-ghost btn-sm a-copy">Sao chép</button></div>
+        <div class="note"><span>Ghi chú MB lên vé:</span><code></code><button class="btn-ghost btn-sm a-copy">Sao chép</button></div>
       </div>
     </details>
 
@@ -350,6 +350,22 @@
       if (typeof v === "boolean") v = v ? "Có" : "";
       return [label, v];
     }).filter(([, v]) => v);
+  }
+  // "330.000đ/giường x 2 = 660.000đ" => 660000 (lấy số sau dấu "=", không có thì số lớn nhất)
+  function priceTotal(text) {
+    if (!text) return 0;
+    let t = String(text);
+    if (t.includes("=")) t = t.slice(t.lastIndexOf("=") + 1);
+    const nums = (t.match(/\d{1,3}(?:[.,]\d{3})+|\d{4,}/g) || []).map(x => parseInt(x.replace(/[.,]/g, ""), 10));
+    const n = nums.length ? Math.max(...nums) : 0;
+    return n >= 1000 ? n : 0;
+  }
+  // ghi chú dán lên vé Vexere: MB_<giờ ngày giao dịch>
+  function mbNote(card) {
+    const t = $(".f-time", card).value.trim();
+    const note = $(".note", card);
+    $("code", note).textContent = t ? "MB_" + t : "";
+    note.style.display = t ? "flex" : "none";
   }
   function ago(ts) {
     const s = Math.max(0, Date.now() / 1000 - ts);
@@ -469,10 +485,8 @@ Quy tắc bắt buộc:
             copy(prompt, card, "Đã sao chép lệnh. Dán vào Claude in Chrome trên tab Vexere.");
           };
         }
-        if (!isReceipt && h.details.estimated_price) {
-          const digits = String(h.details.estimated_price).replace(/[^0-9]/g, "");
-          if (digits) $(".f-amount", card).placeholder = digits;
-        }
+        const total = priceTotal(h.details.estimated_price);  // giá vé trên phiếu => tự điền số tiền
+        if (total && !$(".f-amount", card).value) $(".f-amount", card).value = total;
         if (h.details.vexere && h.details.vexere.seats && h.details.vexere.seats.length) {
           $(".f-tickets", card).value = h.details.vexere.seats.length;
         } else if (h.details.adults) {
@@ -540,6 +554,8 @@ Quy tắc bắt buộc:
       busy(false);
     };
 
+    $(".f-time", card).addEventListener("input", () => mbNote(card));
+    mbNote(card);
     $(".a-copy", card).onclick = () => { const t = $(".note code", card).textContent; copy(t, card, "Đã sao chép: " + t); };
 
     if (!manual) {
