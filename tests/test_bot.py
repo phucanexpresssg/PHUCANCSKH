@@ -1368,3 +1368,20 @@ def test_ticket_target_from_plain_booking():
     assert t == {"route": "Nha Trang - Sài Gòn (VIP)", "date": "09/12/2026", "hour": "21:30", "seats": ["VIP5"], "phone": ""}
     assert vexere.ticket_target({"route": "Sài Gòn → Nha Trang", "travel_date": "9/12/2026",
                                  "departure_time": "20h", "rooms": "1"}) is None  # chưa có giường
+
+
+def test_confirm_paid_takes_time_from_customer_receipt(monkeypatch, tmp_path):
+    import app.main as main
+    from app import vexere
+    from fastapi.testclient import TestClient
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "rt.db")))
+    monkeypatch.setattr(config, "ADMIN_TOKEN", "t")
+    monkeypatch.setattr(main.zalo_client, "send_text", lambda u, t: None)
+    monkeypatch.setattr(vexere, "enabled", lambda: False)
+    main.store.add_handoff("zalo:R1", "ZALO_OA", {"reason_code": "PAYMENT_PROOF", "summary": "ck"},
+                           {"time": "14:02", "date": "07/12/2026", "amount": "330.000đ"})
+    c = TestClient(main.app)
+    r = c.post("/admin/confirm-paid/zalo:R1", headers={"X-Admin-Token": "t"}, json={"tickets": 1})
+    assert r.json()["ghi_chu_ve"] == "MB_14:02 07/12/2026"
+    r = c.post("/admin/confirm-paid/zalo:R2", headers={"X-Admin-Token": "t"}, json={"tickets": 1})
+    assert "ghi_chu_ve" not in r.json() and "Chưa có giờ giao dịch" in r.json()["vexere"]

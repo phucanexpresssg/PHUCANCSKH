@@ -484,12 +484,25 @@ def admin_confirm_paid(conv_key: str, req: ConfirmPaidRequest, x_admin_token: st
         zalo_client.send_text(user_id, text)
     else:
         raise HTTPException(400, "chỉ gửi được cho khách Facebook Inbox (fb:...) hoặc Zalo OA (zalo:...)")
+    tx_time = req.transaction_time.strip() or receipt_time(conv_key)
     result = {"ok": True, "conv_key": conv_key}
-    if req.transaction_time:
-        note = confirm.ticket_note(req.transaction_time)
+    if not tx_time:
+        result["vexere"] = "Chưa có giờ giao dịch (bot chưa đọc được ảnh chuyển khoản): nhân viên tự ghi chú vé."
+    if tx_time:
+        note = confirm.ticket_note(tx_time)
         result["ghi_chu_ve"] = note
         result["vexere"] = start_ticket_note(conv_key, note)
     return result
+
+
+def receipt_time(conv_key: str) -> str:
+    """Giờ + ngày giao dịch đọc từ ảnh chuyển khoản gần nhất khách gửi (trong 3 ngày)."""
+    for h in store.list_handoffs(include_resolved=True):
+        d = h.get("details") or {}
+        if (h["conv_key"] == conv_key and h["reason_code"] == "PAYMENT_PROOF" and (d.get("time") or d.get("date"))
+                and time.time() - h["created_at"] < 3 * 86400):
+            return " ".join(x for x in (d.get("time", ""), d.get("date", "")) if x).strip()
+    return ""
 
 
 def _booking_card(conv_key: str) -> dict | None:

@@ -439,6 +439,11 @@
             const note = $(".note", card); $("code", note).textContent = h.details.note; note.style.display = "flex";
           }
         }
+        if (!isReceipt && !$(".f-time", card).value) {  // lấy giờ, ngày giao dịch từ ảnh chuyển khoản của cùng khách
+          const r = pending.concat(items).find(x => x.conv_key === h.conv_key && x.reason_code === "PAYMENT_PROOF"
+                                                 && x.details && (x.details.time || x.details.date));
+          if (r) $(".f-time", card).value = [r.details.time, r.details.date].filter(Boolean).join(" ");
+        }
         rows.forEach(([label, v]) => {
           const w = document.createElement("div"); if (WIDE.has(label)) w.className = "wide";
           const dt = document.createElement("dt"); dt.textContent = label;
@@ -499,7 +504,6 @@ Quy tắc bắt buộc:
       const no_change = $(".f-nochange", card).checked;
       const transaction_time = $(".f-time", card).value.trim();
       if (!key()) return setMsg(card, "Nhập mã khách.", false);
-      if (!transaction_time) return setMsg(card, "Nhập giờ và ngày giao dịch trên ảnh chuyển khoản.", false);
       if (!confirm(`Gửi tin "thanh toán thành công" (${tickets} vé${no_change ? ", không đổi/hủy" : ""}) cho ${key()}?`)) return;
       busy(true);
       try {
