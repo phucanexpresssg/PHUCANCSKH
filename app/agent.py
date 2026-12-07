@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import anthropic
 
-from . import config, kb, vexere
+from . import config, kb, seatmap, vexere
 from .notify import format_handoff, notify_staff
 from .prompt import SYSTEM_PROMPT
 from .store import Store
@@ -184,6 +184,7 @@ class Agent:
         self.store = store
         self.client = client or anthropic.Anthropic()
         self._locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
+        self.pending_images: dict[str, list[str]] = defaultdict(list)
 
     def _history_key(self, conv_key: str) -> str:
         return self.HISTORY_PREFIX + conv_key
@@ -334,7 +335,7 @@ class Agent:
                     "xác nhận chỗ và gửi thông tin thanh toán; vé CHƯA được xác nhận cho tới lúc đó."
                 ), False
             if name == "check_seats":
-                return vexere.check_seats(args["route"], args["travel_date"], args["departure_time"]), False
+                return self._check_seats(conv_key, args), False
             if name == "query_knowledge_base":
                 return kb.query(args["category"], args["question"]), False
             if name == "handoff_to_human":
@@ -346,6 +347,28 @@ class Agent:
         except Exception as e:  # lỗi công cụ không được làm sập cuộc trò chuyện
             log.exception("Lỗi công cụ %s", name)
             return f"KB_ERROR: {e}", True
+
+    def _check_seats(self, conv_key: str, args: dict) -> str:
+        text, seats = vexere.check_seats(args["route"], args["travel_date"], args["departure_time"])
+        if not seats:
+            return text
+        try:
+            title = f"{args['route']} • {args['departure_time']} • {args['travel_date']}"
+            url = seatmap.save(seatmap.render_png(seats, title))
+        except Exception:
+            log.exception("Không vẽ được ảnh sơ đồ giường")
+            url = ""
+        if not url:
+            return text + "\n=> Gửi khách SƠ ĐỒ CHỮ ở trên (chép nguyên văn), cuối tin hỏi khách chọn giường."
+        self.pending_images[conv_key].append(url)
+        head = text.split("\nSƠ ĐỒ CHỮ")[0]
+        return (head + "\nẢNH SƠ ĐỒ GIƯỜNG đã được TỰ GỬI cho khách kèm tin trả lời (ô ĐỎ = đã có người, ô trắng = còn trống). "
+                "KHÔNG chép sơ đồ, KHÔNG liệt kê giường; chỉ trả lời 1 câu ngắn, ví dụ: "
+                "\"Dạ em gửi sơ đồ giường, ô đỏ là đã có người. Anh/chị chọn giường nào ạ?\"")
+
+    def pop_images(self, conv_key: str) -> list[str]:
+        """Ảnh cần gửi khách trước câu trả lời (sơ đồ giường)."""
+        return self.pending_images.pop(conv_key, [])
 
     def track_tet(self, conv_key: str, channel: str, text: str) -> bool:
         """Tin có chữ "tết" => đưa khách vào danh sách Khách đặt vé Tết (mỗi khách 1 mục, tin sau ghi nối thêm)."""

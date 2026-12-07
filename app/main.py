@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, confirm, payment, receipt
+from . import config, confirm, payment, receipt, seatmap
 from .agent import Agent, create_agent
 from .notify import format_handoff, notify_staff
 from .channels import facebook, zalo
@@ -177,6 +177,7 @@ def handle_fb_event(ev: dict) -> None:
                 return
             log.info("Facebook: khách %s nhắn: %s", conv, text[:80])
             answer = get_agent().reply(conv, "FB_INBOX", text)
+            send_images(conv, lambda url: facebook.send_image(ev["user_id"], url, page_id=page))
             if answer:
                 facebook.send_message(ev["user_id"], answer, page_id=page)
                 log.info("Facebook: ĐÃ TRẢ LỜI %s", conv)
@@ -270,6 +271,24 @@ def handle_receipt(conv_key: str, channel: str, image_url: str, send) -> bool:
     return True
 
 
+def send_images(conv_key: str, send) -> None:
+    """Gửi ảnh bot đã chuẩn bị (sơ đồ giường) trước câu trả lời; lỗi gửi ảnh không chặn tin chữ."""
+    for url in get_agent().pop_images(conv_key):
+        try:
+            send(url)
+        except Exception:
+            log.exception("Không gửi được ảnh %s cho %s", url, conv_key)
+
+
+@app.get("/seatmap/{name}.png")
+def seatmap_image(name: str):
+    """Ảnh sơ đồ giường (chỉ mã giường, không có thông tin khách); tên ảnh ngẫu nhiên, tự xóa sau 1 ngày."""
+    p = seatmap.path_of(name)
+    if not p:
+        raise HTTPException(404, "không có ảnh")
+    return FileResponse(p, media_type="image/png")
+
+
 def notify_image(conv_key: str) -> None:
     """Khách đang được nhân viên xử lý (bot tạm dừng) gửi ảnh => báo ngay, thường là ảnh chuyển khoản."""
     notify_staff(f"🧾 Khách {conv_key} vừa gửi HÌNH ẢNH (có thể là ảnh chuyển khoản). Vui lòng kiểm tra.")
@@ -325,6 +344,7 @@ def handle_zalo_event(ev: dict) -> None:
             return
         log.info("Zalo: khách %s nhắn: %s", conv, text[:80])
         answer = get_agent().reply(conv, "ZALO_OA", text)
+        send_images(conv, lambda url: zalo_client.send_image(ev["user_id"], url))
         if answer:
             zalo_client.send_text(ev["user_id"], answer)
             log.info("Zalo: ĐÃ TRẢ LỜI %s", conv)

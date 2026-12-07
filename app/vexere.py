@@ -121,8 +121,7 @@ def summarize(route: str, date: str, hour: str, data: dict) -> str:
         return f"NOT_FOUND: Vexere không có chuyến {hour} ngày {date} tuyến {route}."
     return (f"OK: chuyến {hour} ngày {date}, tuyến {route}: còn {len(free)}/{len(seats)} giường trống"
             f" ({', '.join(free) if free else 'hết chỗ'}).\n"
-            "SƠ ĐỒ GỬI KHÁCH (chép nguyên văn, đặt sau 1 câu ngắn, cuối tin hỏi khách chọn giường):\n"
-            + render_map(seats))
+            "SƠ ĐỒ CHỮ (chỉ dùng khi không gửi được ảnh):\n" + render_map(seats))
 
 
 class _Worker:
@@ -133,7 +132,7 @@ class _Worker:
         self.thread: threading.Thread | None = None
         self.cache: dict[str, tuple[float, str]] = {}
 
-    def ask(self, route: str, date: str, hour: str, timeout: float = 60) -> str:
+    def ask(self, route: str, date: str, hour: str, timeout: float = 60) -> tuple[str, list]:
         key = f"{route}|{date}|{hour}"
         hit = self.cache.get(key)
         if hit and time.time() - hit[0] < CACHE_SECONDS:
@@ -195,26 +194,28 @@ class _Worker:
             data = page.evaluate(_READ_JS) or {}
             if not data.get("loggedIn"):
                 raise VexereError("NEED_LOGIN: phiên đăng nhập Vexere đã hết, nhân viên chạy xem_vexere.bat để đăng nhập lại.")
-            return summarize(route, date, hour, data)
-        return summarize(route, date, hour, page.evaluate(_READ_JS) or {})
+            return summarize(route, date, hour, data), []
+        data = page.evaluate(_READ_JS) or {}
+        text = summarize(route, date, hour, data)
+        return text, (data.get("seats") or []) if text.startswith("OK") else []
 
 
 _worker = _Worker()
 
 
-def check_seats(route: str, date: str, hour: str) -> str:
-    """Kết quả dạng chữ cho công cụ của bot."""
+def check_seats(route: str, date: str, hour: str) -> tuple[str, list]:
+    """(kết quả dạng chữ cho bot, danh sách ghế để vẽ ảnh – rỗng nếu không tra được)."""
     if not enabled():
-        return "NOT_FOUND: chưa bật tra giường Vexere, nói khách điều hành sẽ kiểm tra chỗ."
+        return "NOT_FOUND: chưa bật tra giường Vexere, nói khách điều hành sẽ kiểm tra chỗ.", []
     if route not in ROUTES:
-        return f"NOT_FOUND: chưa khai mã tuyến '{route}' trên Vexere. Các tuyến tra được: {', '.join(ROUTES)}."
+        return f"NOT_FOUND: chưa khai mã tuyến '{route}' trên Vexere. Các tuyến tra được: {', '.join(ROUTES)}.", []
     try:
         return _worker.ask(route, normalize_date(date), normalize_hour(hour))
     except VexereError as e:
         log.warning("Không tra được Vexere: %s", e)
         if str(e).startswith("NEED_LOGIN"):
             _alert_login()
-        return f"KB_ERROR: {e} Nói khách điều hành sẽ kiểm tra chỗ."
+        return f"KB_ERROR: {e} Nói khách điều hành sẽ kiểm tra chỗ.", []
 
 
 _last_alert = 0.0

@@ -1195,18 +1195,49 @@ def test_vexere_render_and_summary():
 
 def test_check_seats_disabled_or_unknown_route(monkeypatch):
     from app import vexere
-    assert vexere.check_seats("Sài Gòn - Nha Trang", "07/12/2026", "20:00").startswith("NOT_FOUND")
+    assert vexere.check_seats("Sài Gòn - Nha Trang", "07/12/2026", "20:00")[0].startswith("NOT_FOUND")
     monkeypatch.setattr(vexere, "enabled", lambda: True)
     monkeypatch.setattr(vexere, "ROUTES", {"Sài Gòn - Nha Trang": "1"})
-    assert "chưa khai mã tuyến" in vexere.check_seats("Nha Trang - Sài Gòn", "07/12/2026", "20:30")
-    monkeypatch.setattr(vexere._worker, "ask", lambda r, d, h: f"OK {r} {d} {h}")
-    assert vexere.check_seats("Sài Gòn - Nha Trang", "7/12/2026", "20h") == "OK Sài Gòn - Nha Trang 07/12/2026 20:00"
+    assert "chưa khai mã tuyến" in vexere.check_seats("Nha Trang - Sài Gòn", "07/12/2026", "20:30")[0]
+    monkeypatch.setattr(vexere._worker, "ask", lambda r, d, h: (f"OK {r} {d} {h}", []))
+    assert vexere.check_seats("Sài Gòn - Nha Trang", "7/12/2026", "20h")[0] == "OK Sài Gòn - Nha Trang 07/12/2026 20:00"
 
 
 def test_agent_runs_check_seats_tool(store, monkeypatch):
     from app import vexere
-    monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: "OK: còn 2 giường\n🟢A1")
+    monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: ("OK: còn 2 giường\n🟢A1", []))
     client = FakeClient([tool("check_seats", {"route": "Sài Gòn - Nha Trang", "travel_date": "07/12/2026",
                                               "departure_time": "20:00"}), text("Dạ còn giường ạ.")])
     Agent(store, client).reply("zalo:V1", "zalo", "còn giường 20h tối nay không")
     assert "🟢A1" in json.dumps(client.calls[1], ensure_ascii=False)
+
+
+def test_seat_image_is_sent_before_answer(monkeypatch, tmp_path):
+    import app.main as main
+    from app import seatmap, vexere
+    seats = [{"code": "C1", "pos": "1_1_1", "free": False}, {"code": "A1", "pos": "1_1_5", "free": True},
+             {"code": "C2", "pos": "2_1_1", "free": True}, {"code": "A2", "pos": "2_1_5", "free": False}]
+    png = seatmap.render_png(seats, "Sài Gòn - Nha Trang • 20:00 • 08/12/2026")
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    monkeypatch.setattr(seatmap, "DIR", tmp_path / "maps")
+    monkeypatch.setattr(config, "PUBLIC_BASE_URL", "https://bot.example")
+    monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: ("OK: còn 2/4 giường trống (A1, C2).\nSƠ ĐỒ CHỮ (x):\n...", seats))
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "s.db")))
+    client = FakeClient([tool("check_seats", {"route": "Sài Gòn - Nha Trang", "travel_date": "08/12/2026",
+                                              "departure_time": "20:00"}),
+                         text("Dạ em gửi sơ đồ giường, ô đỏ là đã có người. Anh/chị chọn giường nào ạ?")])
+    monkeypatch.setattr(main, "_agent", Agent(main.store, client))
+    sent = []
+    monkeypatch.setattr(main.zalo_client, "send_image", lambda u, url: sent.append(("img", url)))
+    monkeypatch.setattr(main.zalo_client, "send_text", lambda u, t: sent.append(("txt", t)))
+    ev = zalo.parse_events({"event_name": "user_send_text", "sender": {"id": "Z8"},
+                            "message": {"msg_id": "t8", "text": "20h mai còn giường không"}})[0]
+    main.handle_zalo_event(ev)
+    assert sent[0][0] == "img" and sent[0][1].startswith("https://bot.example/seatmap/")
+    assert sent[1] == ("txt", "Dạ em gửi sơ đồ giường, ô đỏ là đã có người. Anh/chị chọn giường nào ạ?")
+    assert "TỰ GỬI" in json.dumps(client.calls[1], ensure_ascii=False)
+    name = sent[0][1].rsplit("/", 1)[1][:-4]
+    from fastapi.testclient import TestClient
+    r = TestClient(main.app).get(f"/seatmap/{name}.png")
+    assert r.status_code == 200 and r.content[:4] == b"\x89PNG"
+    assert TestClient(main.app).get("/seatmap/..%2Fx.png").status_code == 404

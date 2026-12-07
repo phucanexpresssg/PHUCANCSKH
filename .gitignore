@@ -7,3 +7,4 @@ cloudflared.exe
 ngrok.exe
 data/*.txt
 data/vexere_profile/
+data/seatmaps/
