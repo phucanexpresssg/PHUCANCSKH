@@ -1314,3 +1314,11 @@ def test_image_alert_goes_to_admin_once(monkeypatch, tmp_path):
     main.notify_image("zalo:IMG1")
     cards = main.store.list_handoffs()
     assert len(cards) == 1 and cards[0]["reason_code"] == "PAYMENT_PROOF" and "gửi thêm ảnh" in cards[0]["summary"]
+
+
+def test_20h_thu_duc_pickup_at_gas_station():
+    out = kb.query("TICKET_BOOKING", "điểm đón thủ đức chuyến 20h")
+    assert "Chuyến 20h00 (đi Quốc lộ 1A): Cây xăng số 6 có mặt 20h45" in out
+    assert "kể cả chuyến 20h00 đi Quốc lộ 1A" in out
+    from app.prompt import SYSTEM_PROMPT as p
+    assert "Khách Thủ Đức (mọi chuyến, kể cả 20h00) ra Cây xăng PVOIL số 6" in p

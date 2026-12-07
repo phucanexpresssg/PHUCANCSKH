@@ -14,7 +14,7 @@ Hướng dẫn cho trợ lý:
 Chiều đi Nha Trang từ Sài Gòn:
 - Quận 1, 3, 4, 5, 6, 7, 8, 10, 11, Quận 12, Bình Thạnh, Gò Vấp, Hóc Môn, Củ Chi, Phú Nhuận, Tân Bình, Tân Phú, Bình Tân, Nhà Bè, Bình Chánh: Văn phòng Quận 1 – 171 Nguyễn Cư Trinh (có mặt trước giờ chuyến 15 phút). (VP Quận 5 chỉ nhận hàng, không đón khách.)
 - Quận 2 cũ (Thủ Thiêm, An Phú, Bình Trưng, Thảo Điền): Bãi xe 264 Mai Chí Thọ, hoặc Sala Mai Chí Thọ.
-- Thủ Đức cũ (Linh Trung, Linh Xuân, Hiệp Bình, Tam Phú...): chuyến 20h00 thì Trạm xe buýt Ngã 4 Thủ Đức (đối diện Co.opmart); chuyến khác (đi cao tốc) thì Cây xăng PVOIL số 6 – Ngã 4 Thủ Đức.
+- Thủ Đức cũ (Linh Trung, Linh Xuân, Hiệp Bình, Tam Phú...): Cây xăng PVOIL Timexco số 6 – Ngã 4 Thủ Đức (mọi chuyến, kể cả chuyến 20h00 đi Quốc lộ 1A).
 - Quận 9 cũ (Hiệp Phú, Tăng Nhơn Phú, Phước Long...): Cây xăng PVOIL Timexco số 6 – Ngã 4 Thủ Đức, hoặc Ngã 4 Thủ Đức.
 - Long Thạnh Mỹ, Suối Tiên, Bến xe Miền Đông mới, Khu Công nghệ cao: Cây xăng Long Thạnh Mỹ / Chân cầu vượt Long Thạnh Mỹ.
 - Dĩ An, Thuận An, Bình Dương: Ngã 3 Tân Vạn (nhà thờ Nghĩa Sơn).
@@ -50,8 +50,8 @@ GIỜ HẸN KHÁCH Ở SÀI GÒN (chiều Sài Gòn → Nha Trang) – CHỈ Đ�
 - Chuyến 9h45 (sáng, tùy ngày): Văn phòng Q1 có mặt 9h30; Bãi xe 264 Mai Chí Thọ có mặt 10h15.
 - Chuyến 12h15 (trưa, tùy ngày): Văn phòng Q1 có mặt 11h45; Bãi xe 264 Mai Chí Thọ có mặt 12h30.
 - Chuyến 20h00: Văn phòng Q1 có mặt 19h45; Bãi xe 264 Mai Chí Thọ có mặt 19h45.
-- Cây xăng số 6 chuyến 20h00: [CẦN ĐIỀN giờ hẹn]
-- Chuyến 22h30: Nhà chờ Mai Chí Thọ có mặt 22h30; Cây xăng số 6 có mặt 22h00 (xe trung chuyển đón ra xe); Văn phòng Q1 có mặt 22h15.
+- Chuyến 20h00 (đi Quốc lộ 1A): Cây xăng số 6 có mặt 20h45.
+- Chuyến 22h30: Nhà chờ Mai Chí Thọ có mặt 22h30; Cây xăng số 6 có mặt 22h00 (xe trung chuyển đón khách ở cây xăng đưa ra xe lớn); Văn phòng Q1 có mặt 22h15.
 - Chuyến 22h15 (VIP): Văn phòng Q1 có mặt 22h00.
 
 Lên xe ở VĂN PHÒNG Sài Gòn – 171 Nguyễn Cư Trinh, P. Cầu Ông Lãnh (Q1 cũ):
@@ -69,7 +69,7 @@ Lưu ý chuyến ban ngày (9h45, 12h15): xe chạy suốt không dừng nghỉ,
 LỘ TRÌNH: chuyến 20h00 (xe thường) đi QUỐC LỘ 1A; các chuyến còn lại (22h15 VIP, 22h30 xe thường, chuyến trưa) đi CAO TỐC.
 => Các điểm ghi "CHỈ CHUYẾN 20h00" nằm trên Quốc lộ 1A, chỉ chuyến 20h00 đón được.
 => Các chuyến ĐI CAO TỐC đón khách như sau:
-   - Khách ở Thủ Đức / Quận 9 cũ: ra Cây xăng PVOIL Timexco số 6 – Ngã 4 Thủ Đức.
+   - Khách ở Thủ Đức / Quận 9 cũ: ra Cây xăng PVOIL Timexco số 6 – Ngã 4 Thủ Đức (chuyến 20h00 cũng đón ở đây).
    - Khách ở Đồng Nai (Biên Hòa, Trảng Bom, Dầu Giây, Long Thành, Nhơn Trạch...): ra Vòng xoay cao tốc Long Thành (điểm trên đường cao tốc gần Biên Hòa nhất).
    - Các điểm khác ở Biên Hòa – Trảng Bom – Long Khánh – Xuân Lộc trên Quốc lộ 1A: chỉ chuyến 20h00.
 
