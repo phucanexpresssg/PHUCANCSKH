@@ -172,8 +172,9 @@ HOLD_SEATS_TOOL = {
     "name": "hold_seats",
     "description": (
         "GIỮ CHỖ trên hệ thống bán vé cho các giường khách đã chọn (chưa thanh toán, chưa xuất vé). "
-        "Chỉ gọi 1 lần, khi khách đã chọn giường từ sơ đồ check_seats VÀ đã có họ tên, SĐT, điểm đón. "
-        "Gọi TRƯỚC submit_booking_request."
+        "Gọi khi khách đã chọn đủ giường từ sơ đồ check_seats (số giường = số người; phòng đôi VIP: 1 phòng/2 người) "
+        "VÀ đã có họ tên + năm sinh của TỪNG hành khách, SĐT người đặt, điểm đón. Giường vừa bị người khác đặt mất thì "
+        "sau khi khách chọn lại, gọi lại với ĐỦ danh sách giường (hệ thống không giữ lại giường đã giữ)."
     ),
     "input_schema": {
         "type": "object",
@@ -182,16 +183,21 @@ HOLD_SEATS_TOOL = {
             "travel_date": {"type": "string", "description": "Ngày đi DD/MM/YYYY (đúng ngày đã tra check_seats)."},
             "departure_time": {"type": "string", "description": "Giờ xuất bến HH:MM (đúng giờ đã tra check_seats)."},
             "seats": {"type": "array", "items": {"type": "string"}, "description": "Mã giường khách chọn, ví dụ [\"A7\", \"B5\"]."},
-            "customer_name": {"type": "string"},
-            "customer_phone": {"type": "string"},
-            "birth_year": {"type": "string"},
+            "customer_name": {"type": "string", "description": "Họ tên người đặt (người liên hệ)."},
+            "customer_phone": {"type": "string", "description": "SĐT người đặt."},
+            "birth_year": {"type": "string", "description": "Năm sinh người đặt."},
+            "passengers": {"type": "array", "description": "TẤT CẢ hành khách (kể cả người đặt), theo thứ tự giường.",
+                           "items": {"type": "object", "properties": {"name": {"type": "string"},
+                                                                      "birth_year": {"type": "string"}},
+                                     "required": ["name", "birth_year"], "additionalProperties": False}},
+            "double_room": {"type": "boolean", "description": "true nếu xe VIP và 2 người ở chung 1 phòng đôi (mỗi mã phòng = 2 người, 700.000đ/phòng)."},
             "pickup_point": {"type": "string", "description": "Điểm đón trong danh sách."},
             "ticket_price": {"type": "string", "description": "Giá vé theo tài liệu, ví dụ \"330.000đ/giường x 2 = 660.000đ\" "
                                                              "(xe thường 330.000đ/giường; VIP 450.000đ/phòng 1 người, 700.000đ/phòng 2 người)."},
             "total_amount": {"type": "integer", "description": "TỔNG tiền khách phải trả (VND, số nguyên), ví dụ 660000."},
         },
         "required": ["route", "travel_date", "departure_time", "seats", "customer_name", "customer_phone",
-                     "birth_year", "pickup_point", "ticket_price", "total_amount"],
+                     "birth_year", "passengers", "double_room", "pickup_point", "ticket_price", "total_amount"],
         "additionalProperties": False,
     },
     "strict": True,
@@ -485,19 +491,71 @@ class Agent:
                 "\"Dạ em gửi sơ đồ giường, ô đỏ là đã có người. Anh/chị chọn giường nào ạ?\"")
 
     def _hold_seats(self, conv_key: str, channel: str, args: dict) -> str:
-        key = f"vexere_hold:{conv_key}"
-        last = float(self.store.get_kv(key) or 0)
-        if time.time() - last < 2 * 3600:  # chống giữ chỗ lặp/tràn từ 1 khách
-            return ("NOT_HELD: khách này vừa được giữ chỗ trong 2 giờ qua; KHÔNG giữ thêm. "
+        seats = [s.strip().upper() for s in args.get("seats") or [] if s.strip()]
+        people = [p for p in args.get("passengers") or [] if (p.get("name") or "").strip()]
+        double = bool(args.get("double_room"))
+        if double and "(VIP)" not in args["route"]:
+            return "NOT_HELD: phòng đôi chỉ có ở xe VIP. Hỏi lại khách loại xe/giường."
+        need = len(seats) * (2 if double else 1)
+        if people and len(people) != need:
+            return (f"NEED_INFO: {len(people)} hành khách nhưng {len(seats)} {'phòng đôi' if double else 'giường'} "
+                    f"(cần {need} người). Đi 2 người thì chọn 2 giường, hoặc 1 phòng đôi nếu xe VIP. Hỏi khách cho khớp; "
+                    "cần họ tên + năm sinh của TỪNG người.")
+        if any(not (p.get("birth_year") or "").strip() for p in people):
+            return "NEED_INFO: thiếu năm sinh của hành khách. Xin họ tên + năm sinh của từng người."
+        # giường đã giữ ở lượt trước (lúc 1 giường bị người khác đặt mất) => không giữ lại
+        pkey = f"partial_hold:{conv_key}"
+        try:
+            prev = json.loads(self.store.get_kv(pkey) or "null")
+        except ValueError:
+            prev = None
+        same_trip = prev and time.time() - prev.get("ts", 0) < 1800 and \
+            [prev["route"], prev["date"], prev["hour"]] == [args["route"], args["travel_date"], args["departure_time"]]
+        # các giường bot đã giữ cho khách này trong 2 giờ qua (chống giữ tràn, tối đa MAX_HOLD_SEATS)
+        rkey = f"vexere_hold:{conv_key}"
+        trip = "|".join([args["route"], args["travel_date"], args["departure_time"]])
+        try:
+            recent = [r for r in json.loads(self.store.get_kv(rkey) or "[]")
+                      if isinstance(r, dict) and time.time() - r.get("t", 0) < 2 * 3600]
+        except (ValueError, TypeError):
+            recent = []
+        mine = {r["s"] for r in recent if r.get("trip") == trip}
+        kept = [s for s in seats if (same_trip and s in (prev or {}).get("held", [])) or s in mine]
+        todo = [s for s in seats if s not in kept]
+        if not todo:
+            return (f"ALREADY_HELD: giường {', '.join(seats)} em đã giữ cho khách này rồi, KHÔNG giữ lại. Trả lời khách "
+                    "theo đúng việc đang làm (chờ khách xác nhận thông tin vé / gửi chuyển khoản).")
+        if len(recent) + len(todo) > vexere.MAX_HOLD_SEATS:
+            return ("NOT_HELD: khách này đã được giữ nhiều giường trong 2 giờ qua; KHÔNG giữ thêm. "
                     "Gửi phiếu submit_booking_request, ghi rõ giường khách muốn để điều hành xử lý.")
-        held, errors = vexere.hold_seats(
-            args["route"], args["travel_date"], args["departure_time"], args["seats"], args["customer_name"],
+        order = {s: i for i, s in enumerate(seats)}
+        per = 2 if double else 1
+        todo_people = [p for s in todo for p in people[order[s] * per:(order[s] + 1) * per]] if people else None
+        new_held, errors = vexere.hold_seats(
+            args["route"], args["travel_date"], args["departure_time"], todo, args["customer_name"],
             args["customer_phone"], args.get("birth_year", ""), args.get("pickup_point", ""), channel,
-            args.get("ticket_price", ""))
+            args.get("ticket_price", ""), todo_people, double)
+        if new_held:
+            self.store.set_kv(rkey, json.dumps(recent + [{"t": time.time(), "s": x, "trip": trip} for x in new_held]))
+        held = [s for s in seats if s in kept or s in new_held]
+        taken = [e for e in errors if "SEAT_TAKEN" in e]
+        if taken and len(taken) == len(errors):
+            # có giường vừa bị khách khác đặt trước => giữ các giường đã được, mời khách chọn lại giường bị mất
+            self.store.set_kv(pkey, json.dumps({"route": args["route"], "date": args["travel_date"],
+                                                "hour": args["departure_time"], "held": held, "ts": time.time()}))
+            lost = [e.split(":")[0] for e in taken]
+            return (f"SEAT_TAKEN: giường {', '.join(lost)} vừa có khách khác đặt trước"
+                    + (f"; giường {', '.join(held)} em ĐÃ GIỮ cho khách" if held else "") +
+                    ". Gọi check_seats ngay để gửi sơ đồ mới, rồi trả lời khéo, ví dụ:\n"
+                    f"\"Dạ em thành thật xin lỗi anh/chị vì sự bất tiện này ạ. Giường {', '.join(lost)} vừa có khách "
+                    "khác đặt trước mình ít phút. Em gửi lại sơ đồ mới nhất, anh/chị chọn giúp em "
+                    f"{'giường khác' if len(lost) == 1 else str(len(lost)) + ' giường khác'} nha"
+                    + (f" (giường {', '.join(held)} em đã giữ cho mình rồi ạ)" if held else "") + ".\"\n"
+                    "Khách chọn xong thì gọi lại hold_seats với ĐỦ danh sách giường.")
+        self.store.set_kv(pkey, "")
         warn = [e for e in errors if "INFO_MISSING" in e]  # giữ được giường nhưng vé thiếu tên/SĐT
         errors = [e for e in errors if e not in warn]
         if held:
-            self.store.set_kv(key, str(time.time()))
             # ghi vào phiếu đặt vé trên trang điều hành (submit_booking_request trong cùng lượt sẽ nhận kết quả này)
             self._holds[conv_key] = {
                 "text": f"ĐÃ GIỮ {', '.join(held)} – {args['route']} {args['departure_time']} {args['travel_date']} "
@@ -553,12 +611,15 @@ class Agent:
         try:
             amount = booking_flow.valid_amount(args.get("total_amount"), len(held))
             path = seatmap.save(seatmap.render_ticket({
-                "phone": re.sub(r"\D", "", args["customer_phone"]), "name": args["customer_name"],
-                "birth_year": args.get("birth_year", ""), "seats": held,
+                "phone": re.sub(r"\D", "", args["customer_phone"]),
+                "name": ", ".join(f"{p['name'].upper()} {p.get('birth_year', '')}".strip()
+                                  for p in args.get("passengers") or []) or args["customer_name"],
+                "birth_year": "" if args.get("passengers") else args.get("birth_year", ""), "seats": held,
                 "hour": vexere.normalize_hour(args["departure_time"]).replace(".", ":"),
                 "date": vexere.normalize_date(args["travel_date"]).replace(".", "/"),
                 "route": args["route"], "price": payment.format_vnd(amount) if amount else args.get("ticket_price", ""),
-                "pickup": args.get("pickup_point", "")}))
+                "pickup": args.get("pickup_point", ""),
+                "count": f"{len(held)} phòng đôi" if args.get("double_room") else ""}))
         except Exception:
             log.exception("Không vẽ được ảnh thông tin vé")
             return False
@@ -576,7 +637,9 @@ class Agent:
                    "customer_phone": a["customer_phone"], "route": hold.get("booking", {}).get("route") or a["route"],
                    "travel_date": a["travel_date"], "departure_time": a["departure_time"],
                    "pickup_point": a.get("pickup_point", ""), "rooms": ", ".join(hold["target"]["seats"]),
-                   "vexere_hold": hold["text"], "vexere": hold["target"]}
+                   "vexere_hold": hold["text"], "vexere": hold["target"],
+                   "notes": "; ".join(f"{p['name']} ({p.get('birth_year', '')})" for p in a.get("passengers") or [])
+                            + (" – phòng đôi" if a.get("double_room") else "")}
         amount = booking_flow.valid_amount(a.get("total_amount"), len(hold["target"]["seats"]))
         details["estimated_price"] = (payment.format_vnd(amount) if amount else "") + (
             f" ({a['ticket_price']})" if a.get("ticket_price") else "")

@@ -141,7 +141,7 @@ def render_ticket(t: dict) -> bytes:
     probe = ImageDraw.Draw(Image.new("RGB", (10, 10)))
     seats = t.get("seats") or []
     who = " ".join(x for x in (t.get("name", "").upper(), t.get("birth_year", "")) if x)
-    count = f"{len(seats)} vé" if seats else ""
+    count = t.get("count") or (f"{len(seats)} vé" if seats else "")
     phone_w = probe.textlength(t.get("phone", ""), font=f_head) + 8 * S
     head_lines = _wrap(probe, "• " + who, f_head, W - 2 * pad - phone_w - probe.textlength(count, font=f_head) - 30 * S)
     head_h = max(1, len(head_lines)) * 24 * S + 18 * S

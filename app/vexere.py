@@ -431,8 +431,10 @@ def auto_hold_enabled() -> bool:
 
 def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, phone: str,
                birth_year: str = "", pickup: str = "", channel: str = "",
-               price: str = "") -> tuple[list[str], list[str]]:
-    """Giữ từng giường trên Vexere. Trả về (giường đã giữ, lỗi). KHÔNG thanh toán, KHÔNG xuất vé."""
+               price: str = "", passengers: list[dict] | None = None,
+               double_room: bool = False) -> tuple[list[str], list[str]]:
+    """Giữ từng giường trên Vexere. Trả về (giường đã giữ, lỗi). KHÔNG thanh toán, KHÔNG xuất vé.
+    passengers: [{name, birth_year}] theo thứ tự giường; phòng đôi VIP: 1 phòng cho 2 người liên tiếp."""
     if not auto_hold_enabled():
         return [], ["chưa bật tự giữ chỗ (VEXERE_AUTO_HOLD)"]
     if route not in ROUTES:
@@ -451,9 +453,18 @@ def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, ph
         return [], [str(e)]
     note = (f"BOT giữ chỗ ({channel or 'chat'}) - chưa thanh toán" + (f" - Giá: {price}" if price else "")
             + (f" - Đón: {pickup}" if pickup else ""))
-    info = {"phone": phone, "name": name.strip().upper(), "birth_year": (birth_year or "").strip(), "note": note}
+    people = [p for p in (passengers or []) if (p.get("name") or "").strip()] or \
+        [{"name": name, "birth_year": birth_year or ""}]
+    per = 2 if double_room else 1
     held, errors = [], []
-    for seat in seats:
+    for i, seat in enumerate(seats):
+        group = people[i * per:(i + 1) * per] or people[:1]
+        first = group[0]
+        extra = "; ".join(f"{p['name'].strip().upper()} ({p.get('birth_year', '')})".replace(" ()", "")
+                          for p in group[1:])
+        info = {"phone": phone, "name": first["name"].strip().upper(),
+                "birth_year": (first.get("birth_year") or "").strip(),
+                "note": (note + (f" - Phòng đôi, người 2: {extra}" if extra else ""))[:250]}
         try:
             _worker.hold(route, date, hour, seat, info)
             held.append(seat)

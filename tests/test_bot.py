@@ -1277,7 +1277,7 @@ def test_hold_seats_validation_and_agent_flow(store, monkeypatch):
     assert not store.list_handoffs()
     from app import booking_flow
     assert "ĐÃ GIỮ A7" in booking_flow.get(store, "zalo:H1")["details"]["vexere_hold"]
-    assert a._hold_seats("zalo:H1", "ZALO_OA", args).startswith("NOT_HELD")  # không giữ lặp trong 2 giờ
+    assert a._hold_seats("zalo:H1", "ZALO_OA", args).startswith("ALREADY_HELD")  # không giữ lặp
     monkeypatch.setattr(vexere, "hold_seats", lambda *a: ([], ["A7: SEAT_TAKEN: giường A7 vừa có người đặt."]))
     assert "check_seats" in a._hold_seats("zalo:H2", "ZALO_OA", args)
 
@@ -1624,3 +1624,63 @@ def test_not_held_reason_goes_on_staff_card(store, monkeypatch):
     Agent(store, client).reply("zalo:E1", "zalo", "ok")
     card = store.list_handoffs()[0]
     assert "Không mở được chuyến 20:00" in card["summary"] and card["details"]["vexere_hold"].startswith("⚠️")
+
+
+def test_seat_taken_apology_then_retry_keeps_held_seat(store, monkeypatch):
+    from app import vexere
+    calls = []
+
+    def fake(route, date, hour, seats, *a):
+        calls.append(list(seats))
+        if seats == ["A2", "A4"]:
+            return ["A4"], ["A2: SEAT_TAKEN: giường A2 vừa có người đặt."]
+        return list(seats), []
+    monkeypatch.setattr(vexere, "hold_seats", fake)
+    import tempfile
+    from pathlib import Path
+    from app import seatmap
+    monkeypatch.setattr(seatmap, "DIR", Path(tempfile.mkdtemp()))
+    two = [{"name": "Nguyễn An", "birth_year": "1990"}, {"name": "Trần Bình", "birth_year": "1992"}]
+    args = dict(HOLD_ARGS, seats=["A2", "A4"], passengers=two, double_room=False)
+    a = Agent(store, FakeClient([]))
+    out = a._hold_seats("zalo:S1", "zalo", args)
+    assert out.startswith("SEAT_TAKEN") and "thành thật xin lỗi" in out and "giường A4 em đã giữ" in out
+    out = a._hold_seats("zalo:S1", "zalo", dict(args, seats=["A6", "A4"]))
+    assert out.startswith("HELD") and calls[-1] == ["A6"]  # A4 không giữ lại lần 2
+
+
+def test_two_people_need_two_seats_or_vip_double_room(store, monkeypatch):
+    from app import vexere
+    got = {}
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a: got.setdefault("a", a) and (list(a[3]), []))
+    two = [{"name": "Nguyễn An", "birth_year": "1990"}, {"name": "Trần Bình", "birth_year": "1992"}]
+    a = Agent(store, FakeClient([]))
+    out = a._hold_seats("zalo:D1", "zalo", dict(HOLD_ARGS, seats=["A2"], passengers=two, double_room=False))
+    assert out.startswith("NEED_INFO") and "2 giường" in out
+    assert a._hold_seats("zalo:D1", "zalo", dict(HOLD_ARGS, seats=["VIP8"], passengers=two,
+                                                  double_room=True)).startswith("NOT_HELD")  # xe thường không có phòng đôi
+    vip = dict(HOLD_ARGS, route="Sài Gòn - Nha Trang (VIP)", seats=["VIP8"], passengers=two, double_room=True,
+               ticket_price="700.000đ (phòng đôi)", total_amount=700000)
+    import tempfile
+    from pathlib import Path
+    from app import seatmap
+    monkeypatch.setattr(seatmap, "DIR", Path(tempfile.mkdtemp()))
+    assert a._hold_seats("zalo:D2", "zalo", vip).startswith("HELD")
+    assert got["a"][-2] == two and got["a"][-1] is True
+    from app.prompt import SYSTEM_PROMPT as p
+    assert "700.000đ/phòng" in p and "TỪNG người" in p
+
+
+def test_double_room_note_has_second_passenger(monkeypatch):
+    from app import vexere
+    infos = []
+    monkeypatch.setattr(vexere, "auto_hold_enabled", lambda: True)
+    monkeypatch.setattr(vexere._worker, "hold", lambda r, d, h, seat, info: infos.append((seat, info)) or "OK")
+    two = [{"name": "Nguyễn An", "birth_year": "1990"}, {"name": "Trần Bình", "birth_year": "1992"}]
+    held, err = vexere.hold_seats("Sài Gòn - Nha Trang (VIP)", "08/12/2026", "22:15", ["VIP8"], "Nguyễn An",
+                                  "0901234567", "1990", "VP Q1", "zalo", "700.000đ", two, True)
+    assert held == ["VIP8"] and infos[0][1]["name"] == "NGUYỄN AN" and "người 2: TRẦN BÌNH (1992)" in infos[0][1]["note"]
+    infos.clear()
+    vexere.hold_seats("Sài Gòn - Nha Trang", "08/12/2026", "20:00", ["A2", "A4"], "Nguyễn An", "0901234567", "1990",
+                      "VP Q1", "zalo", "660.000đ", two, False)
+    assert [i[1]["name"] for i in infos] == ["NGUYỄN AN", "TRẦN BÌNH"] and infos[1][1]["birth_year"] == "1992"
