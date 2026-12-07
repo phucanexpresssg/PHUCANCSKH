@@ -5,6 +5,7 @@ Mỗi tuyến trên Vexere có 1 mã (số t=... trên thanh địa chỉ), khai
   VEXERE_ROUTES=Sài Gòn - Nha Trang=2039098;Sài Gòn - Nha Trang (VIP)=...;Nha Trang - Sài Gòn=...
 """
 
+import datetime as dt
 import logging
 import queue
 import re
@@ -159,8 +160,17 @@ class _Worker:
     def note(self, route: str, date: str, hour: str, seat: str, text: str, phone: str, timeout: float = 90) -> str:
         return self._call("note", (route, date, hour, seat, text, phone), timeout)
 
+    def lookup(self, phone: str, timeout: float = 60) -> dict:
+        key = f"sdt|{phone}"
+        hit = self.cache.get(key)
+        if hit and time.time() - hit[0] < 600:
+            return hit[1]
+        out = self._call("lookup", (phone,), timeout)
+        self.cache[key] = (time.time(), out)
+        return out
+
     def hold(self, route: str, date: str, hour: str, seat: str, info: dict, timeout: float = 90) -> str:
-        self.cache.clear()  # sơ đồ đổi sau khi giữ
+        self.cache = {k: v for k, v in self.cache.items() if k.startswith("sdt|")}  # sơ đồ đổi sau khi giữ
         return self._call("hold", (route, date, hour, seat, info), timeout)
 
     def _loop(self):
@@ -184,7 +194,7 @@ class _Worker:
                     if ctx is None:
                         ctx = p.chromium.launch_persistent_context(
                             str(PROFILE), headless=config._get("VEXERE_HEADLESS", "1") != "0")
-                    fn = {"read": self._read, "hold": self._hold, "note": self._note}[kind]
+                    fn = {"read": self._read, "hold": self._hold, "note": self._note, "lookup": self._lookup}[kind]
                     box.put((True, fn(ctx, *args)))
                 except VexereError as e:
                     box.put((False, str(e)))
@@ -218,6 +228,36 @@ class _Worker:
             if not data.get("loggedIn"):
                 raise VexereError("NEED_LOGIN: phiên đăng nhập Vexere đã hết, nhân viên chạy xem_vexere.bat để đăng nhập lại.")
             return page, False
+
+    def _lookup(self, ctx, phone: str) -> dict:
+        """Gõ SĐT vào ô tìm kiếm (ô tra SĐT / mã vé) của Vexere, đếm vé đã đi và vé đã hủy của khách."""
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        if "nhaxe.vexere.com" not in page.url:
+            page.goto(BASE_URL, wait_until="domcontentloaded", timeout=30000)
+        try:
+            page.wait_for_selector("#bms-header", timeout=20000)
+        except Exception:
+            raise VexereError("NEED_LOGIN: phiên đăng nhập Vexere đã hết, nhân viên chạy xem_vexere.bat để đăng nhập lại.")
+        found = page.evaluate(_FIND_SEARCH_JS)
+        if not found:
+            _dump_page(page, "khong_thay_o_tim")
+            raise VexereError("SEARCH_NOT_FOUND: không thấy ô tra SĐT/mã vé trên Vexere.")
+        box = page.locator('[data-bot-search="1"]').first
+        box.click()
+        box.fill("")
+        box.press_sequentially(phone, delay=30)
+        box.press("Enter")
+        page.wait_for_timeout(3500)
+        cards = page.evaluate(_TICKET_CARDS_JS, phone) or []
+        if not cards and phone[-9:] in re.sub(r"\D", "", page.evaluate("document.body.innerText") or ""):
+            _dump_page(page, "khong_doc_duoc_ket_qua")  # có kết quả nhưng chưa đọc được => để chỉnh
+            raise VexereError("PARSE_FAILED: có kết quả tìm SĐT nhưng bot chưa đọc được danh sách vé.")
+        out = parse_ticket_cards(cards)
+        try:
+            page.keyboard.press("Escape")
+        except Exception:
+            pass
+        return out
 
     def _read(self, ctx, route: str, date: str, hour: str) -> tuple[str, list]:
         page, ok = self._open_trip(ctx, route, date, hour)
@@ -474,6 +514,81 @@ def ticket_target(details: dict) -> dict | None:
         return None
     return {"route": route, "date": date, "hour": hour, "seats": seats,
             "phone": re.sub(r"\D", "", details.get("customer_phone", ""))}
+
+
+BASE_URL = "https://nhaxe.vexere.com/"
+
+# Đánh dấu ô tìm kiếm SĐT / mã vé (ưu tiên ô trên thanh đầu trang)
+_FIND_SEARCH_JS = r"""() => {
+  const ok = el => { const r = el.getBoundingClientRect(); const st = getComputedStyle(el);
+                     return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && !el.disabled; };
+  const label = el => [el.placeholder, el.getAttribute('aria-label'), el.name, el.id, el.title, el.className]
+                      .filter(Boolean).join(' ').toLowerCase();
+  const inputs = [...document.querySelectorAll('input[type=text], input[type=search], input:not([type])')].filter(ok);
+  const want = /(sđt|sdt|điện thoại|dien thoai|phone|mã vé|ma ve|tìm|tim kiem|search)/;
+  const head = document.querySelector('#bms-header');
+  const pick = inputs.find(el => head && head.contains(el) && want.test(label(el)))
+            || inputs.find(el => want.test(label(el)))
+            || inputs.find(el => head && head.contains(el));
+  if (!pick) return false;
+  pick.setAttribute('data-bot-search', '1');
+  return true;
+}"""
+
+# Các thẻ vé trong kết quả: phần tử nhỏ nhất chứa SĐT + giờ + ngày
+_TICKET_CARDS_JS = r"""(phone) => {
+  const tail = phone.slice(-9);
+  const has = el => { const t = el.innerText || ''; return t.replace(/\D/g, '').includes(tail)
+                      && /\d{1,2}:\d{2}/.test(t) && /\d{1,2}\/\d{1,2}\/\d{4}/.test(t); };
+  const all = [...document.querySelectorAll('body *')].filter(el => el.offsetParent !== null && has(el));
+  const cards = all.filter(el => ![...el.children].some(c => has(c)));
+  return [...new Set(cards.map(el => el.innerText.trim()))].slice(0, 100);
+}"""
+
+
+def parse_ticket_cards(cards: list[str], today: dt.date | None = None) -> dict:
+    """Đếm từ các thẻ vé: lượt đã đi (vé không hủy, ngày đi đã qua), lần hủy, vé sắp đi."""
+    today = today or dt.date.today()
+    trips = cancels = upcoming = 0
+    for text in cards:
+        low = text.lower()
+        if "đã hủy" in low or "đã huỷ" in low or "da huy" in low:
+            cancels += 1
+            continue
+        m = re.search(r"(\d{1,2})/(\d{1,2})/(\d{4})", text)
+        try:
+            day = dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1))) if m else today
+        except ValueError:
+            day = today
+        if day <= today:
+            trips += 1
+        else:
+            upcoming += 1
+    return {"trips": trips, "cancels": cancels, "upcoming": upcoming, "source": "Vexere"}
+
+
+def _dump_page(page, why: str) -> None:
+    """Lưu cấu trúc trang (đã che SĐT/tên) để chỉnh bot khi Vexere đổi giao diện."""
+    try:
+        from .zalo_export import mask
+        text = mask(page.evaluate("document.body.innerText") or "")
+        text = re.sub(r"\d{5,}", lambda m: "9" * len(m.group()), text)
+        (config.ROOT / "data" / f"vexere_tra_sdt_{why}.txt").write_text(text[:20000], encoding="utf-8")
+    except Exception:
+        log.exception("Không lưu được trang Vexere")
+
+
+def customer_lookup(phone: str) -> dict | None:
+    """Tra lịch sử vé của SĐT trên Vexere. None nếu không tra được."""
+    if not enabled():
+        return None
+    try:
+        return _worker.lookup(phone)
+    except VexereError as e:
+        log.warning("Không tra được SĐT trên Vexere: %s", e)
+        if str(e).startswith("NEED_LOGIN"):
+            _alert_login()
+        return None
 
 
 def write_note(target: dict, text: str) -> tuple[list[str], list[str]]:

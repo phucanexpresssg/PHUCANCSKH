@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import booking_flow, config, confirm, payment, receipt, seatmap, vexere
+from . import booking_flow, config, confirm, customer_history, payment, receipt, seatmap, vexere
 from .agent import Agent, booking_summary, create_agent, payment_fallback
 from .notify import format_handoff, notify_staff
 from .channels import facebook, zalo
@@ -544,6 +544,29 @@ def admin_send_payment(conv_key: str, req: PaymentRequest, x_admin_token: str | 
     return {"ok": True, "conv_key": conv_key, "amount": req.amount}
 
 
+class HistoryRequest(BaseModel):
+    trips: int
+    cancels: int = 0
+
+
+@app.get("/admin/customer/{phone}")
+def admin_get_customer(phone: str, x_admin_token: str | None = Header(default=None)):
+    _check_admin(x_admin_token)
+    h = customer_history.get(store, phone)
+    return {"phone": customer_history.norm_phone(phone), "history": h, "verdict": customer_history.verdict(h)}
+
+
+@app.post("/admin/customer/{phone}")
+def admin_set_customer(phone: str, req: HistoryRequest, x_admin_token: str | None = Header(default=None)):
+    """Nhân viên ghi số lượt đi / số lần hủy của khách (xem trên Vexere) để bot xét cho trả tại văn phòng."""
+    _check_admin(x_admin_token)
+    try:
+        customer_history.set_manual(store, phone, req.trips, req.cancels)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return admin_get_customer(phone, x_admin_token)
+
+
 class ConfirmPaidRequest(BaseModel):
     tickets: int = 1  # số vé trong đơn: 1–3 dùng mẫu thường, từ 4 dùng mẫu vé đoàn
     no_change: bool = False  # vé không hỗ trợ đổi/hủy (ví dụ vé khuyến mãi)
@@ -566,6 +589,9 @@ def admin_confirm_paid(conv_key: str, req: ConfirmPaidRequest, x_admin_token: st
         raise HTTPException(400, "chỉ gửi được cho khách Facebook Inbox (fb:...) hoặc Zalo OA (zalo:...)")
     tx_time = req.transaction_time.strip() or receipt_time(conv_key)
     result = {"ok": True, "conv_key": conv_key}
+    card = _booking_card(conv_key)
+    phone = ((card or {}).get("details") or {}).get("customer_phone") or (card or {}).get("customer_phone") or ""
+    customer_history.add_trip(store, phone)  # đếm lượt đi của khách (để xét cho trả tại văn phòng)
     if not tx_time:
         result["vexere"] = "Chưa có giờ giao dịch (bot chưa đọc được ảnh chuyển khoản): nhân viên tự ghi chú vé."
     if tx_time:

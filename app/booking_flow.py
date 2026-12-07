@@ -70,6 +70,16 @@ def due(store) -> list[str]:
     return out
 
 
+def office(store, conv_key: str) -> dict | None:
+    """Khách quen trả tại văn phòng: không tự gửi thanh toán nữa. Trả về đơn (nếu có)."""
+    with _lock:
+        b = get(store, conv_key)
+        if b:
+            b["pay_sent"], b["office"] = True, True
+            store.set_kv(PREFIX + conv_key, json.dumps(b, ensure_ascii=False))
+        return b
+
+
 def finish(store, conv_key: str) -> dict | None:
     """Khách đã gửi ảnh chuyển khoản: lấy đơn ra (để gắn vào phiếu điều hành) và ngừng theo dõi."""
     with _lock:

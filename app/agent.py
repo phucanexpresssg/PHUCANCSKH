@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import anthropic
 
-from . import booking_flow, config, kb, payment, seatmap, vexere
+from . import booking_flow, config, customer_history, kb, payment, seatmap, vexere
 from .notify import format_handoff, notify_staff
 from .prompt import SYSTEM_PROMPT
 from .store import Store
@@ -29,7 +29,7 @@ SHORTEN_PROMPT = (
     "Chỉ trả về tin nhắn đã rút gọn, không markdown."
 )
 # Các lý do chuyển giao mà bot vẫn tiếp tục trò chuyện với khách (không tạm dừng)
-NO_PAUSE_REASONS = {"INVOICE_REQUEST", "INVOICE_FOLLOWUP", "TET_CALLBACK"}
+NO_PAUSE_REASONS = {"INVOICE_REQUEST", "INVOICE_FOLLOWUP", "TET_CALLBACK", "PAY_AT_OFFICE"}
 # Các model có hỗ trợ chuyển model dự phòng phía máy chủ khi bị từ chối
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"}
 
@@ -206,6 +206,21 @@ SEND_PAYMENT_TOOL = {
     "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False},
     "strict": True,
 }
+CHECK_CUSTOMER_TOOL = {
+    "name": "check_customer_history",
+    "description": (
+        "Tra số lượt đi / số lần hủy vé của khách theo SĐT. GỌI khi khách muốn THANH TOÁN TẠI VĂN PHÒNG, LÊN XE MỚI TRẢ, "
+        "hoặc xin giữ vé chưa chuyển khoản. Làm đúng theo kết quả trả về."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {"customer_phone": {"type": "string", "description": "SĐT đặt vé của khách."}},
+        "required": ["customer_phone"],
+        "additionalProperties": False,
+    },
+    "strict": True,
+}
+TOOLS.append(CHECK_CUSTOMER_TOOL)
 if vexere.enabled():
     TOOLS.append(CHECK_SEATS_TOOL)
 if vexere.auto_hold_enabled():
@@ -399,6 +414,8 @@ class Agent:
                 return self._check_seats(conv_key, args), False
             if name == "hold_seats":
                 return self._hold_seats(conv_key, channel, args), False
+            if name == "check_customer_history":
+                return self._check_customer(conv_key, channel, args.get("customer_phone", "")), False
             if name == "send_payment_info":
                 return self._send_payment(conv_key), False
             if name == "query_knowledge_base":
@@ -523,6 +540,34 @@ class Agent:
         details["estimated_price"] = (payment.format_vnd(amount) if amount else "") + (
             f" ({a['ticket_price']})" if a.get("ticket_price") else "")
         booking_flow.start(self.store, conv_key, hold["channel"], details, amount)
+
+    def _check_customer(self, conv_key: str, channel: str, phone: str) -> str:
+        if not customer_history.norm_phone(phone):
+            return "NEED_PHONE: hỏi khách SĐT đặt vé (1 câu ngắn) rồi gọi lại."
+        h = customer_history.lookup(self.store, phone)
+        v = customer_history.verdict(h)
+        seen = f"{h['trips']} lượt đi, {h['cancels']} lần hủy" if h else "chưa có lịch sử"
+        pay = ("rồi gọi send_payment_info để hệ thống gửi thông tin chuyển khoản." if booking_flow.get(self.store, conv_key)
+               else "rồi tiếp tục đặt vé như bình thường (đặt xong hệ thống gửi thông tin chuyển khoản).")
+        if v == "TRUSTED":
+            b = booking_flow.office(self.store, conv_key)
+            d = (b or {}).get("details") or {}
+            self._handoff(conv_key, channel, {
+                "reason_code": "PAY_AT_OFFICE", "priority": "NORMAL",
+                "customer_phone": customer_history.norm_phone(phone),
+                "summary": f"Khách quen ({seen}) thanh toán tại văn phòng/lên xe, bot đã đồng ý. "
+                           + (f"Vé bot đã đặt: giường {', '.join((d.get('vexere') or {}).get('seats') or [])} – "
+                              f"{booking_summary(d)} – GIÁ VÉ {d.get('estimated_price') or 'chưa rõ'}." if d else
+                              "Chưa có vé bot đặt, nhân viên kiểm tra.")}, details=d or None)
+            return (f"TRUSTED ({seen}): khách quen. Trả lời đúng: \"Dạ vâng ạ.\" (có thể thêm \"Anh/chị thanh toán tại "
+                    "văn phòng giúp em nha.\"). KHÔNG gọi send_payment_info, KHÔNG nhắc chuyển khoản.")
+        if v == "MANY_CANCELS":
+            return (f"MANY_CANCELS ({seen}): KHÔNG cho giữ vé chưa thanh toán, KHÔNG nói lý do là khách hay hủy. "
+                    "Trả lời: \"Dạ ngày này bên em khách đông nên không hỗ trợ giữ vé chưa thanh toán ạ. Anh/chị chuyển "
+                    "khoản giúp em để em giữ chắc chỗ nha.\" " + pay)
+        return (f"NEW ({seen}): khách mới/đi ít. Nhẹ nhàng mời chuyển khoản, KHÔNG nhắc lịch sử của khách. Trả lời: "
+                "\"Dạ ngày này bên em khách đông, anh/chị chuyển khoản trước giúp em để em giữ chắc giường cho mình nha.\" "
+                + pay + " Khách vẫn nhất quyết trả tại văn phòng thì gọi handoff_to_human (BOOKING_REQUEST) để điều hành quyết.")
 
     def _send_payment(self, conv_key: str) -> str:
         b = booking_flow.claim_payment(self.store, conv_key)

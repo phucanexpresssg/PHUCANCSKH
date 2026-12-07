@@ -23,6 +23,7 @@ REASON_LABELS = {
     "PAYMENT_PROOF": "Ảnh chuyển khoản",
     "TET_CALLBACK": "Khách đặt vé Tết (gọi lại)",
     "SEAT_HOLD": "Bot đã giữ chỗ trên Vexere",
+    "PAY_AT_OFFICE": "Khách quen trả tại văn phòng",
     "SYSTEM_ALERT": "Cảnh báo hệ thống",
 }
 

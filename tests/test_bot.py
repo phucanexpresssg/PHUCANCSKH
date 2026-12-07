@@ -1517,3 +1517,44 @@ def test_receipt_pushes_full_ticket_with_price_to_admin(store, monkeypatch):
     d = card["details"]
     assert d["customer_name"] == "An" and d["estimated_price"].startswith("660.000đ") and d["time"] == "09:35"
     assert d["vexere"]["seats"] == ["A7", "B5"]  # để nhân viên xác nhận xong bot ghi MB_ lên vé
+
+
+def test_parse_vexere_ticket_cards_counts_trips_and_cancels():
+    import datetime as dt
+    from app import vexere
+    cards = ["0901234567 • NGUYỄN AN 1990\n22:01 • 24/11/2026 • Nha Trang - Sài Gòn (VIP)\nĐã hủy VIP8, VIP14\n900,000đ",
+             "0901234567 • NGUYỄN AN 1990\n20:00 • 01/11/2026 • Sài Gòn - Nha Trang\nĐã thanh toán A7\n330,000đ",
+             "0901234567 • NGUYỄN AN 1990\n20:00 • 20/12/2026 • Sài Gòn - Nha Trang\nGiữ chỗ B5\n330,000đ"]
+    h = vexere.parse_ticket_cards(cards, dt.date(2026, 12, 7))
+    assert (h["trips"], h["cancels"], h["upcoming"]) == (1, 1, 1)
+
+
+def test_customer_verdicts():
+    from app import customer_history as ch
+    assert ch.verdict(None) == "NEW"
+    assert ch.verdict({"trips": 3, "cancels": 1}) == "TRUSTED"
+    assert ch.verdict({"trips": 1, "cancels": 2}) == "MANY_CANCELS"
+    assert ch.verdict({"trips": 0, "cancels": 1}) == "MANY_CANCELS"
+    assert ch.verdict({"trips": 2, "cancels": 0}) == "NEW"
+    assert ch.verdict({"trips": 3, "cancels": 5}) == "MANY_CANCELS"
+
+
+def test_pay_at_office_trusted_vs_not(store, monkeypatch):
+    from app import customer_history as ch, vexere, booking_flow
+    agent, _, _ = _booked(store, monkeypatch, "zalo:C1")
+    monkeypatch.setattr(vexere, "customer_lookup", lambda p: {"trips": 5, "cancels": 0, "upcoming": 0, "source": "Vexere"})
+    out = agent._check_customer("zalo:C1", "zalo", "0901234567")
+    assert out.startswith("TRUSTED") and "Dạ vâng ạ" in out
+    card = store.list_handoffs()[0]
+    assert card["reason_code"] == "PAY_AT_OFFICE" and "GIÁ VÉ 660.000đ" in card["summary"]
+    assert not store.is_paused("zalo:C1") and booking_flow.due(store) == []  # không tự gửi CK nữa
+    assert booking_flow.claim_payment(store, "zalo:C1") is None
+
+    monkeypatch.setattr(vexere, "customer_lookup", lambda p: {"trips": 1, "cancels": 3, "upcoming": 0, "source": "Vexere"})
+    out = agent._check_customer("zalo:C2", "zalo", "0907654321")
+    assert out.startswith("MANY_CANCELS") and "khách đông" in out and "KHÔNG nói lý do" in out
+    monkeypatch.setattr(vexere, "customer_lookup", lambda p: None)
+    assert agent._check_customer("zalo:C3", "zalo", "0911111111").startswith("NEW")
+    ch.set_manual(store, "0911111111", 4, 0)  # nhân viên ghi tay => ưu tiên
+    assert agent._check_customer("zalo:C3", "zalo", "0911111111").startswith("TRUSTED")
+    assert agent._check_customer("zalo:C4", "zalo", "123").startswith("NEED_PHONE")
