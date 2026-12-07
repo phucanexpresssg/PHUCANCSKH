@@ -31,7 +31,7 @@ BOOKING_LABELS = [
     ("customer_name", "Họ tên"), ("birth_year", "Năm sinh"), ("customer_phone", "SĐT"), ("route", "Chiều đi"),
     ("travel_date", "Ngày đi"), ("departure_time", "Giờ chuyến"), ("vehicle_type", "Loại xe"),
     ("rooms", "Số phòng/giường"), ("adults", "Người lớn"), ("children", "Trẻ em"),
-    ("pickup_point", "Điểm đón"), ("dropoff_point", "Điểm trả"), ("estimated_price", "Giá tạm tính"),
+    ("pickup_point", "Điểm đón"), ("dropoff_point", "Điểm trả"), ("estimated_price", "💰 Giá vé"),
     ("is_tet_deposit", "Cọc Tết"), ("invoice_needed", "Xuất hóa đơn"), ("notes", "Ghi chú"),
     ("vexere_hold", "🎫 Giữ chỗ Vexere"),
 ]

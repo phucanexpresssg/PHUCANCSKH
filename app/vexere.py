@@ -246,11 +246,7 @@ class _Worker:
             picked = popup.locator("#seat-no").inner_text(timeout=5000).replace("\n", " ")
             if seat.upper() not in picked.upper().split():
                 raise VexereError(f"Hộp giữ chỗ chọn nhầm giường ({picked}).")
-            popup.locator('input[name="PhoneNumbers"]').fill(info["phone"])
-            popup.locator('input[name="FullName"]').fill(info["name"])
-            if info.get("birth_year"):
-                popup.locator('input[name="CustomerBirthday"]').fill(info["birth_year"])
-            popup.locator('textarea[name="Note"]').fill(info["note"][:250])
+            self._fill_customer(page, popup, info)
             popup.locator("button.btn-update").click()
             popup.wait_for(state="hidden", timeout=15000)
             opened = False
@@ -265,7 +261,82 @@ class _Worker:
         now = [s for s in after.get("seats") or [] if s["code"].upper() == seat.upper()]
         if not now or now[0]["free"]:
             raise VexereError(f"Đã bấm Cập nhật nhưng giường {seat} vẫn trống, chưa chắc giữ được.")
-        return f"OK: đã giữ giường {seat}."
+        # mở lại vé kiểm tra SĐT + họ tên đã lưu thật; thiếu thì điền lại và lưu lần nữa
+        for attempt in range(2):
+            missing = self._check_saved(page, now[0]["pos"], info, fix=attempt == 0)
+            if not missing:
+                return f"OK: đã giữ giường {seat}."
+            page.wait_for_timeout(1500)
+        raise VexereError(f"INFO_MISSING: đã giữ giường {seat} nhưng vé chưa lưu được {missing}; nhân viên điền tay.")
+
+    @staticmethod
+    def _type(page, box, value: str) -> None:
+        """Gõ như người dùng (ô của Vexere có gợi ý/tìm khách theo SĐT, fill thẳng đôi khi không ăn)."""
+        box.click()
+        box.fill("")
+        box.press_sequentially(value, delay=40)
+        box.dispatch_event("change")
+        page.wait_for_timeout(300)
+
+    def _fill_customer(self, page, popup, info: dict) -> None:
+        phone = popup.locator('input[name="PhoneNumbers"]').first
+        self._type(page, phone, info["phone"])
+        phone.press("Tab")
+        page.wait_for_timeout(1500)  # Vexere tìm khách cũ theo SĐT và có thể tự điền tên => điền đè sau
+        for ac in page.locator(".ui-autocomplete, .tt-menu, .autocomplete-suggestions").all():
+            try:
+                if ac.is_visible():
+                    page.keyboard.press("Escape")
+            except Exception:
+                pass
+        name = popup.locator('input[name="FullName"]').first
+        self._type(page, name, info["name"])
+        if info.get("birth_year"):
+            try:
+                self._type(page, popup.locator('input[name="CustomerBirthday"]').first, info["birth_year"])
+            except Exception:
+                log.warning("Không điền được năm sinh")
+        note = popup.locator('textarea[name="Note"]').first
+        old = note.input_value().strip()
+        note.fill(f"{old} {info['note']}".strip()[:250] if old and info["note"] not in old else info["note"][:250])
+        note.dispatch_event("change")
+        got_phone = re.sub(r"\D", "", phone.input_value())
+        got_name = name.input_value().strip().upper()
+        if got_phone[-9:] != info["phone"][-9:] or not got_name:
+            # thử cách khác: gán giá trị bằng JS + bắn sự kiện cho giao diện nhận
+            for sel, val in (('input[name="PhoneNumbers"]', info["phone"]), ('input[name="FullName"]', info["name"])):
+                popup.locator(sel).first.evaluate(
+                    "(el, v) => { el.value = v; ['input','change','blur'].forEach(t => "
+                    "el.dispatchEvent(new Event(t, {bubbles: true}))); }", val)
+            page.wait_for_timeout(300)
+
+    def _check_saved(self, page, pos: str, info: dict, fix: bool) -> str:
+        """Mở vé ở giường vừa giữ, đọc SĐT + họ tên. Trả về phần còn thiếu ('' nếu đủ). fix: thiếu thì điền lại + lưu."""
+        li = page.locator(f'.vbooking-sheet li.seat[data-position="{pos}"]')
+        li.hover()
+        li.locator('button[data-type="update"]').first.click(force=True)
+        popup = page.locator("#update-popup")
+        popup.wait_for(state="visible", timeout=15000)
+        saved = False
+        try:
+            got_phone = re.sub(r"\D", "", popup.locator('input[name="PhoneNumbers"]').first.input_value())
+            got_name = popup.locator('input[name="FullName"]').first.input_value().strip()
+            missing = ", ".join(x for x, ok in (("SĐT", got_phone[-9:] == info["phone"][-9:]),
+                                                ("họ tên", bool(got_name))) if not ok)
+            if missing and fix:
+                log.warning("Vé chưa có %s, điền lại", missing)
+                self._fill_customer(page, popup, info)
+                popup.locator("button.btn-update").click()
+                popup.wait_for(state="hidden", timeout=15000)
+                saved = True
+            return missing
+        finally:
+            if not saved:
+                try:
+                    popup.locator("button.btn-close").click(timeout=3000)
+                    popup.wait_for(state="hidden", timeout=5000)
+                except Exception:
+                    pass
 
     def _note(self, ctx, route: str, date: str, hour: str, seat: str, text: str, phone: str) -> str:
         """Thêm ghi chú (MB_giờ ngày) vào vé đang có ở giường: bấm U -> nối vào ô Ghi chú -> Cập nhật."""
@@ -319,7 +390,8 @@ def auto_hold_enabled() -> bool:
 
 
 def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, phone: str,
-               birth_year: str = "", pickup: str = "", channel: str = "") -> tuple[list[str], list[str]]:
+               birth_year: str = "", pickup: str = "", channel: str = "",
+               price: str = "") -> tuple[list[str], list[str]]:
     """Giữ từng giường trên Vexere. Trả về (giường đã giữ, lỗi). KHÔNG thanh toán, KHÔNG xuất vé."""
     if not auto_hold_enabled():
         return [], ["chưa bật tự giữ chỗ (VEXERE_AUTO_HOLD)"]
@@ -337,7 +409,8 @@ def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, ph
         date, hour = normalize_date(date), normalize_hour(hour)
     except VexereError as e:
         return [], [str(e)]
-    note = f"BOT giữ chỗ ({channel or 'chat'}) - chưa thanh toán" + (f" - Đón: {pickup}" if pickup else "")
+    note = (f"BOT giữ chỗ ({channel or 'chat'}) - chưa thanh toán" + (f" - Giá: {price}" if price else "")
+            + (f" - Đón: {pickup}" if pickup else ""))
     info = {"phone": phone, "name": name.strip().upper(), "birth_year": (birth_year or "").strip(), "note": note}
     held, errors = [], []
     for seat in seats:
@@ -346,6 +419,11 @@ def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, ph
             held.append(seat)
             log.info("Đã giữ giường %s %s %s %s cho %s", seat, route, date, hour, phone[:4] + "xxx")
         except VexereError as e:
+            if str(e).startswith("INFO_MISSING"):  # đã giữ được giường, chỉ thiếu thông tin trên vé
+                log.warning("%s", e)
+                held.append(seat)
+                errors.append(f"{seat}: {e}")
+                continue
             log.warning("Không giữ được giường %s: %s", seat, e)
             errors.append(f"{seat}: {e}")
             if str(e).startswith("NEED_LOGIN"):

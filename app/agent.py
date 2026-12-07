@@ -186,9 +186,11 @@ HOLD_SEATS_TOOL = {
             "customer_phone": {"type": "string"},
             "birth_year": {"type": "string"},
             "pickup_point": {"type": "string", "description": "Điểm đón trong danh sách."},
+            "ticket_price": {"type": "string", "description": "Giá vé theo tài liệu, ví dụ \"330.000đ/giường x 2 = 660.000đ\" "
+                                                             "(xe thường 330.000đ/giường; VIP 450.000đ/phòng 1 người, 700.000đ/phòng 2 người)."},
         },
         "required": ["route", "travel_date", "departure_time", "seats", "customer_name", "customer_phone",
-                     "birth_year", "pickup_point"],
+                     "birth_year", "pickup_point", "ticket_price"],
         "additionalProperties": False,
     },
     "strict": True,
@@ -391,6 +393,8 @@ class Agent:
                 if hold:
                     details["vexere_hold"] = hold["text"]
                     details["vexere"] = hold["target"]
+                    if not details.get("estimated_price"):
+                        details["estimated_price"] = hold["args"].get("ticket_price", "")
                 hid = self._handoff(conv_key, channel, {
                     "reason_code": "SEAT_HOLD" if hold else "BOOKING_REQUEST",
                     "priority": "HIGH" if hold else "NORMAL",
@@ -450,13 +454,17 @@ class Agent:
                     "Gửi phiếu submit_booking_request, ghi rõ giường khách muốn để điều hành xử lý.")
         held, errors = vexere.hold_seats(
             args["route"], args["travel_date"], args["departure_time"], args["seats"], args["customer_name"],
-            args["customer_phone"], args.get("birth_year", ""), args.get("pickup_point", ""), channel)
+            args["customer_phone"], args.get("birth_year", ""), args.get("pickup_point", ""), channel,
+            args.get("ticket_price", ""))
+        warn = [e for e in errors if "INFO_MISSING" in e]  # giữ được giường nhưng vé thiếu tên/SĐT
+        errors = [e for e in errors if e not in warn]
         if held:
             self.store.set_kv(key, str(time.time()))
             # ghi vào phiếu đặt vé trên trang điều hành (submit_booking_request trong cùng lượt sẽ nhận kết quả này)
             self._holds[conv_key] = {
                 "text": f"ĐÃ GIỮ {', '.join(held)} – {args['route']} {args['departure_time']} {args['travel_date']} "
-                        "(chưa thanh toán)" + (f" | ⚠️ KHÔNG giữ được: {'; '.join(errors)}" if errors else ""),
+                        + (f"– Giá: {args['ticket_price']} " if args.get("ticket_price") else "") + "(chưa thanh toán)" + (f" | ⚠️ KHÔNG giữ được: {'; '.join(errors)}" if errors else "")
+                        + (f" | ⚠️ VÉ CHƯA CÓ THÔNG TIN KHÁCH, nhân viên điền tay: {'; '.join(warn)}" if warn else ""),
                 "args": args, "channel": channel,
                 "target": {"route": args["route"], "date": args["travel_date"], "hour": args["departure_time"],
                            "seats": held}}
@@ -487,7 +495,8 @@ class Agent:
         details = {"customer_name": a["customer_name"], "birth_year": a.get("birth_year", ""),
                    "customer_phone": a["customer_phone"], "route": a["route"], "travel_date": a["travel_date"],
                    "departure_time": a["departure_time"], "pickup_point": a.get("pickup_point", ""),
-                   "rooms": ", ".join(a["seats"]), "vexere_hold": hold["text"], "vexere": hold["target"]}
+                   "rooms": ", ".join(a["seats"]), "vexere_hold": hold["text"], "vexere": hold["target"],
+                   "estimated_price": a.get("ticket_price", "")}
         hid = self._handoff(conv_key, hold["channel"], {
             "reason_code": "SEAT_HOLD", "priority": "HIGH", "customer_phone": a["customer_phone"],
             "summary": f"🎫 {hold['text']}. Bot chờ khách xác nhận thông tin vé rồi tự gửi chuyển khoản."},
@@ -586,6 +595,7 @@ def booking_summary(b: dict) -> str:
         b.get("vehicle_type", ""),
         people,
         f"đón {b.get('pickup_point')}" if b.get("pickup_point") else "",
+        f"giá {b.get('estimated_price')}" if b.get("estimated_price") else "",
     ]
     return ", ".join(p for p in parts if p)
 

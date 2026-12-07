@@ -1378,6 +1378,22 @@ def test_local_images_are_uploaded_not_linked(monkeypatch, tmp_path):
     assert '"type": "image"' in got["kw"][2]["data"]["message"] and "filedata" in got["kw"][2]["files"]
 
 
+def test_hold_card_shows_price_and_missing_info_warning(store, monkeypatch):
+    from app import vexere
+    got = {}
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a: got.setdefault("a", a) and (
+        ["A7"], ["A7: INFO_MISSING: đã giữ giường A7 nhưng vé chưa lưu được họ tên; nhân viên điền tay."]))
+    args = {"route": "Sài Gòn - Nha Trang", "travel_date": "08/12/2026", "departure_time": "20:00", "seats": ["A7"],
+            "customer_name": "An", "customer_phone": "0901234567", "birth_year": "1990", "pickup_point": "VP Q1",
+            "ticket_price": "330.000đ"}
+    a = Agent(store, FakeClient([tool("hold_seats", args), text("Dạ em đã giữ chỗ ạ.")]))
+    a.reply("zalo:PR1", "zalo", "A7")
+    assert got["a"][-1] == "330.000đ"  # giá được ghi vào ghi chú vé Vexere
+    card = [h for h in store.list_handoffs() if h["reason_code"] == "SEAT_HOLD"][0]
+    assert card["details"]["estimated_price"] == "330.000đ" and "Giá: 330.000đ" in card["details"]["vexere_hold"]
+    assert "CHƯA CÓ THÔNG TIN KHÁCH" in card["details"]["vexere_hold"]
+
+
 def test_submit_without_hold_still_pauses(store):
     booking = {"customer_name": "An", "birth_year": "1990", "customer_phone": "0901234567", "route": "Sài Gòn → Nha Trang",
                "travel_date": "08/12/2026", "departure_time": "20h00", "vehicle_type": "Xe 32 giường", "rooms": "",
