@@ -697,6 +697,17 @@ _YEAR_RE = re.compile(r"(?<!\d)(19[3-9]\d|200\d|201\d)(?!\d)")
 _HEADER_RE = re.compile(r"^\[(Kênh|Khách ĐÃ|Hệ thống)[^\]]*\]\n?", re.MULTILINE)
 
 
+_DAY_RE = re.compile(r"(?<!\w)(hôm nay|tối nay|ngày mai|tối mai|sáng mai|trưa mai|mai đi|đi mai|ngày mốt|ngày kia|mốt"
+                     r"|thứ (?:hai|ba|tư|năm|sáu|bảy|2|3|4|5|6|7)|chủ nhật|\d{1,2}/\d{1,2}(?:/\d{2,4})?)(?!\w)")
+_PEOPLE_RE = re.compile(r"(?<!\d)(\d{1,2})\s*(?:người|ng|vé|khách)(?!\w)")
+_HOUR_RE = re.compile(r"(?<![\d/])([12]?\d)\s*(?:h|g|giờ)\s*(\d{2})?(?!\w)")
+_AREAS = ["thủ đức", "quận 9", "q9", "quận 2", "q2", "thủ thiêm", "quận 12", "q12", "gò vấp", "bình thạnh", "tân bình",
+          "tân phú", "bình tân", "phú nhuận", "hóc môn", "củ chi", "nhà bè", "bình chánh", "quận 1", "q1", "quận 3", "quận 4",
+          "quận 5", "quận 6", "quận 7", "quận 8", "quận 10", "quận 11", "dĩ an", "thuận an", "bình dương", "biên hòa",
+          "trảng bom", "dầu giây", "long thành", "nhơn trạch", "long khánh", "xuân lộc", "suối tiên", "long thạnh mỹ",
+          "bà rịa", "phú mỹ", "vũng tàu", "ninh hòa", "ninh diêm", "diên khánh", "cam ranh", "phan rang"]
+
+
 def _user_texts(messages: list) -> list[str]:
     """Chữ khách đã nhắn trong lịch sử (bỏ các dòng hệ thống bot tự chèn)."""
     out = []
@@ -723,7 +734,25 @@ def known_info(texts: list[str]) -> str:
             code = sm.group().upper().replace(" ", "")
             if code not in seats:
                 seats.append(code)
+    joined = "\n".join(texts)
+    low = joined.lower()
     parts = []
+    days = [m.group(0) for m in _DAY_RE.finditer(low)]
+    if days:
+        parts.append("ngày đi \"" + days[-1] + "\"")
+    people = _PEOPLE_RE.findall(low)
+    if people:
+        parts.append(f"{people[-1]} người")
+    hours = _HOUR_RE.findall(low)
+    if hours:
+        h, mnt = hours[-1]
+        parts.append(f"giờ {int(h)}h{mnt or '00'}")
+    areas = [a for a in _AREAS if re.search(r"(?<!\w)" + a + r"(?!\w)", low)]
+    if areas:
+        parts.append("nơi đi/khu vực đón: " + ", ".join(dict.fromkeys(areas)))
+    dest = [d for d in ("nha trang", "sài gòn", "vũng tàu", "ninh hòa") if re.search(r"(về|tới|đến|ra|vô|vào|đi)\s+" + d, low)]
+    if dest:
+        parts.append("nơi đến: " + dest[-1])
     if phones:
         parts.append("SĐT " + ", ".join(phones[-2:]))
     if years:

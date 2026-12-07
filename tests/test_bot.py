@@ -875,8 +875,8 @@ def test_tet_am_duong():
 
 def test_booking_asks_less_and_schedule():
     from app.prompt import SYSTEM_PROMPT
-    assert "PHÂN LUỒNG" in SYSTEM_PROMPT and "KHÔNG hỏi riêng: điểm trả" in SYSTEM_PROMPT
-    assert "đang ở khu vực nào để em tư vấn điểm đón gần nhất" in SYSTEM_PROMPT
+    assert "ĐÚNG THỨ TỰ các bước" in SYSTEM_PROMPT and "KHÔNG hỏi riêng: điểm trả" in SYSTEM_PROMPT
+    assert "anh/chị đang ở khu vực nào" in SYSTEM_PROMPT
     assert "MỖI TIN CHỈ HỎI TỐI ĐA 1 CÂU HỎI" in SYSTEM_PROMPT and "BƯỚC 3" in SYSTEM_PROMPT
     assert "gợi ý 1 điểm GẦN NHẤT" in SYSTEM_PROMPT
     out = kb.query("TICKET_BOOKING", "có chuyến sáng không")
@@ -936,7 +936,7 @@ def test_done_starts_fresh_conversation(monkeypatch, tmp_path):
     assert not st.is_paused("zalo:F1")
     assert st.load_messages("zalo:F1") == [] and st.load_messages("openai|zalo:F1") == []
     from app.prompt import SYSTEM_PROMPT
-    assert "Phiếu đặt vé ĐÃ GỬI là việc đó XONG" in SYSTEM_PROMPT
+    assert "Vé ĐÃ ĐẶT/PHIẾU ĐÃ GỬI là việc đó XONG" in SYSTEM_PROMPT
 
 
 def test_strict_pickup_points():
@@ -1418,7 +1418,7 @@ def test_confirm_paid_takes_time_from_customer_receipt(monkeypatch, tmp_path):
 def test_seat_step_is_mandatory_and_ticket_info_sent():
     from app.prompt import SYSTEM_PROMPT as p
     assert "gọi check_seats LUÔN trong lượt đó, TRƯỚC khi hỏi khu vực/điểm đón" in p
-    assert "gọi hold_seats NGAY (không hỏi khách xác nhận lại, KHÔNG gửi điều hành)" in p
+    assert "gọi hold_seats NGAY trong lượt đó (không hỏi khách xác nhận lại, KHÔNG gửi điều hành" in p
 
 
 HOLD_ARGS = {"route": "Sài Gòn - Nha Trang", "travel_date": "08/12/2026", "departure_time": "20:00",
@@ -1453,7 +1453,7 @@ def test_bot_books_and_sends_ticket_without_admin_card(store, monkeypatch):
     assert "KHÔNG gọi submit_booking_request" in sent and "ẢNH THÔNG TIN VÉ" in sent
     assert "Dạ em xác nhận đặt vé" in sent and "ra đón ở <điểm đón>" in sent
     from app.prompt import SYSTEM_PROMPT as p
-    assert "không bao giờ bỏ qua câu báo điểm đón" in p
+    assert "LUÔN nói tên điểm đón cho khách trong tin trả lời, KỂ CẢ khi đặt vé luôn" in p
     assert len(agent.ticket_imgs) == 1 and open(agent.ticket_imgs[0], "rb").read()[:4] == b"\x89PNG"
 
 
@@ -1589,12 +1589,14 @@ def test_known_info_prevents_asking_again(store):
     from app.agent import known_info
     assert known_info(["A2", "A4", "Huỳnh Ngọc Thông 2005 0342 547 122"]) == \
         "SĐT 0342547122; năm sinh 2005; giường A2, A4"
-    assert known_info(["mai 2 người đi 20h"]) == ""
+    assert known_info(["mai 2 người đi 20h"]) == "2 người; giờ 20h00"
+    assert known_info(["đón ở 264 Mai Chí Thọ"]) == ""
+    assert "nơi đi/khu vực đón: thủ đức; nơi đến: nha trang" in known_info(["Thủ đức", "Về nha trang", "20g ngày mai"])
     client = FakeClient([text("Dạ em ghi nhận ạ."), text("Dạ khu Thủ Đức anh/chị ra đón ở Cây xăng PVOIL số 6 ạ.")])
     a = Agent(store, client)
     a.reply("zalo:K1", "zalo", "Huỳnh Văn A 2005 0901234567")
     a.reply("zalo:K1", "zalo", "Thủ đức")
     last = client.calls[1][-1]["content"]
-    assert "[Khách ĐÃ cung cấp trong cuộc trò chuyện: SĐT 0901234567; năm sinh 2005 => KHÔNG hỏi lại]" in last
+    assert "[Khách ĐÃ cung cấp trong cuộc trò chuyện: nơi đi/khu vực đón: thủ đức; SĐT 0901234567; năm sinh 2005 => KHÔNG hỏi lại]" in last
     from app.prompt import SYSTEM_PROMPT as p
     assert "KHÔNG HỎI LẠI" in p
