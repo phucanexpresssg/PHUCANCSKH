@@ -223,12 +223,8 @@ tests/                Kiểm thử tự động
 Bot mở trang nhaxe.vexere.com bằng phiên đăng nhập đã lưu, đọc sơ đồ giường của chuyến khách hỏi và gửi khách sơ đồ do bot tự vẽ (🟢 trống / ⚫ đã có người, không có thông tin khách khác). Bot KHÔNG đặt, giữ hay hủy vé; khách chọn giường thì mã giường được ghi vào phiếu đặt vé để nhân viên giữ.
 
 1. Chạy `xem_vexere.bat`, đăng nhập Vexere trong cửa sổ trình duyệt hiện ra, gõ `q` để đóng. (Phiên đăng nhập lưu ở `data\vexere_profile`, không lưu mật khẩu.)
-2. Lấy mã từng tuyến: trên Vexere chọn tuyến, nhìn thanh địa chỉ `...#t=2039098&d=...` → số sau `t=` là mã tuyến.
-3. Mở `.env`, thêm:
-   ```
-   VEXERE_ENABLED=1
-   VEXERE_ROUTES=Sài Gòn - Nha Trang=2039098;Sài Gòn - Nha Trang (VIP)=...;Nha Trang - Sài Gòn=...;Nha Trang - Sài Gòn (VIP)=...;Vũng Tàu - Nha Trang (VIP)=...;Nha Trang - Vũng Tàu (VIP)=...
-   ```
+2. Mã 6 tuyến của Phúc An đã có sẵn trong bot. Mở `.env`, thêm dòng `VEXERE_ENABLED=1`.
+3. (Chỉ khi Vexere đổi mã tuyến) thêm dòng `VEXERE_ROUTES=...` theo mẫu trong `.env.example`; mã tuyến là số sau `t=` trên thanh địa chỉ.
 4. Thử: `thu_tra_giuong.bat "Sài Gòn - Nha Trang" 08/12/2026 20:00` → phải hiện số giường trống và sơ đồ khớp với Vexere.
 5. Tắt rồi bật lại bot. Phiên Vexere hết hạn thì nhóm nhân viên nhận cảnh báo; làm lại bước 1.
 

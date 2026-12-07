@@ -20,7 +20,8 @@ PROFILE = config.ROOT / "data" / "vexere_profile"
 CACHE_SECONDS = 60
 
 ROUTES: dict[str, str] = {}
-for _item in config._get("VEXERE_ROUTES").split(";"):
+DEFAULT_ROUTES = "Sài Gòn - Nha Trang=2039098;Sài Gòn - Nha Trang (VIP)=2039106;Nha Trang - Sài Gòn=2038894;Nha Trang - Sài Gòn (VIP)=2038913;Vũng Tàu - Nha Trang (VIP)=18165026;Nha Trang - Vũng Tàu (VIP)=18164927"
+for _item in (config._get("VEXERE_ROUTES") or DEFAULT_ROUTES).split(";"):
     _name, _, _rid = _item.rpartition("=")
     if _name.strip() and _rid.strip().isdigit():
         ROUTES[_name.strip()] = _rid.strip()
