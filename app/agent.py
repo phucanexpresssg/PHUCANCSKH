@@ -4,6 +4,7 @@ import datetime as dt
 import logging
 import re
 import threading
+import time
 from collections import defaultdict
 from zoneinfo import ZoneInfo
 
@@ -166,8 +167,35 @@ CHECK_SEATS_TOOL = {
     },
     "strict": True,
 }
+HOLD_SEATS_TOOL = {
+    "name": "hold_seats",
+    "description": (
+        "GIỮ CHỖ trên hệ thống bán vé cho các giường khách đã chọn (chưa thanh toán, chưa xuất vé). "
+        "Chỉ gọi 1 lần, khi khách đã chọn giường từ sơ đồ check_seats VÀ đã có họ tên, SĐT, điểm đón. "
+        "Gọi TRƯỚC submit_booking_request."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "route": CHECK_SEATS_TOOL["input_schema"]["properties"]["route"],
+            "travel_date": {"type": "string", "description": "Ngày đi DD/MM/YYYY (đúng ngày đã tra check_seats)."},
+            "departure_time": {"type": "string", "description": "Giờ xuất bến HH:MM (đúng giờ đã tra check_seats)."},
+            "seats": {"type": "array", "items": {"type": "string"}, "description": "Mã giường khách chọn, ví dụ [\"A7\", \"B5\"]."},
+            "customer_name": {"type": "string"},
+            "customer_phone": {"type": "string"},
+            "birth_year": {"type": "string"},
+            "pickup_point": {"type": "string", "description": "Điểm đón trong danh sách."},
+        },
+        "required": ["route", "travel_date", "departure_time", "seats", "customer_name", "customer_phone",
+                     "birth_year", "pickup_point"],
+        "additionalProperties": False,
+    },
+    "strict": True,
+}
 if vexere.enabled():
     TOOLS.append(CHECK_SEATS_TOOL)
+if vexere.auto_hold_enabled():
+    TOOLS.append(HOLD_SEATS_TOOL)
 
 
 class _Refused(Exception):
@@ -336,6 +364,8 @@ class Agent:
                 ), False
             if name == "check_seats":
                 return self._check_seats(conv_key, args), False
+            if name == "hold_seats":
+                return self._hold_seats(conv_key, channel, args), False
             if name == "query_knowledge_base":
                 return kb.query(args["category"], args["question"]), False
             if name == "handoff_to_human":
@@ -365,6 +395,35 @@ class Agent:
         return (head + "\nẢNH SƠ ĐỒ GIƯỜNG đã được TỰ GỬI cho khách kèm tin trả lời (ô ĐỎ = đã có người, ô trắng = còn trống). "
                 "KHÔNG chép sơ đồ, KHÔNG liệt kê giường; chỉ trả lời 1 câu ngắn, ví dụ: "
                 "\"Dạ em gửi sơ đồ giường, ô đỏ là đã có người. Anh/chị chọn giường nào ạ?\"")
+
+    def _hold_seats(self, conv_key: str, channel: str, args: dict) -> str:
+        key = f"vexere_hold:{conv_key}"
+        last = float(self.store.get_kv(key) or 0)
+        if time.time() - last < 2 * 3600:  # chống giữ chỗ lặp/tràn từ 1 khách
+            return ("NOT_HELD: khách này vừa được giữ chỗ trong 2 giờ qua; KHÔNG giữ thêm. "
+                    "Gửi phiếu submit_booking_request, ghi rõ giường khách muốn để điều hành xử lý.")
+        held, errors = vexere.hold_seats(
+            args["route"], args["travel_date"], args["departure_time"], args["seats"], args["customer_name"],
+            args["customer_phone"], args.get("birth_year", ""), args.get("pickup_point", ""), channel)
+        if held:
+            self.store.set_kv(key, str(time.time()))
+            notify_staff(f"🎫 BOT ĐÃ GIỮ CHỖ trên Vexere: {args['route']} {args['departure_time']} {args['travel_date']}, "
+                         f"giường {', '.join(held)}, khách {args['customer_name']} {args['customer_phone']} ({conv_key}). "
+                         "Chưa thanh toán – nhân viên gửi thông tin thanh toán."
+                         + (f" ⚠️ Lỗi: {'; '.join(errors)}" if errors else ""))
+        if held and not errors:
+            return (f"HELD: đã giữ giường {', '.join(held)} trên hệ thống. Gọi submit_booking_request (rooms ghi "
+                    f"\"ĐÃ GIỮ: {', '.join(held)}\"), rồi nói khách: đã giữ giường {', '.join(held)}, "
+                    "điều hành sẽ gửi thông tin thanh toán. KHÔNG nói vé đã xác nhận.")
+        if held:
+            return (f"PARTIAL: giữ được {', '.join(held)}, KHÔNG giữ được: {'; '.join(errors)}. Gọi submit_booking_request "
+                    "ghi rõ cả 2 phần, nói khách giường đã giữ và điều hành sẽ xử lý giường còn lại.")
+        taken = [e for e in errors if "SEAT_TAKEN" in e]
+        if taken:
+            return (f"NOT_HELD: {'; '.join(errors)}. Xin lỗi khách ngắn gọn, gọi lại check_seats để gửi sơ đồ mới "
+                    "và mời khách chọn giường khác.")
+        return (f"NOT_HELD: không giữ được ({'; '.join(errors)}). Vẫn gọi submit_booking_request ghi giường khách muốn; "
+                "nói khách điều hành sẽ kiểm tra và giữ chỗ.")
 
     def pop_images(self, conv_key: str) -> list[str]:
         """Ảnh cần gửi khách trước câu trả lời (sơ đồ giường)."""

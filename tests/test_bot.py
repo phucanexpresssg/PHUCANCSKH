@@ -1247,3 +1247,32 @@ def test_ok_during_booking_is_not_goodbye():
     from app.prompt import SYSTEM_PROMPT as p
     assert "ĐANG ĐẶT VÉ DỞ" in p and "KHÔNG phải kết thúc" in p
     assert "Chỉ khi KHÔNG còn việc dở" in p
+
+
+def test_hold_seats_validation_and_agent_flow(store, monkeypatch):
+    from app import vexere
+    assert vexere.hold_seats("Sài Gòn - Nha Trang", "08/12/2026", "20:00", ["A7"], "An", "0901234567")[1]  # tắt
+    monkeypatch.setattr(vexere, "auto_hold_enabled", lambda: True)
+    assert "SĐT" in vexere.hold_seats("Sài Gòn - Nha Trang", "08/12/2026", "20:00", ["A7"], "An", "123")[1][0]
+    assert "quá" in vexere.hold_seats("Sài Gòn - Nha Trang", "08/12/2026", "20:00", list("ABCDE"), "An",
+                                      "0901234567")[1][0]
+    calls = []
+    monkeypatch.setattr(vexere._worker, "hold", lambda r, d, h, seat, info: calls.append((seat, info)) or "OK")
+    held, err = vexere.hold_seats("Sài Gòn - Nha Trang", "8/12/2026", "20h", ["a7", "B5"], "Nguyễn An",
+                                  "0901 234 567", "1990", "264 Mai Chí Thọ", "ZALO_OA")
+    assert held == ["A7", "B5"] and not err
+    assert calls[0][1]["phone"] == "0901234567" and calls[0][1]["name"] == "NGUYỄN AN"
+    assert "chưa thanh toán" in calls[0][1]["note"] and "264 Mai Chí Thọ" in calls[0][1]["note"]
+
+    alerts = []
+    import app.agent as agent_mod
+    monkeypatch.setattr(agent_mod, "notify_staff", lambda t: alerts.append(t))
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a: (["A7"], []))
+    args = {"route": "Sài Gòn - Nha Trang", "travel_date": "08/12/2026", "departure_time": "20:00", "seats": ["A7"],
+            "customer_name": "An", "customer_phone": "0901234567", "birth_year": "1990", "pickup_point": "VP Q1"}
+    a = Agent(store, FakeClient([]))
+    assert a._hold_seats("zalo:H1", "ZALO_OA", args).startswith("HELD")
+    assert "BOT ĐÃ GIỮ CHỖ" in alerts[0]
+    assert a._hold_seats("zalo:H1", "ZALO_OA", args).startswith("NOT_HELD")  # không giữ lặp trong 2 giờ
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a: ([], ["A7: SEAT_TAKEN: giường A7 vừa có người đặt."]))
+    assert "check_seats" in a._hold_seats("zalo:H2", "ZALO_OA", args)

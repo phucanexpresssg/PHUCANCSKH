@@ -131,26 +131,34 @@ class _Worker:
     def __init__(self):
         self.q: queue.Queue = queue.Queue()
         self.thread: threading.Thread | None = None
-        self.cache: dict[str, tuple[float, str]] = {}
+        self.cache: dict[str, tuple[float, tuple]] = {}
 
-    def ask(self, route: str, date: str, hour: str, timeout: float = 60) -> tuple[str, list]:
-        key = f"{route}|{date}|{hour}"
-        hit = self.cache.get(key)
-        if hit and time.time() - hit[0] < CACHE_SECONDS:
-            return hit[1]
+    def _call(self, kind: str, args: tuple, timeout: float):
         if not self.thread or not self.thread.is_alive():
             self.thread = threading.Thread(target=self._loop, daemon=True, name="vexere")
             self.thread.start()
         box: queue.Queue = queue.Queue()
-        self.q.put((route, date, hour, box))
+        self.q.put((kind, args, box))
         try:
             ok, out = box.get(timeout=timeout)
         except queue.Empty:
             raise VexereError("Vexere phản hồi quá lâu.")
         if not ok:
             raise VexereError(out)
+        return out
+
+    def ask(self, route: str, date: str, hour: str, timeout: float = 60) -> tuple[str, list]:
+        key = f"{route}|{date}|{hour}"
+        hit = self.cache.get(key)
+        if hit and time.time() - hit[0] < CACHE_SECONDS:
+            return hit[1]
+        out = self._call("read", (route, date, hour), timeout)
         self.cache[key] = (time.time(), out)
         return out
+
+    def hold(self, route: str, date: str, hour: str, seat: str, info: dict, timeout: float = 90) -> str:
+        self.cache.clear()  # sơ đồ đổi sau khi giữ
+        return self._call("hold", (route, date, hour, seat, info), timeout)
 
     def _loop(self):
         try:
@@ -168,17 +176,18 @@ class _Worker:
                     except Exception:
                         pass
                     return
-                route, date, hour, box = item
+                kind, args, box = item
                 try:
                     if ctx is None:
                         ctx = p.chromium.launch_persistent_context(
                             str(PROFILE), headless=config._get("VEXERE_HEADLESS", "1") != "0")
-                    box.put((True, self._read(ctx, route, date, hour)))
+                    fn = self._read if kind == "read" else self._hold
+                    box.put((True, fn(ctx, *args)))
                 except VexereError as e:
                     box.put((False, str(e)))
                 except Exception as e:  # trình duyệt chết => mở lại ở lần sau
-                    log.exception("Lỗi đọc Vexere")
-                    box.put((False, f"Lỗi đọc Vexere: {str(e).splitlines()[0][:150]}"))
+                    log.exception("Lỗi Vexere (%s)", kind)
+                    box.put((False, f"Lỗi Vexere: {str(e).splitlines()[0][:150]}"))
                     try:
                         ctx and ctx.close()
                     except Exception:
@@ -193,24 +202,113 @@ class _Worker:
             item[-1].put((False, msg))
 
     @staticmethod
-    def _read(ctx, route: str, date: str, hour: str) -> str:
+    def _open_trip(ctx, route: str, date: str, hour: str):
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         page.goto("about:blank")
         page.goto(trip_url(ROUTES[route], date, hour), wait_until="domcontentloaded", timeout=30000)
         try:
             page.wait_for_selector(".vbooking-sheet ul.vbooking-coach li.seat", timeout=20000)
             page.wait_for_timeout(1500)  # chờ sơ đồ vẽ xong
+            return page, True
         except Exception:
             data = page.evaluate(_READ_JS) or {}
             if not data.get("loggedIn"):
                 raise VexereError("NEED_LOGIN: phiên đăng nhập Vexere đã hết, nhân viên chạy xem_vexere.bat để đăng nhập lại.")
-            return summarize(route, date, hour, data), []
+            return page, False
+
+    def _read(self, ctx, route: str, date: str, hour: str) -> tuple[str, list]:
+        page, ok = self._open_trip(ctx, route, date, hour)
         data = page.evaluate(_READ_JS) or {}
         text = summarize(route, date, hour, data)
-        return text, (data.get("seats") or []) if text.startswith("OK") else []
+        return text, (data.get("seats") or []) if ok and text.startswith("OK") else []
+
+    def _hold(self, ctx, route: str, date: str, hour: str, seat: str, info: dict) -> str:
+        """Giữ 1 giường: bấm B ở giường trống -> điền SĐT, tên, năm sinh, ghi chú -> Cập nhật -> kiểm tra lại."""
+        page, ok = self._open_trip(ctx, route, date, hour)
+        data = page.evaluate(_READ_JS) or {}
+        if not ok or not summarize(route, date, hour, data).startswith("OK"):
+            raise VexereError(f"Không mở được chuyến {hour} ngày {date}.")
+        match = [s for s in data["seats"] if s["code"].upper() == seat.upper()]
+        if not match:
+            raise VexereError(f"SEAT_NOT_FOUND: chuyến này không có giường {seat}.")
+        if not match[0]["free"]:
+            raise VexereError(f"SEAT_TAKEN: giường {seat} vừa có người đặt.")
+        li = page.locator(f'.vbooking-sheet li.seat[data-position="{match[0]["pos"]}"]')
+        li.hover()
+        li.locator('button[data-type="book"]').click(force=True)
+        popup = page.locator("#update-popup")
+        popup.wait_for(state="visible", timeout=15000)
+        opened = True
+        try:
+            picked = popup.locator("#seat-no").inner_text(timeout=5000).replace("\n", " ")
+            if seat.upper() not in picked.upper().split():
+                raise VexereError(f"Hộp giữ chỗ chọn nhầm giường ({picked}).")
+            popup.locator('input[name="PhoneNumbers"]').fill(info["phone"])
+            popup.locator('input[name="FullName"]').fill(info["name"])
+            if info.get("birth_year"):
+                popup.locator('input[name="CustomerBirthday"]').fill(info["birth_year"])
+            popup.locator('textarea[name="Note"]').fill(info["note"][:250])
+            popup.locator("button.btn-update").click()
+            popup.wait_for(state="hidden", timeout=15000)
+            opened = False
+        finally:
+            if opened:  # lỗi giữa chừng: đóng hộp, nhân viên kiểm tra giường có bị giữ trống không
+                try:
+                    popup.locator("button.btn-close").click(timeout=3000)
+                except Exception:
+                    pass
+        page.wait_for_timeout(1500)
+        after = page.evaluate(_READ_JS) or {}
+        now = [s for s in after.get("seats") or [] if s["code"].upper() == seat.upper()]
+        if not now or now[0]["free"]:
+            raise VexereError(f"Đã bấm Cập nhật nhưng giường {seat} vẫn trống, chưa chắc giữ được.")
+        return f"OK: đã giữ giường {seat}."
 
 
 _worker = _Worker()
+
+
+MAX_HOLD_SEATS = 4
+
+
+def auto_hold_enabled() -> bool:
+    return enabled() and config._get("VEXERE_AUTO_HOLD", "0") == "1"
+
+
+def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, phone: str,
+               birth_year: str = "", pickup: str = "", channel: str = "") -> tuple[list[str], list[str]]:
+    """Giữ từng giường trên Vexere. Trả về (giường đã giữ, lỗi). KHÔNG thanh toán, KHÔNG xuất vé."""
+    if not auto_hold_enabled():
+        return [], ["chưa bật tự giữ chỗ (VEXERE_AUTO_HOLD)"]
+    if route not in ROUTES:
+        return [], [f"chưa khai mã tuyến {route}"]
+    phone = re.sub(r"\D", "", phone or "")
+    if not re.fullmatch(r"0\d{9}", phone) or not (name or "").strip():
+        return [], ["thiếu họ tên hoặc SĐT hợp lệ"]
+    seats = [s.strip().upper() for s in seats if s.strip()]
+    if not seats:
+        return [], ["khách chưa chọn giường"]
+    if len(seats) > MAX_HOLD_SEATS:
+        return [], [f"quá {MAX_HOLD_SEATS} giường, để nhân viên xử lý"]
+    try:
+        date, hour = normalize_date(date), normalize_hour(hour)
+    except VexereError as e:
+        return [], [str(e)]
+    note = f"BOT giữ chỗ ({channel or 'chat'}) - chưa thanh toán" + (f" - Đón: {pickup}" if pickup else "")
+    info = {"phone": phone, "name": name.strip().upper(), "birth_year": (birth_year or "").strip(), "note": note}
+    held, errors = [], []
+    for seat in seats:
+        try:
+            _worker.hold(route, date, hour, seat, info)
+            held.append(seat)
+            log.info("Đã giữ giường %s %s %s %s cho %s", seat, route, date, hour, phone[:4] + "xxx")
+        except VexereError as e:
+            log.warning("Không giữ được giường %s: %s", seat, e)
+            errors.append(f"{seat}: {e}")
+            if str(e).startswith("NEED_LOGIN"):
+                _alert_login()
+                break
+    return held, errors
 
 
 def shutdown() -> None:
