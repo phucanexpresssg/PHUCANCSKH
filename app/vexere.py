@@ -49,6 +49,10 @@ class VexereError(Exception):
     pass
 
 
+# tài khoản Vexere bot đăng nhập: vé trống do tài khoản này tạo = bot giữ dở, được phép bấm U điền tiếp
+BOT_USER = (config._get("VEXERE_BOT_USER") or "admin1.phucan").strip().lower()
+
+
 def enabled() -> bool:
     return config._get("VEXERE_ENABLED", "0") == "1" and bool(ROUTES)
 
@@ -385,7 +389,13 @@ class _Worker:
                 return False
             got = re.sub(r"\D", "", popup.locator('input[name="PhoneNumbers"]').first.input_value())
             note = popup.locator('textarea[name="Note"]').first.input_value()
-            mine = (got and got[-9:] == info["phone"][-9:]) or (not got and (allow_blank or "BOT giữ chỗ" in note))
+            try:
+                who = (li.inner_text(timeout=2000) + " " + popup.inner_text(timeout=2000)).lower()
+            except Exception:
+                who = ""
+            by_bot = bool(BOT_USER) and BOT_USER in who
+            mine = (got and got[-9:] == info["phone"][-9:]) or (
+                not got and (allow_blank or by_bot or "BOT giữ chỗ" in note))
             if not mine:
                 return False
             self._fill_customer(page, popup, info)
