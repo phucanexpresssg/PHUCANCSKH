@@ -67,3 +67,17 @@ STAFF_REPLY_PAUSE_HOURS = float(_get("STAFF_REPLY_PAUSE_HOURS", "1"))
 CONVERSATION_RESET_HOURS = float(_get("CONVERSATION_RESET_HOURS", "24"))
 DB_PATH = str(ROOT / _get("DB_PATH", "data/phucan.db"))
 KB_DIR = ROOT / "kien_thuc"
+
+
+def _version() -> str:
+    """Mã bản code đang chạy (để biết máy đã chạy cap_nhat.bat chưa)."""
+    import subprocess
+    try:
+        out = subprocess.run(["git", "log", "-1", "--format=%h %cd", "--date=format:%d/%m %H:%M"],
+                             cwd=ROOT, capture_output=True, text=True, timeout=5).stdout.strip()
+        return out or "?"
+    except Exception:
+        return "?"
+
+
+VERSION = _version()

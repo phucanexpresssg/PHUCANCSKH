@@ -45,6 +45,7 @@ def _startup_report() -> None:
         f"Telegram        : {co(config.TELEGRAM_BOT_TOKEN and config.TELEGRAM_CHAT_ID)}",
         f"Vexere          : tra giường {'BẬT' if vexere.enabled() else 'TẮT (VEXERE_ENABLED=1 để bật)'}, "
         f"tự giữ chỗ {'BẬT' if vexere.auto_hold_enabled() else 'TẮT (VEXERE_AUTO_HOLD=1 để bật)'}",
+        f"Bản code       : {config.VERSION}",
         "==========================================",
     ]
     print("\n".join(lines), flush=True)
@@ -471,7 +472,8 @@ def admin_status(x_admin_token: str | None = Header(default=None)):
         last = json.loads(store.get_kv("vexere_last_hold_error") or "null")
     except Exception:
         last = None
-    return {"vexere": vexere.enabled(), "auto_hold": vexere.auto_hold_enabled(), "last_hold_error": last}
+    return {"vexere": vexere.enabled(), "auto_hold": vexere.auto_hold_enabled(), "last_hold_error": last,
+            "version": config.VERSION}
 
 
 @app.get("/admin/handoffs")

@@ -634,6 +634,7 @@ Quy tắc bắt buộc:
         el.style.color = st.auto_hold ? "var(--ok)" : "var(--danger)";
         $("#autohold").title = st.auto_hold ? "Bot tự đặt vé trên Vexere" :
           "Bot KHÔNG tự đặt vé: thêm VEXERE_ENABLED=1 và VEXERE_AUTO_HOLD=1 vào file .env rồi chạy lại bot";
+        if (st.version) $("#autohold").title += " · Bản code: " + st.version;
         const le = st.last_hold_error;
         if (st.auto_hold && le && Date.now() / 1000 - le.t < 86400) {
           el.textContent = "⚠️ Tự đặt vé: lỗi lúc " + new Date(le.t * 1000).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });

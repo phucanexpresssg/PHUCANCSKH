@@ -36,7 +36,9 @@ _READ_JS = """() => {
     const code = (li.querySelector('.seat-code')?.textContent || '').trim();
     const pos = li.getAttribute('data-position') || '';
     if (!code || !pos) continue;
-    const free = li.classList.contains('empty-ticket') && !li.querySelector('.booking, .paid, .lock-seat');
+    // ô đã giữ ghi "B: <tài khoản>" (bấm B xong là có, kể cả khi lớp CSS chưa đổi)
+    const free = li.classList.contains('empty-ticket') && !li.querySelector('.booking, .paid, .lock-seat')
+      && !/(^|\s)B:\s*\S/.test(li.innerText || '');
     seats.push({code, pos, free});
   }
   const head = [...document.querySelectorAll('.text-bold')].map(e => e.textContent.trim());
