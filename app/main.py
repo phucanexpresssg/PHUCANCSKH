@@ -354,11 +354,14 @@ def send_images(conv_key: str, send, after: bool = False) -> None:
     """Gửi ảnh bot đã chuẩn bị: sơ đồ giường/tài khoản (trước câu trả lời) hoặc ảnh thông tin vé (after=True,
     sau câu trả lời). Lỗi gửi ảnh không chặn tin chữ."""
     agent = get_agent()
-    for url in (agent.pop_after_images(conv_key) if after else agent.pop_images(conv_key)):
+    urls = agent.pop_after_images(conv_key) if after else agent.pop_images(conv_key)
+    for url in urls:
         try:
             send(url)
         except Exception:
             log.exception("Không gửi được ảnh %s cho %s", url, conv_key)
+    if after and agent.pop_pay_after(conv_key):  # vừa gửi thông tin vé => gửi luôn thông tin chuyển khoản (trừ khách xin trả sau)
+        deliver_payment(conv_key, "ngay sau thông tin vé")
 
 
 @app.get("/seatmap/{name}.png")

@@ -273,6 +273,7 @@ class Agent:
         self._hold_errors: dict[str, str] = {}  # lý do bot không đặt được trên Vexere (ghi lên phiếu điều hành)
         self._no_pause: set[str] = set()  # khách vừa được bot đặt vé: không dừng bot, chờ khách xác nhận
         self._payment_text: dict[str, str] = {}
+        self._pay_after: set[str] = set()
 
     def _history_key(self, conv_key: str) -> str:
         return self.HISTORY_PREFIX + conv_key
@@ -588,15 +589,17 @@ class Agent:
                            "seats": held}}
         if held:
             self._no_pause.add(conv_key)
+            self._pay_after.add(conv_key)  # gửi thông tin chuyển khoản ngay sau thông tin vé
             if self._send_ticket_card(conv_key, args, held):
                 info_tmpl = ("ẢNH THÔNG TIN VÉ (SĐT, họ tên, chuyến, giường, giá) sẽ được TỰ GỬI NGAY SAU tin trả lời. "
                              "KHÔNG chép lại thông tin vé. Trả lời đúng 1 tin theo mẫu (có dòng trống):\n"
                              "\"Dạ khu <khu vực khách nói> anh/chị ra đón ở <điểm đón> ạ.\n\n"
-                             "Dạ em xác nhận đặt vé cho anh/chị, thông tin vé em gửi ngay bên dưới. Anh/chị kiểm tra giúp em, "
-                             "đúng thông tin thì em gửi thông tin chuyển khoản ạ.\"\n"
+                             "Dạ em xác nhận đặt vé cho anh/chị, thông tin vé và thông tin chuyển khoản em gửi ngay bên dưới, "
+                             "anh/chị kiểm tra giúp em ạ.\"\n"
                              "(Bỏ dòng điểm đón nếu đã báo điểm đón cho khách ở tin trước.)\n"
-                             "KHÔNG gọi submit_booking_request, KHÔNG nói đã thanh toán. Khách xác nhận thì gọi "
-                             "send_payment_info; khách im 5 phút thì hệ thống tự gửi thanh toán.")
+                             "KHÔNG gọi submit_booking_request, KHÔNG nói đã thanh toán, KHÔNG gọi send_payment_info: hệ thống "
+                             "TỰ GỬI ảnh tài khoản + tin chuyển khoản ngay sau ảnh vé. Khách xin trả tại văn phòng/lên xe "
+                             "thì gọi check_customer như thường.")
                 return (f"HELD: đã đặt (giữ chỗ) giường {', '.join(held)} trên hệ thống. " + info_tmpl if not errors else
                         f"PARTIAL: giữ được {', '.join(held)}, KHÔNG giữ được: {'; '.join(errors)}. "
                         + self._partial_card(conv_key, channel, args, held, errors) + info_tmpl)
@@ -605,9 +608,9 @@ class Agent:
                      "Dạ em xác nhận đặt vé cho anh/chị ạ.\n\n- Tuyến: <đi> → <đến>\n- Ngày đi: <dd/mm/yyyy>, chuyến <giờ>\n"
                      f"- Giường: {', '.join(held)}\n- Điểm đón: <điểm đón>\n- Hành khách: <HỌ TÊN> – <SĐT>\n"
                      f"- Giá vé: {args.get('ticket_price') or '<giá>'}\n\n"
-                     "Anh/chị kiểm tra lại giúp em, thông tin đúng thì em gửi thông tin chuyển khoản ạ.\n"
-                     "KHÔNG gọi submit_booking_request, KHÔNG nói đã thanh toán. Khách xác nhận thì gọi send_payment_info; "
-                     "khách im 5 phút thì hệ thống tự gửi thanh toán.")
+                     "Anh/chị kiểm tra lại giúp em, thông tin chuyển khoản em gửi ngay bên dưới ạ.\n"
+                     "KHÔNG gọi submit_booking_request, KHÔNG nói đã thanh toán, KHÔNG gọi send_payment_info: hệ thống "
+                     "TỰ GỬI ảnh tài khoản + tin chuyển khoản ngay sau tin này.")
         if held and not errors:
             return f"HELD: đã đặt (giữ chỗ) giường {', '.join(held)} trên hệ thống. " + info_tmpl
         if held:
@@ -645,9 +648,8 @@ class Agent:
             amount = booking_flow.valid_amount(args.get("total_amount"), len(held))
             path = seatmap.save(seatmap.render_ticket({
                 "phone": re.sub(r"\D", "", args["customer_phone"]),
-                "name": ", ".join(f"{p['name'].upper()} {p.get('birth_year', '')}".strip()
-                                  for p in args.get("passengers") or []) or args["customer_name"],
-                "birth_year": "" if args.get("passengers") else args.get("birth_year", ""), "seats": held,
+                "name": ", ".join(p["name"].upper() for p in args.get("passengers") or []) or args["customer_name"],
+                "seats": held,
                 "hour": vexere.normalize_hour(args["departure_time"]).replace(".", ":"),
                 "date": vexere.normalize_date(args["travel_date"]).replace(".", "/"),
                 "route": args["route"], "price": payment.format_vnd(amount) if amount else args.get("ticket_price", ""),
@@ -757,6 +759,13 @@ class Agent:
     def note_sent(self, conv_key: str, text: str) -> None:
         """Tin hệ thống tự gửi ngoài lượt trả lời (thanh toán) => báo cho bot biết ở lượt sau."""
         self.store.set_kv(f"botnote:{conv_key}", text[:300])
+
+    def pop_pay_after(self, conv_key: str) -> bool:
+        """Bot vừa đặt vé trong lượt này => sau tin trả lời + ảnh vé thì gửi luôn thông tin chuyển khoản."""
+        if conv_key in self._pay_after:
+            self._pay_after.discard(conv_key)
+            return True
+        return False
 
     def pop_after_images(self, conv_key: str) -> list[str]:
         """Ảnh gửi sau câu trả lời (ảnh thông tin vé)."""

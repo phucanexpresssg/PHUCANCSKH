@@ -38,7 +38,7 @@ _READ_JS = """() => {
     if (!code || !pos) continue;
     // ô đã giữ ghi "B: <tài khoản>" (bấm B xong là có, kể cả khi lớp CSS chưa đổi)
     const free = li.classList.contains('empty-ticket') && !li.querySelector('.booking, .paid, .lock-seat')
-      && !/(^|\s)B:\s*\S/.test(li.innerText || '');
+      && !/(^|\\s)B:\\s*\\S/.test(li.innerText || '');
     seats.push({code, pos, free});
   }
   const head = [...document.querySelectorAll('.text-bold')].map(e => e.textContent.trim());
@@ -443,10 +443,11 @@ class _Worker:
             except Exception:
                 log.warning("Không điền được năm sinh")
         self._fill_pickup(page, popup, info.get("pickup", ""))
-        note = popup.locator('textarea[name="Note"]').first
-        old = note.input_value().strip()
-        note.fill(f"{old} {info['note']}".strip()[:250] if old and info["note"] not in old else info["note"][:250])
-        note.dispatch_event("change")
+        if info.get("note"):  # lúc giữ chỗ không ghi chú; chỉ ghi "MB <giờ ngày CK>" khi khách đã chuyển khoản
+            note = popup.locator('textarea[name="Note"]').first
+            old = note.input_value().strip()
+            note.fill(f"{old} {info['note']}".strip()[:250] if old and info["note"] not in old else info["note"][:250])
+            note.dispatch_event("change")
         got_phone = re.sub(r"\D", "", phone.input_value())
         got_name = name.input_value().strip().upper()
         if got_phone[-9:] != info["phone"][-9:] or not got_name:
@@ -483,7 +484,7 @@ class _Worker:
                 not got and (allow_blank or by_bot or "BOT giữ chỗ" in note))
             if not mine:
                 return False
-            self._step = "điền SĐT, tên, năm sinh, điểm đón, ghi chú"
+            self._step = "điền SĐT, tên, năm sinh, điểm đón"
             self._fill_customer(page, popup, info)
             self._step = "bấm Cập nhật"
             self._click_update(popup)
@@ -657,8 +658,6 @@ def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, ph
         date, hour = normalize_date(date), normalize_hour(hour)
     except VexereError as e:
         return [], [str(e)]
-    note = (f"BOT giữ chỗ ({channel or 'chat'}) - chưa thanh toán" + (f" - Giá: {price}" if price else "")
-            + (f" - Đón: {pickup}" if pickup else ""))
     people = [p for p in (passengers or []) if (p.get("name") or "").strip()] or \
         [{"name": name, "birth_year": birth_year or ""}]
     per = 2 if double_room else 1
@@ -670,7 +669,7 @@ def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, ph
                           for p in group[1:])
         info = {"phone": phone, "name": first["name"].strip().upper(),
                 "birth_year": (first.get("birth_year") or "").strip(), "pickup": (pickup or "").strip()[:120],
-                "note": (note + (f" - Phòng đôi, người 2: {extra}" if extra else ""))[:250]}
+                "note": (f"Phòng đôi, người 2: {extra}" if extra else "")[:250]}
         try:
             _worker.hold(route, date, hour, seat, info)
             held.append(seat)

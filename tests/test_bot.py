@@ -1263,7 +1263,7 @@ def test_hold_seats_validation_and_agent_flow(store, monkeypatch):
                                   "0901 234 567", "1990", "264 Mai Chí Thọ", "ZALO_OA")
     assert held == ["A7", "B5"] and not err
     assert calls[0][1]["phone"] == "0901234567" and calls[0][1]["name"] == "NGUYỄN AN"
-    assert "chưa thanh toán" in calls[0][1]["note"] and "264 Mai Chí Thọ" in calls[0][1]["note"]
+    assert calls[0][1]["note"] == "" and calls[0][1]["pickup"] == "264 Mai Chí Thọ"  # giữ chỗ không ghi chú
 
     alerts = []
     import app.agent as agent_mod
