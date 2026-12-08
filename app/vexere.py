@@ -52,7 +52,7 @@ class VexereError(Exception):
 
 
 # tài khoản Vexere bot đăng nhập: vé trống do tài khoản này tạo = bot giữ dở, được phép bấm U điền tiếp
-BOT_USER = (config._get("VEXERE_BOT_USER") or "admin1.phucan").strip().lower()
+BOT_USER = (config._get("VEXERE_BOT_USER") or "admin1.phucanex").strip().lower()
 
 
 def enabled() -> bool:
