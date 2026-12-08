@@ -30,6 +30,7 @@
   .btn-ok { background: var(--ok); color: #fff; }
   .btn-ghost { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
   .btn-ghost:hover { background: var(--panel-2); }
+  .btn-red { background: #d32f2f; color: #fff; }
   .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--line); }
   .btn-sm { padding: 5px 10px; font-size: 13px; }
   input[type=text], input[type=number], input[type=password], input[type=search], select {
@@ -312,12 +313,12 @@
           <div><label class="lbl">Giờ, ngày giao dịch</label><input type="text" class="f-time" placeholder="09:35 30/11/2026"></div>
         </div>
         <label class="check"><input type="checkbox" class="f-nochange"><span>Vé không đổi/hủy</span></label>
-        <label class="check wrongbox" hidden><input type="checkbox" class="f-wrong"><span>Thông tin sai (nhắn khách kiểm tra lại giao dịch)</span></label>
         <div class="row-btns">
           <button class="btn-ok a-later" hidden>Đồng ý</button>
           <button class="btn-danger a-refuse" hidden><i data-ic="x"></i> Không đồng ý</button>
           <button class="btn-primary a-pay">① Gửi thông tin thanh toán</button>
           <button class="btn-ok a-paid">② Xác nhận đã thanh toán</button>
+          <button class="btn-red a-wrong" hidden title="Nhắn khách kiểm tra lại giao dịch"><i data-ic="x"></i> Thông tin sai</button>
         </div>
         <div class="note"><span>Ghi chú MB lên vé:</span><code></code><button class="btn-ghost btn-sm a-copy">Sao chép</button></div>
       </div>
@@ -611,7 +612,7 @@ Quy tắc bắt buộc:
         if (el) el.addEventListener("click", (e) => { if (!e.target.closest("button, a, input")) setOpen(more.hidden); });
       });
     }
-    const busy = (on) => card.querySelectorAll("button").forEach(b => b.disabled = on);
+    const busy = (on) => card.querySelectorAll("button").forEach(b => b.disabled = on || (b.classList.contains("a-wrong") && !!card.dataset.wrong));
 
     $(".a-pay", card).onclick = async () => {
       const amount = parseInt($(".f-amount", card).value, 10);
@@ -653,27 +654,26 @@ Quy tắc bắt buộc:
     }
 
     if (!manual && h && h.reason_code === "PAYMENT_PROOF") {
-      const box = $(".wrongbox", card), cb = $(".f-wrong", card);
-      box.hidden = false;
+      const btn = $(".a-wrong", card);
+      btn.hidden = false;
       card.querySelector(".pay-sec").open = true;  // mở sẵn: Xác nhận đã thanh toán / Thông tin sai
-      if (/THÔNG TIN CHUYỂN KHOẢN SAI/.test(h.summary || "")) { cb.checked = true; cb.disabled = true; }
-      cb.onchange = async () => {
-        if (!cb.checked) return;
-        if (!confirm('Nhắn khách: "Dạ thông tin chuyển khoản chưa chính xác, quý khách vui lòng kiểm tra lại giúp em ạ."?')) {
-          cb.checked = false; return;
-        }
+      const sentWrong = () => { card.dataset.wrong = "1"; btn.disabled = true; icText(btn, "check", "Đã báo thông tin sai"); };
+      if (/THÔNG TIN CHUYỂN KHOẢN SAI/.test(h.summary || "")) sentWrong();
+      btn.onclick = async () => {
+        if (!confirm('Nhắn khách: "Dạ thông tin chuyển khoản chưa chính xác, quý khách vui lòng kiểm tra lại giúp em ạ."?')) return;
         busy(true);
         try {
           await api("POST", "/admin/wrong-transfer/" + encodeURIComponent(key()), { handoff_id: h.id });
           setMsg(card, "Đã nhắn khách kiểm tra lại thông tin chuyển khoản.", true);
-          cb.disabled = true; card.dataset.dirty = "1";
-        } catch (e) { cb.checked = false; if (e.message !== "401") setMsg(card, "Không gửi được: " + e.message, false); }
+          card.dataset.dirty = "1";
+          busy(false); sentWrong(); return;
+        } catch (e) { if (e.message !== "401") setMsg(card, "Không gửi được: " + e.message, false); }
         busy(false);
       };
     }
 
     $(".a-paid", card).onclick = async () => {
-      if ($(".f-wrong", card).checked && !confirm("Phiếu này đã đánh dấu Thông tin sai. Vẫn xác nhận đã thanh toán?")) return;
+      if (card.dataset.wrong && !confirm("Phiếu này đã đánh dấu Thông tin sai. Vẫn xác nhận đã thanh toán?")) return;
       const tickets = parseInt($(".f-tickets", card).value, 10) || 1;
       const no_change = $(".f-nochange", card).checked;
       const transaction_time = $(".f-time", card).value.trim();
