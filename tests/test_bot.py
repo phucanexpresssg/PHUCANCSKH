@@ -553,7 +553,7 @@ def test_receipt_image_flow_zalo(monkeypatch, tmp_path):
     assert "📝 Ghi chú vé: MB_09:35 30/11/2026" in alerts[0] and "Số tiền: 700.000đ" in alerts[0]
     h = main.store.list_handoffs()[0]
     assert h["reason_code"] == "PAYMENT_PROOF" and h["details"]["note"] == "MB_09:35 30/11/2026"
-    assert h["priority"] == "URGENT" and h["summary"].startswith("⚠️ SAI TÀI KHOẢN NHẬN")
+    assert h["priority"] == "URGENT" and h["summary"].startswith("🚨 CHUYỂN KHOẢN KHÔNG KHỚP: SAI TÀI KHOẢN NHẬN")
     assert "⚠️ KHÔNG KHỚP" in alerts[0]
     assert main.store.is_paused("zalo:Z5")
 
@@ -1749,3 +1749,25 @@ def test_wrong_transfer_info_message(store, monkeypatch):
     assert r.status_code == 200
     assert sent == ["Dạ thông tin chuyển khoản chưa chính xác, quý khách vui lòng kiểm tra lại giúp em ạ."]
     assert "CHUYỂN KHOẢN SAI" in store.list_handoffs()[0]["summary"]
+
+
+def test_receipt_mismatch_uses_staff_booking_card(monkeypatch, tmp_path):
+    import app.main as main
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "m.db")))
+    monkeypatch.setattr(main, "_agent", Agent(main.store, FakeClient([])))
+    assert main.parse_vnd("+330,000 VND") == 330000 and main.parse_vnd("330.000,00đ") == 330000
+    # vé do nhân viên đặt (không có đơn bot theo dõi): lấy giá từ phiếu đặt vé gần nhất
+    main.store.add_handoff("zalo:M1", "zalo", {"reason_code": "BOOKING_REQUEST", "priority": "HIGH", "summary": "đặt vé"},
+                           {"route": "Sài Gòn → Nha Trang", "travel_date": "09/12/2026", "departure_time": "20h00",
+                            "rooms": "A2, A3", "ticket_price": "330.000đ"})
+    monkeypatch.setattr(main.receipt, "read_receipt", lambda url: {
+        "amount": "330.000đ", "time": "09:35", "date": "08/12/2026", "content": "", "receiver": "NGUYEN VAN B",
+        "receiver_account": "123456", "receiver_bank": "", "bank": "VCB", "note": "MB_09:35 08/12/2026",
+        "account_check": "SAI", "account_check_text": "⚠️ KHÔNG KHỚP tài khoản nhà xe: tên người nhận, số tài khoản. x"})
+    alerts = []
+    monkeypatch.setattr(main, "notify_staff", lambda t: alerts.append(t))
+    assert main.handle_receipt("zalo:M1", "ZALO_OA", "https://x/a.jpg", lambda t: None)
+    h = [x for x in main.store.list_handoffs() if x["reason_code"] == "PAYMENT_PROOF"][0]
+    assert h["priority"] == "URGENT" and h["summary"].startswith("🚨 CHUYỂN KHOẢN KHÔNG KHỚP")
+    assert "SAI TÀI KHOẢN NHẬN" in h["summary"] and "KHÁC GIÁ VÉ 660.000đ" in h["summary"]
+    assert h["details"]["expected_amount"] == "660.000đ" and "🚨" in alerts[0]

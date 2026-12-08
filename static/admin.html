@@ -406,6 +406,7 @@
     ["vexere_hold", "Giữ chỗ Vexere"], ["pay_method", "Khách xin trả"], ["customer_history", "Lịch sử khách"],
   ];
   const RECEIPT_LABELS = [
+    ["mismatch", "KHÔNG KHỚP"], ["expected_amount", "Giá vé cần chuyển"],
     ["account_check_text", "Tài khoản nhận"],
     ["amount", "Số tiền"], ["time", "Giờ giao dịch"], ["date", "Ngày giao dịch"], ["content", "Nội dung CK"],
     ["receiver", "Người nhận"], ["receiver_account", "STK nhận"], ["receiver_bank", "NH nhận"],
@@ -529,7 +530,9 @@
       if (d.pickup_point) chip("Đón: " + d.pickup_point, "", "pin");
       chip(d.estimated_price || d.amount || "", "money", "money");
       if (d.vexere_hold && /KHÔNG|⚠️/.test(d.vexere_hold)) chip(d.vexere_hold.replace(/^⚠️\s*/, ""), "alert", "alert");
-      if (/KHÁC GIÁ VÉ/.test(h.summary || "")) chip("Số tiền chuyển khác giá vé", "alert", "alert");
+      if (/SAI TÀI KHOẢN/.test(h.summary || "")) chip("Sai tài khoản nhận", "alert", "alert");
+      if (/KHÁC GIÁ VÉ/.test(h.summary || "")) chip(d.expected_amount ? `Khách chuyển ${d.amount || "?"}, giá vé ${d.expected_amount}` : "Số tiền chuyển khác giá vé", "alert", "alert");
+      if (h.reason_code === "PAYMENT_PROOF" && /❔/.test(h.summary || "")) chip((h.summary.match(/❔\s*([^.]+)/) || [])[1], "warnchip", "alert");
       if (h.reason_code === "PAY_AT_OFFICE" && d.customer_history) chip(d.customer_history, "warnchip", "chart");
       if (!br.children.length) chip(h.summary, "gist");
       else if (!d.route && h.summary) chip(h.summary, "gist");

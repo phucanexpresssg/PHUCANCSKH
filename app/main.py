@@ -5,6 +5,7 @@ Chạy:  uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 import hmac
 import json
+import re
 import time
 import threading
 import logging
@@ -261,15 +262,25 @@ def handle_receipt(conv_key: str, channel: str, image_url: str, send) -> bool:
     summary = "Khách gửi ảnh chuyển khoản" + (f" {info['amount']}" if info["amount"] else "") + \
         (f" lúc {info['time']} {info['date']}".rstrip() if info["time"] or info["date"] else "") + \
         ". KIỂM TRA TIỀN ĐÃ VÀO TÀI KHOẢN trước khi xác nhận vé."
+    want = (booking or {}).get("amount") or _expected_amount(conv_key)
+    got = parse_vnd(info.get("amount", ""))
+    problems = []
     if info["account_check"] == "SAI":
-        summary = "⚠️ SAI TÀI KHOẢN NHẬN. " + summary
-    if booking and booking.get("amount") and info.get("amount"):
-        got = int("".join(ch for ch in str(info["amount"]) if ch.isdigit()) or 0)
-        if got and got != booking["amount"]:
-            summary = f"⚠️ SỐ TIỀN CK ({info['amount']}) KHÁC GIÁ VÉ ({payment.format_vnd(booking['amount'])}). " + summary
+        problems.append("SAI TÀI KHOẢN NHẬN (" + info["account_check_text"].split(":", 1)[-1].split(".")[0].strip() + ")")
+    if want and got and got != want:
+        problems.append(f"SỐ TIỀN CK {payment.format_vnd(got)} KHÁC GIÁ VÉ {payment.format_vnd(want)}")
+    if problems:
+        summary = "🚨 CHUYỂN KHOẢN KHÔNG KHỚP: " + "; ".join(problems) + ". " + summary
+    else:
+        if info["account_check"] == "KHONG_RO":
+            summary = "❔ Ảnh không rõ tài khoản nhận, kiểm tra tay. " + summary
+        if not got:
+            summary = "❔ Không đọc được số tiền trên ảnh. " + summary
+        elif not want:
+            summary = "❔ Chưa có giá vé để so số tiền. " + summary
     summary = _ticket_line(booking) + summary
-    data = {"reason_code": "PAYMENT_PROOF", "priority": "URGENT" if info["account_check"] == "SAI" else "HIGH",
-            "summary": summary}
+    data = {"reason_code": "PAYMENT_PROOF", "priority": "URGENT" if problems else "HIGH", "summary": summary}
+    info = {**info, "mismatch": "; ".join(problems), "expected_amount": payment.format_vnd(want) if want else ""}
     hid = store.add_handoff(conv_key, channel, data, {**_ticket_details(booking), **info})
     lines = [format_handoff(hid, conv_key, channel, data)]
     lines.append(info["account_check_text"])
@@ -284,6 +295,29 @@ def handle_receipt(conv_key: str, channel: str, image_url: str, send) -> bool:
     store.pause(conv_key)
     send(RECEIPT_ACK)
     return True
+
+
+def parse_vnd(text: str) -> int:
+    """'330.000đ', '+330,000 VND', '330.000,00' -> 330000. Không đọc được -> 0."""
+    t = re.sub(r"[.,]00\s*(đ|vnd|VND)?\s*$", "", (text or "").strip())  # bỏ phần lẻ ,00
+    digits = re.sub(r"\D", "", t)
+    return int(digits) if digits else 0
+
+
+def _expected_amount(conv_key: str) -> int:
+    """Giá vé của phiếu đặt vé gần nhất của khách (khi vé không do bot tự đặt, hoặc đơn bot đã hết hạn theo dõi)."""
+    card = _booking_card(conv_key)
+    if not card or time.time() - card["created_at"] > 3 * 86400:
+        return 0
+    d = card.get("details") or {}
+    for k in ("total_amount", "estimated_price", "ticket_price"):
+        m = re.search(r"\d{1,3}(?:[.,]\d{3})+|\d{5,}", str(d.get(k) or ""))
+        if m:
+            n = parse_vnd(m.group(0))
+            if k == "ticket_price":
+                n *= max(1, len((vexere.ticket_target(d) or {}).get("seats") or []))
+            return n
+    return 0
 
 
 def _ticket_details(booking: dict | None) -> dict:
