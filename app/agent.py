@@ -576,21 +576,29 @@ class Agent:
             return "NOT_HELD: phòng đôi chỉ có ở xe VIP. Hỏi lại khách loại xe/giường."
         need = len(seats) * (2 if double else 1)
         said = self._people.get(conv_key, 0)
-        ok_key = f"extra_seats_ok:{conv_key}"
-        confirmed = self.store.get_kv(ok_key) == ",".join(sorted(seats))
-        if said and need > said and not confirmed:
-            # khách nói đi N người nhưng chọn nhiều giường hơn: KHÔNG tự hiểu là đi nhiều người hơn, hỏi lại khách
-            self.store.set_kv(ok_key, ",".join(sorted(seats)))
-            return (f"NEED_INFO: khách nói đi {said} người nhưng chọn {len(seats)} {'phòng đôi' if double else 'giường'} "
-                    f"({', '.join(seats)}). KHÔNG tự cho là khách đi {need} người. Hỏi lại khách đúng 1 câu: "
-                    f"\"Dạ anh/chị đi {said} người mà chọn {len(seats)} {'phòng' if double else 'giường'} "
-                    f"({', '.join(seats)}), anh/chị muốn lấy cả {len(seats)} {'phòng' if double else 'giường'} hay chỉ "
-                    f"{said} {'phòng' if double else 'giường'} ạ? Nếu {said} thì anh/chị chọn giúp em "
-                    f"{'phòng' if double else 'giường'} nào ạ.\" Khách chọn lại {said} giường thì gọi hold_seats với đúng các "
-                    f"giường đó; khách xác nhận lấy cả {len(seats)} thì gọi lại hold_seats y như cũ.")
+        unit = "phòng" if double else "giường"
+        sig = f"{','.join(sorted(seats))}|{said}|{len(people)}"
+        ok_key = f"qty_ok:{conv_key}"
+        confirmed = self.store.get_kv(ok_key) == sig  # đã hỏi lại khách về đúng chỗ lệch này, khách giữ nguyên
+        ask = ""
+        if said and need != said:
+            # số người KHÁCH NÓI khác số giường khách chọn: không tự đoán, hỏi lại (khách tự sửa thì _people đã lấy số mới)
+            ask = (f"Dạ anh/chị đi {said} người mà chọn {len(seats)} {unit} ({', '.join(seats)}), " +
+                   (f"anh/chị muốn lấy cả {len(seats)} {unit} hay chỉ {said} {unit} ạ? Nếu {said} thì anh/chị chọn "
+                    f"giúp em {unit} nào ạ." if need > said else
+                    (f"anh/chị chọn thêm {said - need} {unit} nữa" if not double else f"anh/chị chọn thêm {unit} nữa")
+                    + f", hay {len(seats)} {unit} là đủ ạ?"))
+        elif people and len(people) < need:
+            ask = (f"Dạ anh/chị chọn {len(seats)} {unit} mà em mới có thông tin {len(people)} hành khách, "
+                   f"anh/chị kiểm tra lại giúp em số người đi và họ tên, năm sinh từng người ạ.")
+        if ask and not confirmed:
+            self.store.set_kv(ok_key, sig)
+            return (f"NEED_INFO: SỐ LƯỢNG KHÔNG KHỚP (khách nói {said or '?'} người, chọn {len(seats)} {unit}, "
+                    f"có {len(people) or 1} hành khách). KHÔNG tự đoán. Hỏi lại khách đúng 1 câu: \"{ask}\" "
+                    "Khách sửa lại thì làm theo thông tin MỚI NHẤT; khách xác nhận giữ nguyên thì gọi lại hold_seats y như cũ.")
         if confirmed:
             self.store.set_kv(ok_key, "")
-        if people and len(people) != need and not (confirmed and len(people) <= need):
+        if people and len(people) > need:  # nhiều người hơn chỗ: không giữ được dù khách xác nhận
             return (f"NEED_INFO: {len(people)} hành khách nhưng {len(seats)} {'phòng đôi' if double else 'giường'} "
                     f"(cần {need} người). Đi 2 người thì chọn 2 giường, hoặc 1 phòng đôi nếu xe VIP. Hỏi khách cho khớp; "
                     "cần họ tên + năm sinh của TỪNG người.")
@@ -1059,6 +1067,8 @@ _HEADER_RE = re.compile(r"^\[(Kênh|Khách ĐÃ|Hệ thống)[^\]]*\]\n?", re.MU
 
 _DAY_RE = re.compile(r"(?<!\w)(hôm nay|tối nay|ngày mai|tối mai|sáng mai|trưa mai|mai đi|đi mai|ngày mốt|ngày kia|mốt"
                      r"|thứ (?:hai|ba|tư|năm|sáu|bảy|2|3|4|5|6|7)|chủ nhật|\d{1,2}/\d{1,2}(?:/\d{2,4})?)(?!\w)")
+_FIX_RE = re.compile(r"nhầm|lộn|không phải|ko phải|k phải|chứ không|chứ k\b|đổi lại|sửa lại|sửa thành|đổi thành|"
+                     r"lấy lại|ghi lại|viết lại|thay bằng|à không|ủa không|xin lỗi", re.IGNORECASE)
 _PEOPLE_RE = re.compile(r"(?<!\d)(\d{1,2})\s*(?:người|ng|vé|khách)(?!\w)")
 _HOUR_RE = re.compile(r"(?<![\d/])([12]?\d)\s*(?:h|g|giờ)\s*(\d{2})?(?!\w)")
 _AREAS = ["thủ đức", "quận 9", "q9", "quận 2", "q2", "thủ thiêm", "quận 12", "q12", "gò vấp", "bình thạnh", "tân bình",
@@ -1127,20 +1137,23 @@ def pick_trip(low: str) -> str:
 def known_info(texts: list[str]) -> str:
     """Rút nhanh các thông tin chắc chắn khách đã nhắn (SĐT, năm sinh, mã giường) để bot không hỏi lại."""
     phones, years, seats = [], [], []
+    dropped = {"SĐT": [], "năm sinh": [], "giường": []}
     for t in texts:
+        fix = bool(_FIX_RE.search(t))  # khách tự sửa ("à nhầm", "không phải", "đổi lại"...) => bỏ thông tin cũ cùng loại
+        new_p = []
         for m in _PHONE_RE.finditer(t):
             p = re.sub(r"\D", "", m.group())
-            p = "0" + p[2:] if p.startswith("84") else p
-            if p not in phones:
-                phones.append(p)
+            new_p.append("0" + p[2:] if p.startswith("84") else p)
         clean = _PHONE_RE.sub(" ", t)
-        for y in _YEAR_RE.findall(clean):
-            if y not in years:
-                years.append(y)
-        for sm in vexere.SEAT_RE.finditer(clean):
-            code = sm.group().upper().replace(" ", "")
-            if code not in seats:
-                seats.append(code)
+        new_y = _YEAR_RE.findall(clean)
+        new_s = [sm.group().upper().replace(" ", "") for sm in vexere.SEAT_RE.finditer(clean)]
+        for label, cur, got in (("SĐT", phones, new_p), ("năm sinh", years, new_y), ("giường", seats, new_s)):
+            if got and fix:
+                dropped[label] += [x for x in cur if x not in got]
+                cur.clear()
+            for x in got:
+                if x not in cur:
+                    cur.append(x)
     joined = "\n".join(texts)
     low = joined.lower()
     parts = []
@@ -1149,7 +1162,8 @@ def known_info(texts: list[str]) -> str:
         parts.append("ngày đi \"" + days[-1] + "\"")
     people = _PEOPLE_RE.findall(low)
     if people:
-        parts.append(f"{people[-1]} người")
+        before = [x for x in dict.fromkeys(people[:-1]) if x != people[-1]]
+        parts.append(f"{people[-1]} người" + (f" (MỚI NHẤT; trước đó nói {', '.join(before)} người)" if before else ""))
     trip = pick_trip(low)
     if trip:
         parts.append(trip)
@@ -1165,4 +1179,7 @@ def known_info(texts: list[str]) -> str:
         parts.append("năm sinh " + ", ".join(years[-3:]))
     if seats:
         parts.append("giường " + ", ".join(seats[-6:]))
+    gone = [f"{k} {', '.join(dict.fromkeys(v))}" for k, v in dropped.items() if v]
+    if gone:
+        parts.append("KHÁCH ĐÃ SỬA, BỎ thông tin cũ: " + "; ".join(gone))
     return "; ".join(parts)

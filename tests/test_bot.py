@@ -1871,3 +1871,23 @@ def test_more_seats_than_people_asks_customer(store, monkeypatch):
     assert agent._hold_seats("zalo:S5", "zalo", four).startswith(("HELD", "PARTIAL"))
     # đếm đúng "2 vé" từ tin khách
     assert agent_mod._PEOPLE_RE.findall("đặt 2 vé sg nha trang") == ["2"]
+
+
+def test_self_correction_and_fewer_seats():
+    from app.agent import known_info
+    assert known_info(["đặt 2 vé", "chọn A1 A2", "à nhầm, A3 A4 nha"]) == \
+        "2 người; giường A3, A4; KHÁCH ĐÃ SỬA, BỎ thông tin cũ: giường A1, A2"
+    assert "SĐT 0909123456; KHÁCH ĐÃ SỬA" in known_info(["sdt 0342547122", "xin lỗi số đúng là 0909123456"])
+    assert known_info(["đi 2 người", "à 3 người nha em"]).startswith("3 người (MỚI NHẤT")
+    assert known_info(["A2", "A4"]).endswith("giường A2, A4")  # chọn rải nhiều tin: vẫn giữ cả 2
+
+
+def test_fewer_seats_than_people_asks(store, monkeypatch):
+    from app import vexere
+    import app.agent as agent_mod
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a, **k: (list(a[3]), []))
+    monkeypatch.setattr(agent_mod, "notify_staff", lambda t: None)
+    agent = Agent(store, FakeClient([]))
+    agent._people["zalo:F1"] = 3
+    out = agent._hold_seats("zalo:F1", "zalo", HOLD_ARGS)
+    assert out.startswith("NEED_INFO") and "chọn thêm 1 giường" in out
