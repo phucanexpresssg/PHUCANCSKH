@@ -1948,3 +1948,9 @@ def test_bot_does_itself_before_handoff(store):
     h3 = dict(h, reason_code="COMPLAINT", summary="xe trễ")
     Agent(store, FakeClient([tool("handoff_to_human", h3), text("Dạ.")])).reply("zalo:N5", "ZALO_OA", "xe trễ quá")
     assert store.is_paused("zalo:N5")
+
+
+def test_midway_stop_uses_main_route_times():
+    from app.prompt import SYSTEM_PROMPT
+    assert "KHÔNG BIẾT GIỜ ĐÓN Ở CHẶNG GIỮA" in SYSTEM_PROMPT and "Nha Trang → Vũng Tàu: VIP 21h00" in SYSTEM_PROMPT
+    assert "báo giờ chạy của tuyến chính" in kb.query("TICKET_BOOKING", "từ cam ranh về sài gòn mấy giờ")
