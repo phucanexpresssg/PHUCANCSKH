@@ -1598,7 +1598,11 @@ def test_known_info_prevents_asking_again(store):
     from app.agent import known_info
     assert known_info(["A2", "A4", "Huỳnh Ngọc Thông 2005 0342 547 122"]) == \
         "SĐT 0342547122; năm sinh 2005; giường A2, A4"
-    assert known_info(["mai 2 người đi 20h"]) == "2 người; giờ 20h00"
+    assert known_info(["mai 2 người đi 20h"]).startswith("2 người; chuyến 20h00 Sài Gòn → Nha Trang = xe thường 32 giường 330.000đ")
+    assert "chuyến 20h00" in known_info(["Thủ Đức về Nha Trang", "cho chị chuyến 8g tối"])
+    assert "xe VIP phòng 450.000đ" in known_info(["sg đi nt", "22h15"])
+    assert "chuyến 21h00 Nha Trang → Sài Gòn = xe thường" in known_info(["từ nha trang về sài gòn 9h tối"])
+    assert "giờ 9h45" in known_info(["chuyến 9h45 sáng"])
     assert known_info(["đón ở 264 Mai Chí Thọ"]) == ""
     assert "nơi đi/khu vực đón: thủ đức; nơi đến: nha trang" in known_info(["Thủ đức", "Về nha trang", "20g ngày mai"])
     client = FakeClient([text("Dạ em ghi nhận ạ."), text("Dạ khu Thủ Đức anh/chị ra đón ở Cây xăng PVOIL số 6 ạ.")])

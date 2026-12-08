@@ -871,6 +871,53 @@ def _user_texts(messages: list) -> list[str]:
     return out
 
 
+# lịch chạy tối ngày thường: (chiều, giờ) -> loại xe, giá. Khách chọn giờ = chọn luôn loại xe + giá, KHÔNG hỏi lại.
+TRIPS = {
+    "Sài Gòn → Nha Trang": {"20h00": ("xe thường 32 giường", "330.000đ"), "22h30": ("xe thường 32 giường", "330.000đ"),
+                            "22h15": ("xe VIP phòng", "450.000đ")},
+    "Nha Trang → Sài Gòn": {"20h30": ("xe thường 32 giường", "330.000đ"), "21h00": ("xe thường 32 giường", "330.000đ"),
+                            "21h30": ("xe VIP phòng", "450.000đ")},
+    "Vũng Tàu → Nha Trang": {"20h30": ("xe VIP phòng", "450.000đ")},
+    "Nha Trang → Vũng Tàu": {"21h00": ("xe VIP phòng", "450.000đ")},
+}
+_SG = ("sài gòn", "sg", "hcm", "tphcm", "thủ đức", "bình thạnh", "gò vấp", "quận", "q1", "q2", "q9", "biên hòa",
+       "biên hoà", "đồng nai", "long khánh", "bình dương")
+_HOUR_FULL_RE = re.compile(r"(?<![\d/])([12]?\d)\s*(?:h|g|giờ|:)\s*(\d{2})?\s*(tối|đêm|chiều|sáng|trưa)?(?!\w)")
+
+
+def _direction(low: str) -> str:
+    to_nt = re.search(r"(về|tới|đến|ra|đi)\s+(nha trang|nt|ntrang)\b", low)
+    from_nt = re.search(r"(từ|ở)\s+(nha trang|nt)\b|nha trang\s+(về|vô|vào|đi)\s", low)
+    vt = re.search(r"vũng tàu|vtau|\bvt\b", low)
+    if from_nt and not to_nt:
+        return "Nha Trang → Vũng Tàu" if vt else "Nha Trang → Sài Gòn"
+    if vt:
+        return "Vũng Tàu → Nha Trang"
+    if to_nt or any(re.search(r"(?<!\w)" + re.escape(a) + r"(?!\w)", low) for a in _SG):
+        return "Sài Gòn → Nha Trang"
+    return ""
+
+
+def pick_trip(low: str) -> str:
+    """Giờ khách chọn ("20h", "8g tối", "10h30 tối"...) -> chuyến + loại xe + giá theo lịch. '' nếu không rõ."""
+    hours = _HOUR_FULL_RE.findall(low)
+    if not hours:
+        return ""
+    h, mnt, part = hours[-1]
+    h = int(h)
+    if h < 12 and part in ("tối", "đêm", "chiều") or (h in (8, 9, 10) and not part and mnt in ("", "00", "30", "15")
+                                                           and not re.search(r"sáng|trưa", low)):
+        h += 12 if h < 12 else 0
+    hh = f"{h}h{mnt or '00'}"
+    d = _direction(low)
+    options = [(k, v[hh]) for k, v in TRIPS.items() if hh in v and (not d or k == d)]
+    if len(options) == 1:
+        route, (kind, price) = options[0]
+        return (f"chuyến {hh} {route} = {kind} {price}/{'phòng' if 'VIP' in kind else 'giường'} "
+                "(khách chọn giờ = ĐÃ CHỌN loại xe và giá này, KHÔNG hỏi lại loại xe)")
+    return f"giờ {hh}"
+
+
 def known_info(texts: list[str]) -> str:
     """Rút nhanh các thông tin chắc chắn khách đã nhắn (SĐT, năm sinh, mã giường) để bot không hỏi lại."""
     phones, years, seats = [], [], []
@@ -897,10 +944,9 @@ def known_info(texts: list[str]) -> str:
     people = _PEOPLE_RE.findall(low)
     if people:
         parts.append(f"{people[-1]} người")
-    hours = _HOUR_RE.findall(low)
-    if hours:
-        h, mnt = hours[-1]
-        parts.append(f"giờ {int(h)}h{mnt or '00'}")
+    trip = pick_trip(low)
+    if trip:
+        parts.append(trip)
     areas = [a for a in _AREAS if re.search(r"(?<!\w)" + a + r"(?!\w)", low)]
     if areas:
         parts.append("nơi đi/khu vực đón: " + ", ".join(dict.fromkeys(areas)))
