@@ -1806,3 +1806,47 @@ def test_hold_rejects_unknown_pickup(store):
     agent = Agent(store, FakeClient([]))
     out = agent._hold_seats("zalo:P1", "zalo", dict(HOLD_ARGS, pickup_point="Văn phòng Thủ Đức"))
     assert out.startswith("NEED_PICKUP")
+
+
+MOVE_ARGS = {"customer_phone": "0342547122", "customer_name": "Huỳnh Ngọc Thông",
+             "old_route": "Sài Gòn - Nha Trang", "old_date": "20/12/2099", "old_time": "20:00", "old_seat": "B10",
+             "new_route": "Sài Gòn - Nha Trang", "new_date": "21/12/2099", "new_time": "22:30", "new_seat": "a2",
+             "pickup_point": "Cây xăng PVOIL số 6", "ticket_price": "330.000đ"}
+
+
+def test_move_ticket_flow(store, monkeypatch):
+    import datetime as dt
+    import app.agent as agent_mod
+    from app import vexere
+    agent = Agent(store, FakeClient([]))
+    # chưa từng đặt vé qua cuộc trò chuyện này => không xác minh được chủ vé => nhân viên
+    assert agent._move_ticket("zalo:M1", "zalo", MOVE_ARGS).startswith("STAFF")
+    assert agent._should_pause("move_ticket", {}, "zalo:M1")
+    store.add_handoff("zalo:M1", "zalo", {"reason_code": "BOOKING_REQUEST", "customer_phone": "0342547122", "summary": "x"})
+    # tự dời đang tắt => phiếu Dời vé cho nhân viên
+    monkeypatch.setattr(vexere, "auto_move_enabled", lambda: False)
+    out = agent._move_ticket("zalo:M1", "zalo", MOVE_ARGS)
+    assert out.startswith("STAFF") and "tắt" in out
+    card = [h for h in store.list_handoffs() if h["reason_code"] == "TICKET_MOVE"][-1]
+    assert "B10" in card["summary"] and "A2" in card["summary"]
+    # khác loại xe => nhân viên
+    assert "khác loại xe" in agent._move_ticket("zalo:M1", "zalo", dict(MOVE_ARGS, new_route="Sài Gòn - Nha Trang (VIP)"))
+    # sát giờ => nhân viên
+    soon = (dt.datetime.now(agent_mod.VN_TZ) + dt.timedelta(hours=2))
+    assert "4 tiếng" in agent._move_ticket("zalo:M1", "zalo", dict(
+        MOVE_ARGS, old_date=soon.strftime("%d/%m/%Y"), old_time=soon.strftime("%H:%M")))
+    # bật tự dời: bấm M thành công => gửi ảnh vé mới, không dừng bot
+    monkeypatch.setattr(vexere, "auto_move_enabled", lambda: True)
+    calls = []
+    monkeypatch.setattr(vexere, "move_ticket", lambda o, n, p: (calls.append((o, n, p)) or ("MOVED", "")))
+    out = agent._move_ticket("zalo:M1", "zalo", MOVE_ARGS)
+    assert out.startswith("MOVED") and calls[0][1]["seat"] == "A2" and calls[0][2] == "0342547122"
+    assert not agent._should_pause("move_ticket", {}, "zalo:M1") and agent.pending_after["zalo:M1"]
+    # vé vừa dời không dời tiếp lần 2
+    again = dict(MOVE_ARGS, old_date="21/12/2099", old_time="22:30", old_seat="A2", new_seat="C1")
+    assert "1 lần" in agent._move_ticket("zalo:M1", "zalo", again)
+    # giường mới bị người khác lấy => mời chọn lại
+    monkeypatch.setattr(vexere, "move_ticket", lambda o, n, p: ("ERROR", "SEAT_TAKEN: giường A2 đã có người"))
+    assert agent._move_ticket("zalo:M2x", "zalo", MOVE_ARGS).startswith("STAFF")  # khác cuộc trò chuyện
+    store.add_handoff("zalo:M3", "zalo", {"reason_code": "BOOKING_REQUEST", "customer_phone": "0342547122", "summary": "x"})
+    assert agent._move_ticket("zalo:M3", "zalo", dict(MOVE_ARGS, old_seat="C9")).startswith("SEAT_TAKEN")

@@ -179,6 +179,10 @@ class _Worker:
         self.cache = {k: v for k, v in self.cache.items() if k.startswith("sdt|")}  # sơ đồ đổi sau khi giữ
         return self._call("hold", (route, date, hour, seat, info), timeout)
 
+    def move(self, old: dict, new: dict, phone: str, timeout: float = 150) -> str:
+        self.cache = {k: v for k, v in self.cache.items() if k.startswith("sdt|")}
+        return self._call("move", (old, new, phone), timeout)
+
     def _loop(self):
         try:
             from playwright.sync_api import sync_playwright
@@ -200,7 +204,8 @@ class _Worker:
                     if ctx is None:
                         ctx = p.chromium.launch_persistent_context(
                             str(PROFILE), headless=config._get("VEXERE_HEADLESS", "1") != "0")
-                    fn = {"read": self._read, "hold": self._hold, "note": self._note, "lookup": self._lookup}[kind]
+                    fn = {"read": self._read, "hold": self._hold, "note": self._note, "lookup": self._lookup,
+                          "move": self._move}[kind]
                     box.put((True, fn(ctx, *args)))
                 except VexereError as e:
                     box.put((False, str(e)))
@@ -585,6 +590,194 @@ class _Worker:
                 except Exception:
                     pass
 
+    # ---------------- Dời vé bằng nút M (chỉ khi chính chủ vé yêu cầu) ----------------
+    @staticmethod
+    def _seat_pos(page, seat: str) -> tuple[str, bool]:
+        data = page.evaluate(_READ_JS) or {}
+        for x in data.get("seats") or []:
+            if x["code"].upper() == seat.upper():
+                return x["pos"], x["free"]
+        raise VexereError(f"SEAT_NOT_FOUND: không thấy giường {seat} trên sơ đồ.")
+
+    def _click_seat_button(self, page, pos: str, dtype: str) -> None:
+        """Bấm nút M/U... của đúng ô giường: nút trong ô, hoặc thanh nổi gần ô nhất (không thuộc ô khác)."""
+        li = page.locator(f'.vbooking-sheet li.seat[data-position="{pos}"]')
+        li.scroll_into_view_if_needed(timeout=5000)
+        li.hover()
+        page.wait_for_timeout(400)
+        inner = li.locator(f'button[data-type="{dtype}"]').first
+        try:
+            if inner.is_visible():
+                inner.click(timeout=4000)
+                return
+        except Exception:
+            pass
+        pt = page.evaluate("""([pos, dtype]) => {
+          const li = document.querySelector(`.vbooking-sheet li.seat[data-position="${pos}"]`);
+          if (!li) return null;
+          const r = li.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+          let best = null, bd = 1e9;
+          for (const b of document.querySelectorAll(`[data-type="${dtype}"]`)) {
+            const q = b.getBoundingClientRect();
+            if (!q.width || !q.height || getComputedStyle(b).visibility === 'hidden') continue;
+            const host = b.closest('li.seat');
+            if (host && host !== li) continue;
+            const d = Math.hypot(q.x + q.width / 2 - cx, q.y + q.height / 2 - cy);
+            if (d < bd) { bd = d; best = {x: q.x + q.width / 2, y: q.y + q.height / 2}; }
+          }
+          return best;
+        }""", [pos, dtype])
+        if pt:
+            page.mouse.move(pt["x"], pt["y"])
+            page.mouse.click(pt["x"], pt["y"])
+            return
+        inner.evaluate("b => b.click()")
+
+    def _ticket_phone(self, page, pos: str, seat: str) -> str:
+        """Mở U đọc SĐT trên vé rồi ĐÓNG (không sửa gì)."""
+        popup = self._open_u(page, pos)
+        try:
+            picked = popup.locator("#seat-no").inner_text(timeout=5000).replace("\n", " ")
+            if seat.upper() not in picked.upper().replace(",", " ").split():
+                raise VexereError(f"Hộp vé mở nhầm giường ({picked}), cần {seat}.")
+            return re.sub(r"\D", "", popup.locator('input[name="PhoneNumbers"]').first.input_value())
+        finally:
+            try:
+                popup.locator("button.btn-close").click(timeout=3000)
+                popup.wait_for(state="hidden", timeout=5000)
+            except Exception:
+                page.keyboard.press("Escape")
+
+    def _confirm_move_dialog(self, page) -> bool:
+        """Hộp hỏi xác nhận di chuyển (nếu Vexere hiện): chỉ bấm nút đồng ý/di chuyển, KHÔNG bấm hủy/in/QR."""
+        for _ in range(10):
+            btns = page.locator('.modal button, [role="dialog"] button, .swal2-popup button, .confirm button, '
+                                '.bootbox button, .ui-dialog button, .popover button')
+            for i in range(btns.count()):
+                b = btns.nth(i)
+                try:
+                    if not b.is_visible():
+                        continue
+                    t = (b.inner_text(timeout=1000) or "").strip().lower()
+                except Exception:
+                    continue
+                if any(w in t for w in ("hủy", "huỷ", "in vé", "qr", "xóa", "xoá", "đóng", "không", "tự động")):
+                    continue
+                if any(w in t for w in ("di chuyển", "chuyển", "đồng ý", "ok", "xác nhận", "có")):
+                    b.click(timeout=3000)
+                    return True
+            page.wait_for_timeout(500)
+        return False
+
+    @staticmethod
+    def _cancel_move(page) -> None:
+        """Thoát chế độ đang chuyển: nút Huỷ NẰM TRONG khung 'Đang chuyển' (chỉ huỷ việc chuyển, không huỷ vé)."""
+        try:
+            box = page.locator("div", has_text=re.compile(r"Đang chuyển")).filter(has=page.locator("button")).last
+            btn = box.locator("button", has_text=re.compile(r"^\s*Hu[ỷỷ]\s*$")).first
+            if box.is_visible() and btn.is_visible():
+                btn.click(timeout=3000)
+        except Exception:
+            log.warning("Không thoát được chế độ Đang chuyển")
+
+    def _move(self, ctx, old: dict, new: dict, phone: str) -> str:
+        """Bọc _move_steps: lỗi thì ghi BƯỚC + chụp data/vexere_loi_doi_ve.png để chỉnh."""
+        self._step = "mở chuyến cũ"
+        try:
+            out = self._move_steps(ctx, old, new, phone)
+            log.info("Dời vé %s -> %s xong", old["seat"], new["seat"])
+            return out
+        except Exception as e:
+            page = ctx.pages[0] if ctx.pages else None
+            if page is not None:
+                try:
+                    page.screenshot(path=str(config.ROOT / "data" / "vexere_loi_doi_ve.png"))
+                except Exception:
+                    pass
+            msg = str(e).split("\n")[0][:220]
+            log.warning("Dời vé lỗi ở bước [%s]: %s", self._step, msg)
+            if isinstance(e, VexereError) and re.match(r"(SEAT_TAKEN|SEAT_NOT_FOUND|NEED_LOGIN|NOT_OWNER)", msg):
+                raise
+            raise VexereError(f"lỗi ở bước [{self._step}]: {msg}") from e
+
+    def _move_steps(self, ctx, old: dict, new: dict, phone: str) -> str:
+        # 1. vé cũ: đúng giường, đúng chủ (SĐT khách) mới được dời
+        page, ok = self._open_trip(ctx, old["route"], old["date"], old["hour"])
+        if not ok:
+            raise VexereError("Không mở được chuyến cũ.")
+        self._step = "tìm giường cũ"
+        pos, free = self._seat_pos(page, old["seat"])
+        if free:
+            raise VexereError(f"SEAT_NOT_FOUND: giường {old['seat']} chuyến cũ đang trống, không có vé để dời.")
+        self._step = "bấm U kiểm tra chủ vé"
+        got = self._ticket_phone(page, pos, old["seat"])
+        if got[-9:] != phone[-9:]:
+            raise VexereError("NOT_OWNER: vé ở giường này không phải của SĐT khách, không dời.")
+        # 2. giường mới còn trống (xem trước, chưa đụng gì)
+        same_trip = (old["route"], old["date"], old["hour"]) == (new["route"], new["date"], new["hour"])
+        if not same_trip:
+            self._step = "xem giường mới còn trống"
+            page2, ok = self._open_trip(ctx, new["route"], new["date"], new["hour"])
+            if not ok:
+                raise VexereError("Không mở được chuyến mới.")
+            if not self._seat_pos(page2, new["seat"])[1]:
+                raise VexereError(f"SEAT_TAKEN: giường {new['seat']} chuyến mới đã có người.")
+            page, _ = self._open_trip(ctx, old["route"], old["date"], old["hour"])
+            pos, _ = self._seat_pos(page, old["seat"])
+        # 3. bấm M ở vé cũ => hiện khung "Đang chuyển 1 vé <giường> (<TÊN> - <SĐT>)" + nút Huỷ (huỷ việc chuyển)
+        self._step = "bấm M ở vé cũ"
+        self._click_seat_button(page, pos, "move")
+        panel = page.locator("div", has_text=re.compile(r"Đang chuyển")).filter(
+            has=page.locator("button")).last
+        try:
+            panel.wait_for(state="visible", timeout=8000)
+        except Exception:
+            raise VexereError("bấm M nhưng không thấy khung 'Đang chuyển' hiện ra")
+        try:
+            # 4. sang chuyến mới NGAY TRÊN TRANG (đổi #t=&d=&h=, không tải lại trang để giữ trạng thái đang chuyển)
+            if not same_trip:
+                self._step = "đổi sang chuyến mới (giữ khung Đang chuyển)"
+                want = trip_url(ROUTES[new["route"]], new["date"], new["hour"]).split("#", 1)[1]
+                page.evaluate("(h) => { location.hash = h; }", want)
+                page.wait_for_function(
+                    """([d, h]) => { const t = document.body.innerText; return t.includes(d) && t.includes(h); }""",
+                    arg=[new["date"], new["hour"]], timeout=20000)
+                page.wait_for_timeout(2500)  # chờ sơ đồ chuyến mới vẽ xong
+                if not panel.is_visible():
+                    raise VexereError("đổi chuyến xong thì khung 'Đang chuyển' biến mất")
+            # 5. bấm giường mới (KHÔNG bấm 'Tự động chuyển' vì Vexere tự chọn giường)
+            self._step = "bấm giường mới"
+            npos, free = self._seat_pos(page, new["seat"])
+            if not free:
+                raise VexereError(f"SEAT_TAKEN: giường {new['seat']} chuyến mới đã có người.")
+            page.locator(f'.vbooking-sheet li.seat[data-position="{npos}"]').click(timeout=5000)
+            page.wait_for_timeout(1200)
+            self._step = "xác nhận di chuyển"
+            self._confirm_move_dialog(page)
+            page.wait_for_timeout(2500)
+        except Exception:
+            self._cancel_move(page)
+            raise
+        if panel.is_visible():  # còn khung Đang chuyển => chưa chuyển được
+            try:
+                page.screenshot(path=str(config.ROOT / "data" / "vexere_sau_khi_bam_giuong_moi.png"))
+            except Exception:
+                pass
+            self._cancel_move(page)
+            raise VexereError("đã bấm giường mới nhưng khung 'Đang chuyển' vẫn còn (vé chưa chuyển)")
+        # 5. kiểm tra: giường mới có vé đúng SĐT
+        self._step = "kiểm tra vé ở giường mới"
+        page, _ = self._open_trip(ctx, new["route"], new["date"], new["hour"])
+        npos, free = self._seat_pos(page, new["seat"])
+        if free or self._ticket_phone(page, npos, new["seat"])[-9:] != phone[-9:]:
+            raise VexereError("Bấm M xong nhưng giường mới chưa có vé của khách (Vexere có thể cần thao tác khác).")
+        self._step = "kiểm tra giường cũ đã trống"
+        page, _ = self._open_trip(ctx, old["route"], old["date"], old["hour"])
+        if not self._seat_pos(page, old["seat"])[1]:
+            log.warning("Đã có vé ở giường mới nhưng giường cũ %s vẫn chưa trống", old["seat"])
+            return "MOVED_CHECK_OLD"
+        return "MOVED"
+
     def _note(self, ctx, route: str, date: str, hour: str, seat: str, text: str, phone: str) -> str:
         """Thêm ghi chú (MB_giờ ngày) vào vé đang có ở giường: bấm U -> nối vào ô Ghi chú -> Cập nhật."""
         page, ok = self._open_trip(ctx, route, date, hour)
@@ -821,6 +1014,29 @@ def write_note(target: dict, text: str) -> tuple[list[str], list[str]]:
                 _alert_login()
                 break
     return done, errors
+
+
+def auto_move_enabled() -> bool:
+    """Bot tự dời vé bằng nút M (bật VEXERE_AUTO_MOVE=1 sau khi đã chạy thử với vé thử)."""
+    return auto_hold_enabled() and config._get("VEXERE_AUTO_MOVE", "0") == "1"
+
+
+def move_ticket(old: dict, new: dict, phone: str) -> tuple[str, str]:
+    """Dời 1 vé: old/new = {route, date, hour, seat}. Trả về (MOVED | MOVED_CHECK_OLD | ERROR, lời giải thích)."""
+    if not auto_move_enabled():
+        return "ERROR", "chưa bật tự dời vé (VEXERE_AUTO_MOVE)"
+    for t in (old, new):
+        if t["route"] not in ROUTES:
+            return "ERROR", f"chưa khai mã tuyến {t['route']}"
+    try:
+        old = {**old, "date": normalize_date(old["date"]), "hour": normalize_hour(old["hour"]), "seat": old["seat"].upper()}
+        new = {**new, "date": normalize_date(new["date"]), "hour": normalize_hour(new["hour"]), "seat": new["seat"].upper()}
+        out = _worker.move(old, new, re.sub(r"\D", "", phone))
+        return out, ""
+    except VexereError as e:
+        if str(e).startswith("NEED_LOGIN"):
+            _alert_login()
+        return "ERROR", str(e)
 
 
 def shutdown() -> None:

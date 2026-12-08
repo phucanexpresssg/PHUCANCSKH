@@ -363,6 +363,7 @@
     CUSTOMER_REQUEST: "Khách cần hỗ trợ", OUT_OF_SCOPE: "Ngoài phạm vi", INVOICE_REQUEST: "Xuất hóa đơn",
     INVOICE_FOLLOWUP: "Lấy hóa đơn", BOT_PROMISED: "Bot hứa báo nhân viên", PAYMENT_PROOF: "Ảnh chuyển khoản",
     TET_CALLBACK: "Khách đặt vé Tết", SEAT_HOLD: "Bot đã giữ chỗ", PAY_AT_OFFICE: "Khách xin trả tại VP / lên xe", SYSTEM_ALERT: "Cảnh báo hệ thống",
+    TICKET_MOVE: "Dời vé",
   };
   // bộ icon nét (SVG, cùng một kiểu nét, tự đổi màu theo chữ)
   const ICONS = {
@@ -400,7 +401,7 @@
   hydrate(document); hydrate(document.getElementById("tpl").content);
 
   const GROUPS = [
-    { key: "booking", label: "Vé xe", icon: "ticket", codes: ["BOOKING_REQUEST", "GROUP_BOOKING", "LAST_MINUTE", "SEAT_HOLD", "PAY_AT_OFFICE"] },
+    { key: "booking", label: "Vé xe", icon: "ticket", codes: ["BOOKING_REQUEST", "GROUP_BOOKING", "LAST_MINUTE", "SEAT_HOLD", "PAY_AT_OFFICE", "TICKET_MOVE"] },
     { key: "tet", label: "Đặt chỗ vé Tết", icon: "gift", codes: ["TET_CALLBACK"] },
     { key: "payment", label: "Xác nhận chuyển khoản", icon: "card", codes: ["PAYMENT_PROOF"] },
     { key: "issue", label: "Khiếu nại / sự cố", icon: "alert", codes: ["COMPLAINT", "CARGO_INCIDENT"] },

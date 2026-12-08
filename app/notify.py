@@ -25,6 +25,7 @@ REASON_LABELS = {
     "SEAT_HOLD": "Bot đã giữ chỗ trên Vexere",
     "PAY_AT_OFFICE": "Khách quen trả tại văn phòng",
     "SYSTEM_ALERT": "Cảnh báo hệ thống",
+    "TICKET_MOVE": "Dời vé",
 }
 
 

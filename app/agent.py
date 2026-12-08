@@ -243,9 +243,60 @@ MY_TICKETS_TOOL = {
     },
     "strict": True,
 }
+TRIPS_DAY_TOOL = {
+    "name": "check_trips_on_date",
+    "description": (
+        "Xem NGÀY khách muốn đi (hoặc muốn DỜI vé sang) có những chuyến nào và mỗi chuyến còn bao nhiêu giường trống. "
+        "Gọi khi khách muốn dời vé sang ngày khác (sau khi khách nói ngày mới), hoặc hỏi ngày đó còn chuyến/chỗ không."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "direction": {"type": "string", "enum": ["Sài Gòn → Nha Trang", "Nha Trang → Sài Gòn",
+                                                      "Vũng Tàu → Nha Trang", "Nha Trang → Vũng Tàu"]},
+            "travel_date": {"type": "string", "description": "Ngày DD/MM/YYYY."},
+        },
+        "required": ["direction", "travel_date"],
+        "additionalProperties": False,
+    },
+    "strict": True,
+}
+_ROUTE_ENUM = ["Sài Gòn - Nha Trang", "Sài Gòn - Nha Trang (VIP)", "Nha Trang - Sài Gòn",
+               "Nha Trang - Sài Gòn (VIP)", "Vũng Tàu - Nha Trang (VIP)", "Nha Trang - Vũng Tàu (VIP)"]
+MOVE_TICKET_TOOL = {
+    "name": "move_ticket",
+    "description": (
+        "DỜI VÉ của chính khách sang ngày/chuyến/giường khác (dùng nút M trên hệ thống bán vé). Chỉ gọi khi: đã tra vé "
+        "cũ bằng lookup_my_tickets (biết tuyến, ngày, giờ, giường cũ), khách đã chọn ngày + chuyến mới (check_trips_on_date) "
+        "và giường mới trên sơ đồ (check_seats). Mỗi lần dời 1 giường. KHÔNG dùng để hủy vé."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "customer_phone": {"type": "string", "description": "SĐT đặt vé (chủ vé)."},
+            "customer_name": {"type": "string", "description": "Họ tên trên vé."},
+            "old_route": {"type": "string", "enum": _ROUTE_ENUM},
+            "old_date": {"type": "string", "description": "Ngày đi trên vé cũ DD/MM/YYYY."},
+            "old_time": {"type": "string", "description": "Giờ chuyến trên vé cũ HH:MM."},
+            "old_seat": {"type": "string", "description": "Giường trên vé cũ, ví dụ B10."},
+            "new_route": {"type": "string", "enum": _ROUTE_ENUM},
+            "new_date": {"type": "string", "description": "Ngày đi mới DD/MM/YYYY."},
+            "new_time": {"type": "string", "description": "Giờ chuyến mới HH:MM."},
+            "new_seat": {"type": "string", "description": "Giường mới khách chọn trên sơ đồ."},
+            "pickup_point": {"type": "string", "description": "Điểm đón trên vé (để gửi lại thông tin vé), không rõ thì để trống."},
+            "ticket_price": {"type": "string", "description": "Giá vé, ví dụ 330.000đ."},
+        },
+        "required": ["customer_phone", "customer_name", "old_route", "old_date", "old_time", "old_seat",
+                     "new_route", "new_date", "new_time", "new_seat", "pickup_point", "ticket_price"],
+        "additionalProperties": False,
+    },
+    "strict": True,
+}
 if vexere.enabled():
     TOOLS.append(CHECK_SEATS_TOOL)
     TOOLS.append(MY_TICKETS_TOOL)
+    TOOLS.append(TRIPS_DAY_TOOL)
+    TOOLS.append(MOVE_TICKET_TOOL)
 if vexere.auto_hold_enabled():
     TOOLS.append(HOLD_SEATS_TOOL)
     TOOLS.append(SEND_PAYMENT_TOOL)
@@ -271,6 +322,7 @@ class Agent:
         self._holds: dict[str, dict] = {}
         self._hold_nudged: set[str] = set()
         self._hold_errors: dict[str, str] = {}  # lý do bot không đặt được trên Vexere (ghi lên phiếu điều hành)
+        self._move_staff: set[str] = set()
         self._no_pause: set[str] = set()  # khách vừa được bot đặt vé: không dừng bot, chờ khách xác nhận
         self._payment_text: dict[str, str] = {}
         self._pay_after: set[str] = set()
@@ -420,6 +472,11 @@ class Agent:
 
     def _should_pause(self, name: str, args: dict, conv_key: str = "") -> bool:
         """Sau công cụ này bot có tạm dừng để nhân viên xử lý không."""
+        if name == "move_ticket":  # chỉ dừng bot khi phải chuyển nhân viên dời vé
+            if conv_key in self._move_staff:
+                self._move_staff.discard(conv_key)
+                return True
+            return False
         if name == "submit_booking_request":
             # bot đã giữ chỗ => chưa dừng, chờ khách xác nhận thông tin vé để gửi chuyển khoản
             return conv_key not in self._no_pause
@@ -467,6 +524,10 @@ class Agent:
                 return self._check_seats(conv_key, args), False
             if name == "hold_seats":
                 return self._hold_seats(conv_key, channel, args), False
+            if name == "check_trips_on_date":
+                return self._trips_on_date(args), False
+            if name == "move_ticket":
+                return self._move_ticket(conv_key, channel, args), False
             if name == "lookup_my_tickets":
                 return self._my_tickets(conv_key, args.get("customer_phone", "")), False
             if name == "check_customer_history":
@@ -634,6 +695,113 @@ class Agent:
         return (f"NOT_HELD: không giữ được ({'; '.join(errors)}). Gọi submit_booking_request ghi giường khách muốn. "
                 "Trả lời khách: nếu khách đã nói khu vực thì BÁO ĐIỂM ĐÓN trước (dòng 'Dạ khu ... anh/chị ra đón ở ... ạ.'), "
                 "rồi nói em đã ghi nhận giường, nhân viên giữ chỗ và gửi thông tin vé ngay ạ. KHÔNG nói chữ 'điều hành'.")
+
+    def _trips_on_date(self, args: dict) -> str:
+        """Các chuyến của ngày đó (theo lịch cố định) + số giường trống đọc từ hệ thống bán vé."""
+        trips = TRIPS.get(args["direction"]) or {}
+        if not trips:
+            return "NOT_FOUND: không có chuyến cố định cho chiều này, nói khách nhân viên kiểm tra."
+        base = args["direction"].replace(" → ", " - ")
+        lines = []
+        for hour, (kind, price) in sorted(trips.items()):
+            route = base + (" (VIP)" if "VIP" in kind else "")
+            if route not in vexere.ROUTES and base + " (VIP)" in vexere.ROUTES and "VIP" in kind:
+                route = base + " (VIP)"
+            text, seats = vexere.check_seats(route, args["travel_date"], hour.replace("h", ":"))
+            free = sum(1 for x in seats if x["free"]) if seats else None
+            if text.startswith("NOT_FOUND") and seats == []:
+                lines.append(f"- {hour} {kind} {price}: không có chuyến/chưa mở bán")
+            elif free is None:
+                lines.append(f"- {hour} {kind} {price}: chưa tra được chỗ")
+            else:
+                lines.append(f"- {hour} {kind} {price}: còn {free} giường trống (route hệ thống: {route})")
+        return (f"OK: ngày {args['travel_date']} chiều {args['direction']}:\n" + "\n".join(lines) +
+                "\nBáo khách các chuyến + số giường trống (ngắn gọn), hỏi khách chọn chuyến nào. Khách chọn xong thì gọi "
+                "check_seats chuyến đó để gửi sơ đồ và hỏi khách đổi sang giường nào. Dời vé chỉ đổi sang CÙNG LOẠI XE "
+                "(cùng giá); khách muốn đổi loại xe thì báo nhân viên.")
+
+    def _move_ticket(self, conv_key: str, channel: str, args: dict) -> str:
+        """Dời vé cho CHÍNH CHỦ: kiểm tra chủ vé, hạn đổi (trước 4 tiếng), cùng loại xe, mỗi vé đổi 1 lần;
+        rồi bấm M trên Vexere. Không tự làm được => phiếu cho nhân viên dời."""
+        self._move_staff.discard(conv_key)
+        phone = customer_history.norm_phone(args.get("customer_phone", ""))
+        old = {"route": args["old_route"], "date": args["old_date"], "hour": args["old_time"], "seat": args["old_seat"].strip().upper()}
+        new = {"route": args["new_route"], "date": args["new_date"], "hour": args["new_time"], "seat": args["new_seat"].strip().upper()}
+        where = lambda t: f"{t['route']} {t['hour']} {t['date']} giường {t['seat']}"
+        summary = f"Khách xin DỜI VÉ: {where(old)} → {where(new)}. SĐT {phone or args.get('customer_phone', '')}."
+
+        def to_staff(why: str, reply: str) -> str:
+            self._move_staff.add(conv_key)
+            self._handoff(conv_key, channel, {"reason_code": "TICKET_MOVE", "priority": "HIGH", "customer_phone": phone,
+                                              "summary": f"{summary} Bot CHƯA dời: {why}. Nhân viên dời giúp rồi gửi lại "
+                                                         "thông tin vé cho khách."},
+                          details={"customer_name": args.get("customer_name", ""), "customer_phone": phone,
+                                   "route": new["route"], "travel_date": new["date"], "departure_time": new["hour"],
+                                   "rooms": new["seat"], "pickup_point": args.get("pickup_point", ""),
+                                   "notes": f"Vé cũ: {where(old)}"})
+            return f"STAFF: {why}. Đã gửi nhân viên. Trả lời khách: \"{reply}\""
+
+        if not phone:
+            return "NEED_PHONE: hỏi khách SĐT đặt vé rồi gọi lookup_my_tickets trước."
+        if phone not in self._linked_phones(conv_key):
+            return to_staff("SĐT chưa từng đặt vé qua cuộc trò chuyện này (không xác minh được chủ vé)",
+                            "Dạ em chuyển nhân viên kiểm tra và dời vé giúp anh/chị ngay ạ.")
+        try:
+            od = vexere.normalize_date(old["date"])
+            oh = vexere.normalize_hour(old["hour"])
+            dep = dt.datetime.strptime(f"{od} {oh}", "%d/%m/%Y %H:%M").replace(tzinfo=VN_TZ)
+        except (vexere.VexereError, ValueError):
+            return "NEED_INFO: ngày/giờ vé cũ không hợp lệ. Gọi lookup_my_tickets để lấy đúng ngày giờ vé cũ."
+        if dep - dt.datetime.now(VN_TZ) < dt.timedelta(hours=4):
+            return to_staff("sát giờ chạy dưới 4 tiếng (quá hạn đổi vé)",
+                            "Dạ vé chỉ đổi được trước giờ chạy ít nhất 4 tiếng ạ. Em chuyển nhân viên xem giúp anh/chị nha.")
+        if ("(VIP)" in old["route"]) != ("(VIP)" in new["route"]) or \
+                old["route"].replace(" (VIP)", "") != new["route"].replace(" (VIP)", ""):
+            return to_staff("khách đổi khác tuyến/khác loại xe (giá có thể khác)",
+                            "Dạ đổi sang loại xe khác giá vé sẽ khác, em chuyển nhân viên báo giá và đổi giúp anh/chị ạ.")
+        key = f"moved:{phone}"
+        try:
+            moved = json.loads(self.store.get_kv(key) or "[]")
+        except ValueError:
+            moved = []
+        if f"{old['route']}|{od}|{oh}|{old['seat']}" in moved:
+            return to_staff("vé này đã dời 1 lần (chính sách chỉ đổi 1 lần)",
+                            "Dạ vé đã đổi 1 lần rồi nên không đổi tiếp được ạ, em chuyển nhân viên xem giúp anh/chị.")
+        if not vexere.auto_move_enabled():
+            return to_staff("tự dời vé đang tắt (VEXERE_AUTO_MOVE)",
+                            "Dạ em ghi nhận rồi ạ, nhân viên dời vé và gửi lại thông tin vé cho anh/chị ngay.")
+        status, err = vexere.move_ticket(old, new, phone)
+        if status == "ERROR":
+            if "SEAT_TAKEN" in err:
+                return f"SEAT_TAKEN: {err}. Xin lỗi khách, gọi lại check_seats gửi sơ đồ mới và mời khách chọn giường khác."
+            if "NOT_OWNER" in err:
+                return to_staff("SĐT trên vé không khớp SĐT khách", "Dạ em chuyển nhân viên kiểm tra vé giúp anh/chị ạ.")
+            self._record_hold_error(conv_key, f"dời vé: {err}")
+            return to_staff(f"lỗi khi bấm M trên hệ thống ({err})",
+                            "Dạ em ghi nhận rồi ạ, nhân viên dời vé và gửi lại thông tin vé cho anh/chị ngay.")
+        try:
+            nd, nh = vexere.normalize_date(new["date"]), vexere.normalize_hour(new["hour"])
+        except vexere.VexereError:
+            nd, nh = new["date"], new["hour"]
+        moved.append(f"{new['route']}|{nd}|{nh}|{new['seat']}")
+        self.store.set_kv(key, json.dumps(moved[-20:]))
+        self._handoff(conv_key, channel, {
+            "reason_code": "TICKET_MOVE", "priority": "NORMAL", "customer_phone": phone,
+            "summary": f"✅ BOT ĐÃ DỜI VÉ: {where(old)} → {where(new)}."
+                       + (" ⚠️ Giường cũ chưa thấy trống, nhân viên kiểm tra lại." if status == "MOVED_CHECK_OLD" else "")})
+        try:
+            path = seatmap.save(seatmap.render_ticket({
+                "phone": phone, "name": args.get("customer_name", ""), "seats": [new["seat"]],
+                "hour": nh, "date": nd, "route": new["route"].replace(" (VIP)", ""),
+                "price": args.get("ticket_price", ""), "pickup": args.get("pickup_point", "")}))
+            self.pending_after[conv_key].append(path)
+            card = "ẢNH THÔNG TIN VÉ MỚI sẽ tự gửi ngay sau tin trả lời. "
+        except Exception:
+            log.exception("Không vẽ được ảnh vé sau khi dời")
+            card = "Ghi rõ chuyến, ngày, giường mới trong tin trả lời. "
+        return (f"MOVED: đã dời vé sang {where(new)}. " + card +
+                f"Trả lời khách 1 tin: \"Dạ em đã dời vé cho anh/chị sang chuyến {nh} ngày {nd}, giường {new['seat']}. "
+                "Thông tin vé mới em gửi bên dưới ạ.\" KHÔNG nói chuyện thanh toán thêm (cùng giá).")
 
     def _record_hold_error(self, conv_key: str, err: str) -> None:
         """Lưu lý do bot không tự đặt được: ghi lên phiếu điều hành + ô "Tự đặt vé" đầu trang /admin + log."""
