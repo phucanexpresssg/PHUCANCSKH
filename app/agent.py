@@ -329,6 +329,9 @@ class Agent:
         self._no_pause: set[str] = set()  # khách vừa được bot đặt vé: không dừng bot, chờ khách xác nhận
         self._payment_text: dict[str, str] = {}
         self._pay_after: set[str] = set()
+        self._seat_fail: set[str] = set()     # tra sơ đồ giường lỗi => cho phép gửi phiếu không có giường
+        self._kb_asked: set[str] = set()      # lượt này đã tra tài liệu chưa
+        self._staff_nudged: set[str] = set()  # đã nhắc bot tự xử lý thay vì chuyển điều hành (1 lần/lượt)
 
     def _history_key(self, conv_key: str) -> str:
         return self.HISTORY_PREFIX + conv_key
@@ -340,6 +343,8 @@ class Agent:
             tet_tracked = self.track_tet(conv_key, channel, text)
             self._no_pause.discard(conv_key)
             self._hold_nudged.discard(conv_key)
+            self._kb_asked.discard(conv_key)
+            self._staff_nudged.discard(conv_key)
             if self.store.is_paused(conv_key):
                 return None
             messages = self.store.load_messages(self._history_key(conv_key))
@@ -512,6 +517,11 @@ class Agent:
                     hold["booking"] = dict(args)
                     return ("OK: đã lưu (KHÔNG cần gửi điều hành). GỬI KHÁCH THÔNG TIN VÉ đúng mẫu ở kết quả "
                             "hold_seats."), False
+                missing = self._booking_missing(conv_key, args)
+                if missing:  # thiếu thông tin => bot tự hỏi khách, KHÔNG gửi điều hành
+                    return ("NEED_INFO: CHƯA gửi điều hành vì còn thiếu: " + "; ".join(missing) + ". Hỏi khách "
+                            "NGẮN GỌN những thông tin còn thiếu (gộp 1 tin), KHÔNG nói đã xác nhận đặt vé, KHÔNG nói "
+                            "chuyển điều hành/nhân viên. Đủ thông tin thì gọi lại."), True
                 why = self._hold_errors.pop(conv_key, "")
                 if not why:  # ghi rõ vì sao bot không tự đặt, để nhân viên/người cài bot biết sửa đâu
                     why = ("tự đặt vé đang TẮT (thiếu VEXERE_AUTO_HOLD=1 trong .env)" if not vexere.auto_hold_enabled()
@@ -548,8 +558,12 @@ class Agent:
             if name == "send_payment_info":
                 return self._send_payment(conv_key), False
             if name == "query_knowledge_base":
+                self._kb_asked.add(conv_key)
                 return kb.query(args["category"], args["question"]), False
             if name == "handoff_to_human":
+                nudge = self._handoff_nudge(conv_key, args)
+                if nudge:
+                    return nudge, True
                 hid = self._handoff(conv_key, channel, args)
                 if args.get("reason_code") in NO_PAUSE_REASONS:
                     return f"OK: đã gửi yêu cầu #{hid} cho bộ phận xử lý. Em vẫn tiếp tục hỗ trợ khách.", False
@@ -559,9 +573,59 @@ class Agent:
             log.exception("Lỗi công cụ %s", name)
             return f"KB_ERROR: {e}", True
 
+    def _booking_missing(self, conv_key: str, args: dict) -> list[str]:
+        """Những thông tin còn thiếu/sai trên phiếu đặt vé (bot phải tự hỏi khách trước khi gửi điều hành)."""
+        miss = []
+        if not (args.get("route") or "").strip():
+            miss.append("chiều đi")
+        if not re.search(r"\d{1,2}/\d{1,2}", args.get("travel_date") or ""):
+            miss.append("ngày đi")
+        if not re.search(r"\d", args.get("departure_time") or ""):
+            miss.append("giờ chuyến")
+        if (args.get("vehicle_type") or "Chưa chọn") == "Chưa chọn":
+            miss.append("loại xe (xe thường hay VIP)")
+        if not re.search(r"\d", args.get("adults") or ""):
+            miss.append("số người lớn")
+        if not (args.get("customer_name") or "").strip():
+            miss.append("họ tên")
+        if not re.search(r"(19|20)\d{2}", args.get("birth_year") or ""):
+            miss.append("năm sinh")
+        if not re.fullmatch(r"0\d{9}", re.sub(r"[\s.\-]", "", args.get("customer_phone") or "")):
+            miss.append("số điện thoại (10 số, bắt đầu bằng 0)")
+        pickup = (args.get("pickup_point") or "").strip()
+        if not pickup:
+            miss.append("điểm đón (hỏi khách ở khu vực nào rồi gợi ý 1 điểm trong danh sách)")
+        elif not kb.pickup_known(pickup):
+            miss.append(f"điểm đón \"{pickup}\" không có trong danh sách (tra lại tài liệu, chọn đúng tên điểm gần khách)")
+        if (vexere.enabled() and conv_key not in self._seat_fail and conv_key not in self._hold_errors
+                and not vexere.SEAT_RE.search(args.get("rooms") or "")):
+            miss.append("giường (gọi check_seats gửi sơ đồ, mời khách chọn giường; chọn xong thì gọi hold_seats)")
+        return miss
+
+    def _handoff_nudge(self, conv_key: str, args: dict) -> str:
+        """Việc bot tự làm được thì nhắc bot tự làm thay vì chuyển điều hành (mỗi lượt nhắc 1 lần)."""
+        if conv_key in self._staff_nudged:
+            return ""
+        code = args.get("reason_code")
+        msg = ""
+        if code == "BOOKING_REQUEST" and conv_key not in self._holds \
+                and not (self.store.get_kv(f"vexere_hold:{conv_key}") or "").strip("[] "):
+            msg = ("BOT_CAN_DO: đặt vé mới thì bot TỰ làm, KHÔNG chuyển điều hành: hỏi đủ chiều đi, ngày, giờ, loại xe, "
+                   "số người, điểm đón, họ tên, năm sinh, SĐT"
+                   + (", gửi sơ đồ (check_seats) cho khách chọn giường rồi gọi hold_seats." if vexere.enabled()
+                      else " rồi gọi submit_booking_request.")
+                   + " Chỉ chuyển điều hành khi khách muốn SỬA vé đã đặt.")
+        elif code in ("OUT_OF_SCOPE", "API_ERROR") and conv_key not in self._kb_asked:
+            msg = ("BOT_CAN_DO: CHƯA tra tài liệu. Gọi query_knowledge_base trước; tài liệu có câu trả lời thì tự trả lời "
+                   "khách, chỉ khi NOT_FOUND mới gọi lại handoff_to_human.")
+        if msg:
+            self._staff_nudged.add(conv_key)
+        return msg
+
     def _check_seats(self, conv_key: str, args: dict) -> str:
         text, seats = vexere.check_seats(args["route"], args["travel_date"], args["departure_time"])
-        if not seats:
+        if not seats:  # tra sơ đồ lỗi => bot không tự chọn giường được, cho phép gửi phiếu điều hành
+            self._seat_fail.add(conv_key)
             return text
         try:
             title = f"{args['route']} • {args['departure_time']} • {args['travel_date']}"

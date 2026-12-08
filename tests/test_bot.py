@@ -379,7 +379,7 @@ def test_openai_agent_kb_and_handoff(store):
     client = FakeOpenAI([
         oa_tool("query_knowledge_base", {"category": "TICKET_BOOKING", "question": "giá vé"}),
         oa_text("Dạ xe 32 giường 330.000đ ạ."),
-        oa_tool("handoff_to_human", {"reason_code": "BOOKING_REQUEST", "priority": "NORMAL",
+        oa_tool("handoff_to_human", {"reason_code": "CUSTOMER_REQUEST", "priority": "NORMAL",
                                      "customer_phone": "0901234567", "booking_code": "", "summary": "Đặt 1 vé"}),
         oa_text("Dạ em đã chuyển điều hành ạ."),
     ])
@@ -1916,3 +1916,35 @@ def test_group_invite_only_once(store):
     again = agent.reply("zalo:G1", "zalo", "ok em")
     assert GROUP_LINK not in again and again.startswith("Dạ em cảm ơn")
     assert "KHÔNG gửi lại link nhóm" in json.dumps(client.calls[-1], ensure_ascii=False)
+
+
+def test_booking_missing_info_not_sent_to_staff(store):
+    # khách chưa báo điểm đón, chưa cho năm sinh => bot phải tự hỏi, KHÔNG gửi điều hành
+    b = dict(BOOKING, pickup_point="", birth_year="")
+    client = FakeClient([tool("submit_booking_request", b), text("Dạ anh/chị cho em xin điểm đón và năm sinh ạ.")])
+    Agent(store, client).reply("zalo:N1", "ZALO_OA", "chốt giúp em")
+    assert not store.is_paused("zalo:N1") and store.list_handoffs() == []
+    res = client.calls[1][-1]["content"][0]
+    assert res.get("is_error") and "điểm đón" in res["content"] and "năm sinh" in res["content"]
+    # điểm đón không có trong danh sách cũng không gửi
+    client = FakeClient([tool("submit_booking_request", dict(BOOKING, pickup_point="Văn phòng Thủ Đức")), text("Dạ.")])
+    Agent(store, client).reply("zalo:N2", "ZALO_OA", "ok")
+    assert store.list_handoffs() == [] and "không có trong danh sách" in client.calls[1][-1]["content"][0]["content"]
+
+
+def test_bot_does_itself_before_handoff(store):
+    h = {"reason_code": "BOOKING_REQUEST", "priority": "NORMAL", "customer_phone": "", "booking_code": "",
+         "summary": "Khách muốn đặt vé"}
+    client = FakeClient([tool("handoff_to_human", h), text("Dạ anh/chị đi ngày nào ạ?")])
+    Agent(store, client).reply("zalo:N3", "ZALO_OA", "đặt vé")
+    assert store.list_handoffs() == [] and not store.is_paused("zalo:N3")
+    assert "BOT_CAN_DO" in client.calls[1][-1]["content"][0]["content"]
+    # chưa tra tài liệu mà định chuyển OUT_OF_SCOPE => tra trước
+    h2 = dict(h, reason_code="OUT_OF_SCOPE", summary="hỏi chó mèo")
+    client = FakeClient([tool("handoff_to_human", h2), text("Dạ.")])
+    Agent(store, client).reply("zalo:N4", "ZALO_OA", "mang chó được không")
+    assert store.list_handoffs() == [] and "query_knowledge_base" in client.calls[1][-1]["content"][0]["content"]
+    # khiếu nại / khách muốn gặp người thật vẫn chuyển ngay
+    h3 = dict(h, reason_code="COMPLAINT", summary="xe trễ")
+    Agent(store, FakeClient([tool("handoff_to_human", h3), text("Dạ.")])).reply("zalo:N5", "ZALO_OA", "xe trễ quá")
+    assert store.is_paused("zalo:N5")
