@@ -517,7 +517,7 @@ Quy tắc bắt buộc:
       busy(false);
     };
 
-    if (h.reason_code === "PAY_AT_OFFICE" && !manual) {
+    if (!manual && h && h.reason_code === "PAY_AT_OFFICE") {
       const later = $(".a-later", card); later.hidden = false;
       const method = (h.details && h.details.pay_method) || "văn phòng";
       later.textContent = "✅ Đồng ý cho trả " + (method === "lên xe" ? "khi lên xe" : "tại văn phòng");
