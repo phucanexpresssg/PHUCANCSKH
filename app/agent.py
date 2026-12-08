@@ -321,6 +321,7 @@ class Agent:
         self.pending_after: dict[str, list[str]] = defaultdict(list)   # gửi sau tin trả lời (ảnh thông tin vé)
         self._holds: dict[str, dict] = {}
         self._hold_nudged: set[str] = set()
+        self._people: dict[str, int] = {}
         self._hold_errors: dict[str, str] = {}  # lý do bot không đặt được trên Vexere (ghi lên phiếu điều hành)
         self._move_staff: set[str] = set()
         self._no_pause: set[str] = set()  # khách vừa được bot đặt vé: không dừng bot, chờ khách xác nhận
@@ -345,7 +346,10 @@ class Agent:
             if note:
                 self.store.set_kv(f"botnote:{conv_key}", "")
                 note = f"[Hệ thống đã tự gửi khách: {note}]\n"
-            known = known_info([*_user_texts(messages), text])
+            all_texts = [*_user_texts(messages), text]
+            m = _PEOPLE_RE.findall(" ".join(all_texts).lower())
+            self._people[conv_key] = int(m[-1]) if m else 0  # số người KHÁCH NÓI (không suy từ số giường)
+            known = known_info(all_texts)
             known = f"[Khách ĐÃ cung cấp trong cuộc trò chuyện: {known} => KHÔNG hỏi lại]\n" if known else ""
             messages.append({"role": "user",
                              "content": f"[Kênh: {channel} | Hôm nay: {today}]\n{known}{note or ''}{text}"})
@@ -571,7 +575,22 @@ class Agent:
         if double and "(VIP)" not in args["route"]:
             return "NOT_HELD: phòng đôi chỉ có ở xe VIP. Hỏi lại khách loại xe/giường."
         need = len(seats) * (2 if double else 1)
-        if people and len(people) != need:
+        said = self._people.get(conv_key, 0)
+        ok_key = f"extra_seats_ok:{conv_key}"
+        confirmed = self.store.get_kv(ok_key) == ",".join(sorted(seats))
+        if said and need > said and not confirmed:
+            # khách nói đi N người nhưng chọn nhiều giường hơn: KHÔNG tự hiểu là đi nhiều người hơn, hỏi lại khách
+            self.store.set_kv(ok_key, ",".join(sorted(seats)))
+            return (f"NEED_INFO: khách nói đi {said} người nhưng chọn {len(seats)} {'phòng đôi' if double else 'giường'} "
+                    f"({', '.join(seats)}). KHÔNG tự cho là khách đi {need} người. Hỏi lại khách đúng 1 câu: "
+                    f"\"Dạ anh/chị đi {said} người mà chọn {len(seats)} {'phòng' if double else 'giường'} "
+                    f"({', '.join(seats)}), anh/chị muốn lấy cả {len(seats)} {'phòng' if double else 'giường'} hay chỉ "
+                    f"{said} {'phòng' if double else 'giường'} ạ? Nếu {said} thì anh/chị chọn giúp em "
+                    f"{'phòng' if double else 'giường'} nào ạ.\" Khách chọn lại {said} giường thì gọi hold_seats với đúng các "
+                    f"giường đó; khách xác nhận lấy cả {len(seats)} thì gọi lại hold_seats y như cũ.")
+        if confirmed:
+            self.store.set_kv(ok_key, "")
+        if people and len(people) != need and not (confirmed and len(people) <= need):
             return (f"NEED_INFO: {len(people)} hành khách nhưng {len(seats)} {'phòng đôi' if double else 'giường'} "
                     f"(cần {need} người). Đi 2 người thì chọn 2 giường, hoặc 1 phòng đôi nếu xe VIP. Hỏi khách cho khớp; "
                     "cần họ tên + năm sinh của TỪNG người.")

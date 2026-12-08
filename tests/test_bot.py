@@ -1850,3 +1850,24 @@ def test_move_ticket_flow(store, monkeypatch):
     assert agent._move_ticket("zalo:M2x", "zalo", MOVE_ARGS).startswith("STAFF")  # khác cuộc trò chuyện
     store.add_handoff("zalo:M3", "zalo", {"reason_code": "BOOKING_REQUEST", "customer_phone": "0342547122", "summary": "x"})
     assert agent._move_ticket("zalo:M3", "zalo", dict(MOVE_ARGS, old_seat="C9")).startswith("SEAT_TAKEN")
+
+
+def test_more_seats_than_people_asks_customer(store, monkeypatch):
+    from app import vexere
+    import app.agent as agent_mod
+    calls = []
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a, **k: (calls.append(a) or (list(a[3]), [])))
+    monkeypatch.setattr(agent_mod, "notify_staff", lambda t: None)
+    agent = Agent(store, FakeClient([]))
+    agent._people["zalo:S4"] = 2  # khách nói "đặt 2 vé"
+    four = dict(HOLD_ARGS, seats=["A1", "A2", "B1", "B2"])
+    out = agent._hold_seats("zalo:S4", "zalo", four)
+    assert out.startswith("NEED_INFO") and "đi 2 người mà chọn 4 giường" in out and not calls
+    # khách chọn lại đúng 2 giường => đặt bình thường
+    assert agent._hold_seats("zalo:S4", "zalo", dict(HOLD_ARGS, seats=["A1", "A2"])).startswith(("HELD", "PARTIAL"))
+    # hoặc khách xác nhận lấy cả 4 giường (bot gọi lại y như cũ) => đặt 4 giường
+    agent._people["zalo:S5"] = 2
+    agent._hold_seats("zalo:S5", "zalo", four)
+    assert agent._hold_seats("zalo:S5", "zalo", four).startswith(("HELD", "PARTIAL"))
+    # đếm đúng "2 vé" từ tin khách
+    assert agent_mod._PEOPLE_RE.findall("đặt 2 vé sg nha trang") == ["2"]
