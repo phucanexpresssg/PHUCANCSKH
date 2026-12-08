@@ -1068,7 +1068,7 @@ def test_all_trips_end_at_ninh_diem():
 
 def test_expressway_trip_pickups():
     out = kb.query("TICKET_BOOKING", "đón ở biên hòa chuyến 22h30")
-    assert "Vòng xoay cao tốc Long Thành" in out and "CHUYẾN XE THƯỜNG SỚM NHẤT (20h30 ở Nha Trang, 19h00 ở Ninh Diêm) đi Quốc lộ 1A" in out
+    assert "Vòng xoay cao tốc Long Thành" in out and "CHUYẾN XE THƯỜNG SỚM NHẤT (20h30 ở Nha Trang, xe đón ở Ninh Diêm khoảng 18h45" in out and "đi Quốc lộ 1A" in out
 
 
 def test_confirmed_answers_round3():

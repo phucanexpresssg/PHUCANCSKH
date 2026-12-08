@@ -79,5 +79,7 @@ def pickup_known(pickup: str, kb_dir: Path | None = None) -> bool:
     words = [w for w in p.split() if w not in _STOP]
     if not words:
         return False
-    lines = [" " + _norm(line) + " " for line in _clean((kb_dir or config.KB_DIR) / "diem_don.md").splitlines()]
+    import re
+    lines = [" " + _norm(seg) + " " for line in _clean((kb_dir or config.KB_DIR) / "diem_don.md").splitlines()
+             for seg in re.split(r"[→;,:]", line)]  # so từng đoạn: tên điểm không ghép chữ của các điểm khác
     return any(all(f" {w} " in line for w in words) for line in lines)

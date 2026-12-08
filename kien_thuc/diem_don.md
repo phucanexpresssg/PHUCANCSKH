@@ -29,6 +29,19 @@ Chiều về từ Khánh Hòa:
 - Trung tâm Nha Trang (~5 km quanh 94 Lê Hồng Phong): trung chuyển tận nơi.
 - Ninh Hòa, Ninh Diêm: theo danh sách khu vực Ninh Diêm – Ninh Hòa. Diên Khánh: Văn phòng Diên Khánh. Cam Ranh: Văn phòng Cam Ranh hoặc Bến xe Cam Ranh. Phan Rang: Bến xe Phan Rang.
 
+## Thời gian đi và lịch trình từng chuyến (theo hệ thống bán vé)
+- THỜI GIAN DI CHUYỂN Sài Gòn ⇄ Nha Trang: trung bình khoảng 6–7 tiếng. Khách hỏi "đi mất bao lâu", "mấy giờ tới" thì nói khoảng 6–7 tiếng (tới nơi khoảng 3h–4h sáng với chuyến tối), không hứa giờ chính xác.
+- Mỗi điểm đón có khung giờ đón riêng theo lộ trình chuyến (bảng dưới; nhân viên xem trong thông tin vé trên hệ thống). Giờ trong ngoặc là giờ xe bắt đầu chạy ở điểm đầu. Đây là giờ DỰ KIẾN, chỉ để nội bộ tham khảo (theo quy tắc giờ đón ở trên).
+- Ghi chú mã điểm trên hệ thống: VPNT = Văn phòng Nha Trang (94 Lê Hồng Phong); VPSG / VP SG PAE = Văn phòng Sài Gòn (171 Nguyễn Cư Trinh, Q1); NINHDIEM = Ninh Diêm; NINHHOA = Ninh Hòa; VPCR = Văn phòng Cam Ranh; BXPR = Bến xe Phan Rang; N4TD = Ngã 4 Thủ Đức; PVOIL = Cây xăng PVOIL Timexco số 6; HONGDUC = Bãi xe Hồng Đức (368 Mai Chí Thọ); N4-VT = Ngã 3/Ngã 4 Vũng Tàu (Biên Hòa); QL1ALKDN = Quốc lộ 1A Long Khánh (Đồng Nai); LKQL1A = Long Khánh QL1A. Các mã khác (N4DB, VL, BXVN, PT1A, NGBB, BDTB) là điểm trên đường, KHÔNG tự đặt tên cho khách.
+
+Chiều Nha Trang → Sài Gòn:
+- Chuyến 20h30 xe thường (bắt đầu 18h00): N4DB 18:00 → Ninh Diêm 18:45 → Ninh Hòa 19:00 → VL 19:20 → VP Nha Trang 20:30 → Cam Lâm 20:50 → VP Cam Ranh 21:10 → Bến xe Phan Rang 21:50 → PT1A 00:30 → Long Khánh QL1A 01:30 → BDTB 02:10 → N4-VT 02:40 → Ngã 4 Thủ Đức 03:00 → VP Sài Gòn 03:30.
+- Chuyến 21h00 xe thường (bắt đầu 18h30): N4DB 18:30 → Ninh Diêm 19:15 → Ninh Hòa 19:30 → VL 19:50 → VP Nha Trang 21:00 → Cam Lâm 21:20 → VP Cam Ranh 21:40 → Bến xe Phan Rang 22:20 → PT1A 01:00 → Long Khánh QL1A 02:00 → BDTB 02:40 → N4-VT 03:10 → Ngã 4 Thủ Đức 03:30 → VP Sài Gòn 04:00.
+- Chuyến 21h30 xe VIP (bắt đầu 18h30): BXVN 18:30 → N4DB 18:45 → Ninh Diêm 19:15 → Ninh Hòa 19:30 → VL 19:50 → VP Nha Trang 21:30 → Cam Lâm 22:00 → VP Cam Ranh 22:20 → Bến xe Phan Rang 23:00 → NGBB 01:50 → Long Khánh QL1A 03:00 → BDTB 03:30 → N4-VT 03:50 → Ngã 4 Thủ Đức 04:10 → VP Sài Gòn 04:30.
+
+Chiều Sài Gòn → Nha Trang:
+- Chuyến 20h00 xe thường (Quốc lộ 1A): VP Sài Gòn 20:00 → Bãi Hồng Đức 20:15 → Cây xăng PVOIL số 6 20:45 → N4-VT 21:20 → BDTB 21:45 → QL1A Long Khánh 22:20 → Bến xe Phan Rang 01:00 → VP Cam Ranh 02:00 → Cam Lâm 02:30 → VP Nha Trang 03:00 → VL 03:10 → Ninh Hòa 04:45 → Ninh Diêm 04:55.
+
 ## Điểm trả khách
 - Khách muốn xuống ở đâu thì BÁO TÀI XẾ KHI LÊN XE.
 - Ở Sài Gòn, xe thường trả khách tại bãi xe (264 Mai Chí Thọ hoặc bãi Hồng Đức 368 Mai Chí Thọ, Q2 cũ) và văn phòng Quận 1 (171 Nguyễn Cư Trinh, P. Cầu Ông Lãnh).
@@ -40,7 +53,7 @@ Chiều về từ Khánh Hòa:
 ### Giờ có mặt khi lên xe ở Sài Gòn
 LỊCH CHẠY:
 - Sài Gòn → Nha Trang – Ninh Hòa, chuyến TỐI hằng ngày: xe thường (32 giường) 20h00 và 22h30; xe VIP (22 phòng) 22h15.
-- Nha Trang → Sài Gòn, chuyến tối: xe thường 20h30 và 21h00; xe VIP 21h30 (giờ tính ở Nha Trang; Ninh Diêm – Ninh Hòa xuất phát sớm hơn, xem phần chiều về). Chiều về: CHUYẾN XE THƯỜNG SỚM NHẤT (20h30 ở Nha Trang, 19h00 ở Ninh Diêm) đi Quốc lộ 1A (trả khách được dọc Quốc lộ 1A như Long Khánh, Xuân Lộc, Trảng Bom, Biên Hòa); các chuyến còn lại đi cao tốc.
+- Nha Trang → Sài Gòn, chuyến tối: xe thường 20h30 và 21h00; xe VIP 21h30 (giờ tính ở Nha Trang; Ninh Diêm – Ninh Hòa xuất phát sớm hơn, xem phần chiều về). Chiều về: CHUYẾN XE THƯỜNG SỚM NHẤT (20h30 ở Nha Trang, xe đón ở Ninh Diêm khoảng 18h45, Ninh Hòa khoảng 19h00) đi Quốc lộ 1A (trả khách được dọc Quốc lộ 1A như Long Khánh, Xuân Lộc, Trảng Bom, Biên Hòa); các chuyến còn lại đi cao tốc.
 - Vũng Tàu → Nha Trang: xe VIP chuyến tối (xuất bến 20h10–20h30); chuyến sáng tùy ngày mới có. Nha Trang → Vũng Tàu: xe VIP 21h00.
 - Chuyến SÁNG/TRƯA không phải ngày nào cũng có, tùy ngày. Chuyến trưa 12h15 xe VIP 22 phòng: TÙY NGÀY (ngày vắng khách có thể cắt chuyến), không có lịch cố định; nhân viên kiểm tra trên hệ thống bán vé ngày khách đi. Ngày khác muốn đi ban ngày thì điều hành kiểm tra, không khẳng định có.
 - Thời gian đi: chuyến trưa từ Nha Trang tới Sài Gòn khoảng 19h30 – 20h tối. Chiều về, xe xuất bến ở Ninh Diêm – Ninh Hòa SỚM hơn giờ ghi cho Nha Trang.
@@ -161,7 +174,11 @@ Giờ đón dự kiến tại các điểm (chuyến tối / chuyến sáng; đi
 
 ## Chiều về: khu vực Ninh Diêm – Ninh Hòa → Nha Trang (rồi đi tiếp Sài Gòn / Vũng Tàu)
 
-Xe xuất phát từ UB phường Ninh Diêm: xe thường chuyến 1 lúc 19h00, chuyến 2 lúc 19h10; xe VIP chuyến 1 lúc 19h30, chuyến 2 lúc 19h40.
+GIỜ XE ĐÓN Ở NINH DIÊM – NINH HÒA (giờ chuyến 20h30/21h00/21h30 là giờ ở VP Nha Trang; xe đón khu Ninh Diêm – Ninh Hòa SỚM hơn khoảng 1 tiếng 30 – 1 tiếng 45):
+- Chuyến 20h30 xe thường: Ninh Diêm khoảng 18h45, Ninh Hòa khoảng 19h00.
+- Chuyến 21h00 xe thường: Ninh Diêm khoảng 19h15, Ninh Hòa khoảng 19h30.
+- Chuyến 21h30 xe VIP: Ninh Diêm khoảng 19h15, Ninh Hòa khoảng 19h30.
+Khi tư vấn chuyến cho khách lên xe ở khu này, LUÔN nói giờ xe đón ở khu của khách (ví dụ "chuyến 20h30, xe đón ở Ninh Diêm khoảng 18h45"), KHÔNG để khách hiểu xe đón lúc 20h30/21h00.
 Thời gian tính từ lúc xe xuất phát ở Ninh Diêm:
 
 - Khoảng 10–15 phút: kho nhựa / kho lớn, cây xăng Ninh Thọ, ngã 4 Bình Sơn, bụi tre Bình Sơn, quán Chà / Tư Hạt Sen, ngã 2 dốc Lếch (N2 Dốc Lết, thuộc Ninh Diêm), ngã 3 Huynh Đai

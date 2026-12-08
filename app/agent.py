@@ -757,7 +757,9 @@ class Agent:
             elif free is None:
                 lines.append(f"- {hour} {kind} {price}: chưa tra được chỗ")
             else:
-                lines.append(f"- {hour} {kind} {price}: còn {free} giường trống (route hệ thống: {route})")
+                lines.append(f"- {hour} {kind} {price}: còn {free} giường trống (route hệ thống: {route})"
+                             + (f" – xe đón Ninh Diêm ~{NINH_PICKUP[hour][0]}, Ninh Hòa ~{NINH_PICKUP[hour][1]}"
+                                if args["direction"].startswith("Nha Trang") and hour in NINH_PICKUP else ""))
         return (f"OK: ngày {args['travel_date']} chiều {args['direction']}:\n" + "\n".join(lines) +
                 "\nBáo khách các chuyến + số giường trống (ngắn gọn), hỏi khách chọn chuyến nào. Khách chọn xong thì gọi "
                 "check_seats chuyến đó để gửi sơ đồ và hỏi khách đổi sang giường nào. Dời vé chỉ đổi sang CÙNG LOẠI XE "
@@ -1131,6 +1133,20 @@ def _direction(low: str) -> str:
     return ""
 
 
+# Giờ xe đón ở Ninh Diêm / Ninh Hòa (chiều về) theo lịch trình trên hệ thống bán vé; giờ chuyến là giờ ở VP Nha Trang.
+NINH_PICKUP = {"20h30": ("18h45", "19h00"), "21h00": ("19h15", "19h30"), "21h30": ("19h15", "19h30")}
+_NINH_RE = re.compile(r"ninh\s*di[êe]m|ninh\s*h[òo]a|ninh\s*hoà|\bnd\b", re.IGNORECASE)
+
+
+def ninh_note(low: str) -> str:
+    """Khách lên xe ở Ninh Diêm/Ninh Hòa đi Sài Gòn/Vũng Tàu => nhắc giờ xe đón thật ở khu của khách."""
+    if not _NINH_RE.search(low) or re.search(r"(về|tới|đến|ra|đi)\s+(ninh\s*di[êe]m|ninh\s*h[òo]a)", low):
+        return ""
+    times = "; ".join(f"chuyến {k}: Ninh Diêm ~{a}, Ninh Hòa ~{b}" for k, (a, b) in NINH_PICKUP.items())
+    return (f"khách lên xe ở Ninh Diêm/Ninh Hòa => giờ xe ĐÓN ở khu khách: {times} "
+            "(báo giờ đón này kèm chuyến, KHÔNG nói như thể xe đón lúc 20h30/21h00)")
+
+
 def pick_trip(low: str) -> str:
     """Giờ khách chọn ("20h", "8g tối", "10h30 tối"...) -> chuyến + loại xe + giá theo lịch. '' nếu không rõ."""
     hours = _HOUR_FULL_RE.findall(low)
@@ -1184,6 +1200,9 @@ def known_info(texts: list[str]) -> str:
     trip = pick_trip(low)
     if trip:
         parts.append(trip)
+    ninh = ninh_note(low)
+    if ninh:
+        parts.append(ninh)
     areas = [a for a in _AREAS if re.search(r"(?<!\w)" + a + r"(?!\w)", low)]
     if areas:
         parts.append("nơi đi/khu vực đón: " + ", ".join(dict.fromkeys(areas)))
