@@ -234,6 +234,7 @@
     <div class="spacer"></div>
     <div class="live" id="autohold" title="Bot tự đặt vé trên Vexere"><span>…</span></div>
       <div class="live" id="live"><i></i><span id="updated">Đang tải…</span></div>
+    <button class="btn-ghost btn-sm" id="sound" title="Chuông báo khi bot chuyển yêu cầu mới về điều hành"></button>
     <button class="btn-ghost btn-sm" id="refresh" title="Tải lại"><i data-ic="refresh"></i><span class="hide-sm"> Tải lại</span></button>
     <button class="btn-ghost btn-sm" id="logout">Đăng xuất</button>
   </header>
@@ -367,6 +368,8 @@
   };
   // bộ icon nét (SVG, cùng một kiểu nét, tự đổi màu theo chữ)
   const ICONS = {
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    belloff: '<path d="M8.7 3A6 6 0 0 1 18 8c0 2.7.6 4.6 1.3 6"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/>',
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
     ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 11v2M13 17v2"/>',
     gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
@@ -820,9 +823,70 @@ Quy tắc bắt buộc:
     }
     shown.forEach(h => list.append(buildCard(h)));
   }
+  // ---------- Chuông báo yêu cầu mới ----------
+  let soundOn = true, actx = null, seen = null, blinkT = null;
+  try { soundOn = localStorage.getItem("phucan_sound") !== "0"; } catch (e) {}
+  function unlockAudio() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === "suspended") actx.resume();
+    } catch (e) {}
+    paintSound();
+  }
+  function paintSound() {
+    const b = $("#sound"); if (!b) return;
+    const blocked = soundOn && (!actx || actx.state !== "running");
+    icText(b, soundOn ? "bell" : "belloff", soundOn ? (blocked ? "Bấm để bật chuông" : "Chuông: BẬT") : "Chuông: TẮT");
+    b.style.color = soundOn ? (blocked ? "var(--warn)" : "var(--ok)") : "var(--muted)";
+  }
+  function tone(freq, start, dur, vol) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = "sine"; o.frequency.value = freq; o.connect(g); g.connect(actx.destination);
+    const t = actx.currentTime + start;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function ding(urgent) {
+    if (!soundOn || !actx || actx.state !== "running") return;
+    if (urgent) { [0, 0.35, 0.7].forEach(t => { tone(988, t, 0.25, 0.5); tone(740, t + 0.13, 0.22, 0.45); }); }
+    else { tone(880, 0, 0.35, 0.4); tone(1320, 0.18, 0.6, 0.35); }
+  }
+  function blinkTitle(n) {
+    clearInterval(blinkT); let on = false, k = 0;
+    blinkT = setInterval(() => {
+      document.title = (on = !on) ? `🔔 ${n} yêu cầu mới!` : `(${pending.length}) Điều hành Phúc An`;
+      if (++k > 20 || document.hasFocus()) { clearInterval(blinkT); document.title = `(${pending.length}) Điều hành Phúc An`; }
+    }, 900);
+  }
+  function checkNew(list) {
+    const ids = new Set(list.map(h => h.id));
+    if (seen === null) { seen = ids; return false; }  // lần tải đầu: không kêu
+    const fresh = list.filter(h => !seen.has(h.id));
+    ids.forEach(i => seen.add(i));
+    if (!fresh.length) return false;
+    ding(fresh.some(h => h.priority === "URGENT" || h.priority === "HIGH"));
+    blinkTitle(fresh.length);
+    try {
+      if (document.hidden && window.Notification && Notification.permission === "granted") {
+        const h = fresh[0];
+        new Notification("Phúc An – yêu cầu mới", { body: (REASONS[h.reason_code] || h.reason_code) + ": " + (h.summary || "").slice(0, 120) });
+      }
+    } catch (e) {}
+    return true;
+  }
+  $("#sound").onclick = () => {
+    if (soundOn && actx && actx.state === "running") soundOn = false; else { soundOn = true; unlockAudio(); setTimeout(() => ding(false), 50); }
+    try { localStorage.setItem("phucan_sound", soundOn ? "1" : "0"); } catch (e) {}
+    try { if (soundOn && window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (e) {}
+    paintSound();
+  };
+  document.addEventListener("pointerdown", (e) => { if (e.target.closest("#sound")) return; if (soundOn && (!actx || actx.state !== "running")) unlockAudio(); }, true);
+  paintSound();
+
   async function load() {
     try {
       pending = await api("GET", "/admin/handoffs?status=pending");
+      checkNew(pending);
       const rank = { URGENT: 0, HIGH: 1 };
       pending.sort((a, b) => (rank[a.priority] ?? 2) - (rank[b.priority] ?? 2) || b.created_at - a.created_at);
       items = view === "pending" ? pending : await api("GET", "/admin/handoffs?status=done");
@@ -971,6 +1035,18 @@ Quy tắc bắt buộc:
     const dirty = document.querySelector("#list [data-dirty='1']") !== null;
     if (!$("#app").hidden && !typing && !dirty) load();
   }, 30000);
+  // Kiểm tra yêu cầu mới mỗi 10 giây để kêu chuông ngay (kể cả khi đang nhập dở)
+  setInterval(async () => {
+    if ($("#app").hidden || !token) return;
+    try {
+      const list = await api("GET", "/admin/handoffs?status=pending");
+      if (checkNew(list)) {
+        const a = document.activeElement;
+        const busy = (a && a.tagName === "INPUT") || document.querySelector("#list [data-dirty='1']");
+        if (!busy) load();
+      }
+    } catch (e) {}
+  }, 10000);
 })();
 </script>
 </body>

@@ -1896,3 +1896,10 @@ def test_fewer_seats_than_people_asks(store, monkeypatch):
     agent._people["zalo:F2"], agent._kids["zalo:F2"] = 3, True
     assert "chọn thêm 1 giường" in agent._hold_seats("zalo:F2", "zalo", HOLD_ARGS)
     assert agent._hold_seats("zalo:F2", "zalo", HOLD_ARGS).startswith(("HELD", "PARTIAL"))
+
+
+def test_cargo_refers_to_cargo_phone():
+    from app import kb
+    from app.prompt import SYSTEM_PROMPT
+    assert "0867112879" in SYSTEM_PROMPT and "Phòng hàng" in SYSTEM_PROMPT
+    assert "0867112879" in kb.query("CARGO_SHIPPING", "gửi xe máy ra nha trang bao nhiêu")
