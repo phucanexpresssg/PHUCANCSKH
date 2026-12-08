@@ -49,7 +49,12 @@ def _parse_json(text: str) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+_cache: dict[str, tuple[bytes, str]] = {}  # ảnh vừa tải (đọc biên lai + lưu cho nhân viên xem, khỏi tải 2 lần)
+
+
 def download(url: str) -> tuple[bytes, str] | None:
+    if url in _cache:
+        return _cache[url]
     try:
         r = httpx.get(url, timeout=20, follow_redirects=True)
         r.raise_for_status()
@@ -61,6 +66,9 @@ def download(url: str) -> tuple[bytes, str] | None:
     mime = r.headers.get("content-type", "image/jpeg").split(";")[0].strip()
     if mime not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
         mime = "image/jpeg"
+    if len(_cache) > 8:
+        _cache.pop(next(iter(_cache)))
+    _cache[url] = (r.content, mime)
     return r.content, mime
 
 

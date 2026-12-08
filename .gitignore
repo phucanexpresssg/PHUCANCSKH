@@ -8,3 +8,6 @@ ngrok.exe
 data/*.txt
 data/vexere_profile/
 data/seatmaps/
+data/customer_images/
+data/*.png
+data/*.html

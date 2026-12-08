@@ -124,6 +124,16 @@
   .toggle { display: flex; align-items: center; gap: 6px; margin: 10px 16px 12px; padding: 7px 12px; border-radius: 8px;
             background: var(--brand-soft); color: var(--brand); border: 0; font-weight: 650; font-size: 13.5px; cursor: pointer; }
   .req.open .toggle { margin-bottom: 0; }
+  .toggle-row { display: flex; align-items: center; gap: 8px; }
+  .toggle-row .toggle { margin-right: 0; }
+  .toggle-row .a-images { margin: 10px 0 12px; display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
+  .req.open .toggle-row .a-images { margin-bottom: 0; }
+  .lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(10, 14, 20, .82); display: flex; flex-direction: column;
+              align-items: center; justify-content: center; gap: 10px; padding: 16px; }
+  .lightbox img { max-width: min(100%, 720px); max-height: calc(100vh - 110px); object-fit: contain; border-radius: 8px;
+                  background: #fff; }
+  .lightbox .lb-bar { display: flex; gap: 8px; align-items: center; color: #fff; font-size: 14px; }
+  .lightbox .lb-bar button { background: rgba(255,255,255,.14); color: #fff; border: 0; }
   .req-head, .req-title, .contact, .brief { cursor: pointer; }
   .req.compact .paylater { font-size: 16px; padding: 9px 12px; }
   .summary { margin: 10px 16px 0; padding: 10px 12px; background: var(--panel-2); border-radius: 8px; white-space: pre-wrap; font-size: 14px; }
@@ -292,7 +302,8 @@
     <div class="contact"></div>
     <div class="brief"></div>
     <div class="paylater" hidden></div>
-    <button type="button" class="toggle">▸ Xem chi tiết & thao tác</button>
+    <div class="toggle-row"><button type="button" class="toggle">▸ Xem chi tiết & thao tác</button>
+      <button type="button" class="btn-ghost btn-sm a-images" hidden></button></div>
     <div class="more" hidden>
     <div class="summary"></div>
 
@@ -355,6 +366,7 @@
   };
   // bộ icon nét (SVG, cùng một kiểu nét, tự đổi màu theo chữ)
   const ICONS = {
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
     ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 11v2M13 17v2"/>',
     gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
     card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
@@ -475,12 +487,41 @@
     const m = $(".msg", card); m.textContent = text; m.className = "msg " + (ok ? "ok" : "err");
   }
 
+  async function showImages(names) {
+    const box = document.createElement("div"); box.className = "lightbox";
+    const img = document.createElement("img"); img.alt = "Ảnh khách gửi";
+    const bar = document.createElement("div"); bar.className = "lb-bar";
+    const prev = document.createElement("button"), next = document.createElement("button"), close = document.createElement("button");
+    const label = document.createElement("span");
+    prev.textContent = "‹ Trước"; next.textContent = "Sau ›"; close.textContent = "Đóng ✕";
+    bar.append(prev, label, next, close); box.append(img, bar); document.body.append(box);
+    const urls = {}; let i = names.length - 1;
+    const done = () => { box.remove(); Object.values(urls).forEach(u => URL.revokeObjectURL(u)); document.removeEventListener("keydown", onKey); };
+    const show = async () => {
+      prev.hidden = next.hidden = names.length < 2;
+      label.textContent = names.length > 1 ? `Ảnh ${i + 1}/${names.length}` : "";
+      if (!urls[names[i]]) {
+        const res = await fetch("/admin/customer-image/" + encodeURIComponent(names[i]), { headers: { "X-Admin-Token": token } });
+        if (!res.ok) { label.textContent = "Ảnh đã bị xóa hoặc không mở được."; img.removeAttribute("src"); return; }
+        urls[names[i]] = URL.createObjectURL(await res.blob());
+      }
+      img.src = urls[names[i]];
+    };
+    const onKey = (e) => { if (e.key === "Escape") done(); if (e.key === "ArrowLeft") prev.click(); if (e.key === "ArrowRight") next.click(); };
+    prev.onclick = () => { i = (i - 1 + names.length) % names.length; show(); };
+    next.onclick = () => { i = (i + 1) % names.length; show(); };
+    close.onclick = done;
+    box.onclick = (e) => { if (e.target === box) done(); };
+    document.addEventListener("keydown", onKey);
+    show();
+  }
+
   const openIds = new Set();  // phiếu đang mở chi tiết (giữ nguyên khi trang tự tải lại)
   function buildCard(h) {
     const card = $("#tpl").content.firstElementChild.cloneNode(true);
     const manual = !h;
     if (manual) {
-      ["req-head", "req-title", "contact", "summary", "booking", "req-foot", "brief", "toggle"].forEach(c => card.querySelector("." + c).remove());
+      ["req-head", "req-title", "contact", "summary", "booking", "req-foot", "brief", "toggle-row"].forEach(c => card.querySelector("." + c).remove());
       card.querySelector(".more").hidden = false;
       card.querySelector(".manual-key").hidden = false;
       card.classList.add("g-other");
@@ -538,6 +579,12 @@
       if (!br.children.length) chip(h.summary, "gist");
       else if (!d.route && h.summary) chip(h.summary, "gist");
       $(".conv", card).textContent = h.conv_key;
+      const imgs = (d.images || []).filter(Boolean);
+      if (imgs.length) {
+        const b = $(".a-images", card); b.hidden = false;
+        icText(b, "image", imgs.length > 1 ? `Xem ảnh khách gửi (${imgs.length})` : "Xem ảnh khách gửi");
+        b.onclick = (e) => { e.stopPropagation(); showImages(imgs); };
+      }
       if (h.details) {
         const box = $(".booking", card); box.hidden = false;
         const dl = $("dl", box);

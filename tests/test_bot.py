@@ -1771,3 +1771,24 @@ def test_receipt_mismatch_uses_staff_booking_card(monkeypatch, tmp_path):
     assert h["priority"] == "URGENT" and h["summary"].startswith("🚨 CHUYỂN KHOẢN KHÔNG KHỚP")
     assert "SAI TÀI KHOẢN NHẬN" in h["summary"] and "KHÁC GIÁ VÉ 660.000đ" in h["summary"]
     assert h["details"]["expected_amount"] == "660.000đ" and "🚨" in alerts[0]
+
+
+def test_customer_image_saved_and_admin_only(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    import app.main as main
+    from app import customer_images, receipt
+    monkeypatch.setattr(main, "store", Store(str(tmp_path / "i.db")))
+    monkeypatch.setattr(customer_images, "DIR", tmp_path / "imgs")
+    monkeypatch.setattr(receipt, "download", lambda url: (b"\x89PNGfake", "image/png"))
+    monkeypatch.setattr(main, "notify_staff", lambda t: None)
+    monkeypatch.setattr(main.config, "ADMIN_TOKEN", "t")
+    main.notify_image("zalo:I1", "https://x/1.png")
+    main.notify_image("zalo:I1", "https://x/2.png")  # ảnh thứ 2 gắn vào cùng phiếu
+    hs = main.store.list_handoffs()
+    assert len(hs) == 1 and len(hs[0]["details"]["images"]) == 2
+    name = hs[0]["details"]["images"][0]
+    c = TestClient(main.app)
+    assert c.get(f"/admin/customer-image/{name}").status_code == 401
+    r = c.get(f"/admin/customer-image/{name}", headers={"X-Admin-Token": "t"})
+    assert r.status_code == 200 and r.content == b"\x89PNGfake"
+    assert c.get("/admin/customer-image/..%2F.env", headers={"X-Admin-Token": "t"}).status_code == 404

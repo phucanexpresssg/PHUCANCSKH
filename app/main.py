@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import booking_flow, config, confirm, customer_history, payment, receipt, seatmap, vexere
+from . import booking_flow, config, confirm, customer_history, customer_images, payment, receipt, seatmap, vexere
 from .agent import Agent, booking_summary, create_agent, payment_fallback
 from .notify import format_handoff, notify_staff
 from .channels import facebook, zalo
@@ -181,7 +181,7 @@ def handle_fb_event(ev: dict) -> None:
                 return  # đã gộp vào tin sau
             if text == "":
                 log.info("Facebook: khách %s chỉ gửi ảnh (không phải biên lai) => bot không trả lời", conv)
-                notify_image(conv)
+                notify_image(conv, ev.get("image_url", ""))
                 return
             log.info("Facebook: khách %s nhắn: %s", conv, text[:80])
             answer = get_agent().reply(conv, "FB_INBOX", text)
@@ -194,7 +194,7 @@ def handle_fb_event(ev: dict) -> None:
                 log.info("Facebook: KHÔNG trả lời %s vì khách đang được nhường cho nhân viên "
                          "(vào /admin bấm 'Đã xử lý').", conv)
                 if ev.get("is_image"):
-                    notify_image(conv)
+                    notify_image(conv, ev.get("image_url", ""))
         elif ev["type"] == "comment":
             facebook.reply_comment(ev["comment_id"], facebook.safe_public_text(), page_id=page)
             # Phần tư vấn chi tiết gửi qua tin nhắn riêng.
@@ -254,7 +254,9 @@ def handle_receipt(conv_key: str, channel: str, image_url: str, send) -> bool:
         data = {"reason_code": "PAYMENT_PROOF", "priority": "HIGH",
                 "summary": _ticket_line(booking) + "Khách gửi ẢNH nhưng bot không đọc được (có thể là ảnh chuyển khoản). "
                            "Nhân viên mở Zalo/Facebook xem ảnh."}
-        hid = store.add_handoff(conv_key, channel, data, _ticket_details(booking) or None)
+        img = customer_images.keep(image_url)
+        hid = store.add_handoff(conv_key, channel, data,
+                                {**_ticket_details(booking), **({"images": [img]} if img else {})} or None)
         notify_staff(format_handoff(hid, conv_key, channel, data))
         store.pause(conv_key)
         send(IMAGE_ACK)
@@ -281,6 +283,9 @@ def handle_receipt(conv_key: str, channel: str, image_url: str, send) -> bool:
     summary = _ticket_line(booking) + summary
     data = {"reason_code": "PAYMENT_PROOF", "priority": "URGENT" if problems else "HIGH", "summary": summary}
     info = {**info, "mismatch": "; ".join(problems), "expected_amount": payment.format_vnd(want) if want else ""}
+    img = customer_images.keep(image_url)
+    if img:
+        info["images"] = [img]
     hid = store.add_handoff(conv_key, channel, data, {**_ticket_details(booking), **info})
     lines = [format_handoff(hid, conv_key, channel, data)]
     lines.append(info["account_check_text"])
@@ -407,19 +412,32 @@ def seatmap_image(name: str):
     return FileResponse(p, media_type="image/png")
 
 
-def notify_image(conv_key: str) -> None:
-    """Khách đang được nhân viên xử lý (bot tạm dừng) gửi ảnh => báo ngay, thường là ảnh chuyển khoản."""
-    """Ghi lên trang điều hành (mục Chuyển khoản) để nhân viên mở chat xem ảnh; mỗi khách 1 phiếu chờ."""
+def notify_image(conv_key: str, image_url: str = "") -> None:
+    """Khách đang được nhân viên xử lý (bot tạm dừng) gửi ảnh => báo ngay, thường là ảnh chuyển khoản.
+    Ghi lên trang điều hành (mục Chuyển khoản), kèm ảnh để nhân viên bấm xem; mỗi khách 1 phiếu chờ."""
+    img = customer_images.keep(image_url)
     old = store.pending_handoff(conv_key, "PAYMENT_PROOF")
     if old:
         store.update_handoff(old["id"], (old["summary"] or "") + " | Khách gửi thêm ảnh.")
+        if img:
+            store.add_handoff_image(old["id"], img)
         return
     channel = "ZALO_OA" if conv_key.startswith("zalo:") else "FB_INBOX"
     data = {"reason_code": "PAYMENT_PROOF", "priority": "HIGH",
-            "summary": "Khách gửi HÌNH ẢNH (có thể là ảnh chuyển khoản). Nhân viên mở Zalo/Facebook xem ảnh, "
+            "summary": "Khách gửi HÌNH ẢNH (có thể là ảnh chuyển khoản). Bấm 'Xem ảnh' trên phiếu, "
                        "KIỂM TRA TIỀN ĐÃ VÀO TÀI KHOẢN trước khi xác nhận vé."}
-    hid = store.add_handoff(conv_key, channel, data)
+    hid = store.add_handoff(conv_key, channel, data, {"images": [img]} if img else None)
     notify_staff(format_handoff(hid, conv_key, channel, data))
+
+
+@app.get("/admin/customer-image/{name}")
+def admin_customer_image(name: str, x_admin_token: str | None = Header(default=None)):
+    """Ảnh khách gửi (chỉ nhân viên đã đăng nhập xem được)."""
+    _check_admin(x_admin_token)
+    p = customer_images.path_of(name)
+    if not p:
+        raise HTTPException(404, "ảnh đã bị xóa hoặc không tồn tại")
+    return FileResponse(p, media_type=customer_images.mime_of(name), headers={"Cache-Control": "private, max-age=3600"})
 
 
 # ======================= ZALO OA =======================
@@ -471,7 +489,7 @@ def handle_zalo_event(ev: dict) -> None:
             return  # đã gộp vào tin sau
         if text == "":
             log.info("Zalo: khách %s chỉ gửi ảnh (không phải biên lai) => bot không trả lời", conv)
-            notify_image(conv)
+            notify_image(conv, ev.get("image_url", ""))
             return
         log.info("Zalo: khách %s nhắn: %s", conv, text[:80])
         answer = get_agent().reply(conv, "ZALO_OA", text)
@@ -484,7 +502,7 @@ def handle_zalo_event(ev: dict) -> None:
             log.info("Zalo: KHÔNG trả lời %s vì khách đang được nhường cho nhân viên. "
                      "Vào /admin bấm 'Đã xử lý' để bot trả lời lại khách này.", conv)
             if ev.get("is_image"):
-                notify_image(conv)
+                notify_image(conv, ev.get("image_url", ""))
     except Exception:
         log.exception("Lỗi xử lý sự kiện Zalo %s", ev.get("event_id"))
 

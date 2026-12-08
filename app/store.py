@@ -225,6 +225,17 @@ class Store:
                              (summary, customer_phone or None, handoff_id))
             self._db.commit()
 
+    def add_handoff_image(self, handoff_id: int, name: str) -> None:
+        """Gắn thêm 1 ảnh khách gửi vào phiếu (details.images)."""
+        with self._lock:
+            r = self._db.execute("SELECT details FROM handoffs WHERE id=?", (handoff_id,)).fetchone()
+            if not r:
+                return
+            d = json.loads(r["details"] or "null") or {}
+            d["images"] = (d.get("images") or []) + [name]
+            self._db.execute("UPDATE handoffs SET details=? WHERE id=?", (json.dumps(d, ensure_ascii=False), handoff_id))
+            self._db.commit()
+
     def unpause(self, conv_key: str, fresh_start: bool = True) -> None:
         """Bật lại bot cho khách. fresh_start: xóa lịch sử chat để bot không nhắc lại việc cũ đã xử lý xong."""
         with self._lock:
