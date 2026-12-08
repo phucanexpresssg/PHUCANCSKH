@@ -47,3 +47,37 @@ def query(category: str, question: str, kb_dir: Path | None = None) -> str:
         )
     common = _clean(kb_dir / COMMON_FILE)
     return f"Câu hỏi: {question}\n\n=== THÔNG TIN CHUNG ===\n{common}\n\n=== {category} ===\n{section}"
+
+
+# ---------------- Kiểm tra điểm đón có trong danh sách (chặn bot ghi điểm đón tự bịa lên vé) ----------------
+_SYN = [(r"\bvp\b", "van phong"), (r"\bq\.?\s*(\d+)\b", r"quan \1"), (r"\bnga tu\b", "nga 4"), (r"\bnga ba\b", "nga 3"),
+        (r"\bnga hai\b", "nga 2"), (r"\bcx\b", "cay xang"), (r"\bbx\b", "ben xe"), (r"\bn([234])\b", r"nga \1"),
+        (r"\bsg\b", "sai gon"), (r"\bnt\b", "nha trang")]
+_STOP = {"diem", "don", "tai", "o", "gan", "truoc", "cua", "va", "hoac", "khu", "vuc", "cho", "em", "anh", "chi", "ra",
+         "p", "phuong", "tp", "thanh", "pho", "cu", "moi", "so"}
+
+
+def _norm(text: str) -> str:
+    import re
+    import unicodedata
+    t = unicodedata.normalize("NFD", (text or "").lower()).replace("đ", "d").replace("đ", "d")
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    t = re.sub(r"[^a-z0-9]+", " ", t)
+    for pat, rep in _SYN:
+        t = re.sub(pat, rep, t)
+    return " ".join(t.split())
+
+
+def pickup_known(pickup: str, kb_dir: Path | None = None) -> bool:
+    """Điểm đón có trong tài liệu điểm đón không: mọi chữ chính của tên điểm phải nằm chung 1 dòng tài liệu.
+    Trung chuyển tận nơi ở Nha Trang luôn hợp lệ."""
+    p = _norm(pickup)
+    if not p:
+        return False
+    if "trung chuyen" in p or "tan noi" in p:
+        return True
+    words = [w for w in p.split() if w not in _STOP]
+    if not words:
+        return False
+    lines = [" " + _norm(line) + " " for line in _clean((kb_dir or config.KB_DIR) / "diem_don.md").splitlines()]
+    return any(all(f" {w} " in line for w in words) for line in lines)

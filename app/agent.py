@@ -522,6 +522,16 @@ class Agent:
             return "NEED_INFO: chưa có họ tên khách. Xin họ tên rồi gọi lại hold_seats. KHÔNG gửi phiếu cho nhân viên."
         if any(not (p.get("birth_year") or "").strip() for p in people):
             return "NEED_INFO: thiếu năm sinh của hành khách. Xin họ tên + năm sinh của từng người."
+        pickup = (args.get("pickup_point") or "").strip()
+        if not pickup:
+            return ("NEED_INFO: chưa có điểm đón. Hỏi khách đang ở khu vực nào rồi gợi ý 1 điểm đón trong danh sách, "
+                    "sau đó gọi lại hold_seats.")
+        if not kb.pickup_known(pickup):
+            log.warning("Chặn điểm đón không có trong danh sách: %r (%s)", pickup, conv_key)
+            return (f"NEED_PICKUP: điểm đón \"{pickup}\" KHÔNG có trong danh sách điểm đón của nhà xe. Tra lại tài liệu "
+                    "điểm đón (query_knowledge_base TICKET_BOOKING), chọn đúng TÊN một điểm trong danh sách gần khách "
+                    "nhất rồi gọi lại hold_seats (Nha Trang thì ghi 'Trung chuyển Nha Trang: <địa chỉ>'). "
+                    "TUYỆT ĐỐI không tự đặt tên điểm đón.")
         # giường đã giữ ở lượt trước (lúc 1 giường bị người khác đặt mất) => không giữ lại
         pkey = f"partial_hold:{conv_key}"
         try:

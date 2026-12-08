@@ -1792,3 +1792,17 @@ def test_customer_image_saved_and_admin_only(monkeypatch, tmp_path):
     r = c.get(f"/admin/customer-image/{name}", headers={"X-Admin-Token": "t"})
     assert r.status_code == 200 and r.content == b"\x89PNGfake"
     assert c.get("/admin/customer-image/..%2F.env", headers={"X-Admin-Token": "t"}).status_code == 404
+
+
+def test_pickup_must_be_in_list():
+    from app import kb
+    for ok in ("VP Q1", "Cây xăng PVOIL số 6", "Ngã tư Thủ Đức", "264 Mai Chí Thọ", "Trung chuyển Nha Trang: 12 Trần Phú"):
+        assert kb.pickup_known(ok), ok
+    for bad in ("Văn phòng Thủ Đức", "Nhà khách 12 Võ Văn Ngân", ""):
+        assert not kb.pickup_known(bad), bad
+
+
+def test_hold_rejects_unknown_pickup(store):
+    agent = Agent(store, FakeClient([]))
+    out = agent._hold_seats("zalo:P1", "zalo", dict(HOLD_ARGS, pickup_point="Văn phòng Thủ Đức"))
+    assert out.startswith("NEED_PICKUP")
