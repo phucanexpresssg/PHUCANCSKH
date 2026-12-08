@@ -36,4 +36,11 @@ if __name__ == "__main__":
         import os
         if os.name == "nt":
             os.startfile(out)  # mở ảnh để so với Vexere
+    if not seats:
+        print("\n--- CHẨN ĐOÁN (gửi phần này + ảnh data\\vexere_chan_doan.png cho người cài bot, nhớ che tên/SĐT trên ảnh) ---")
+        try:
+            for k, v in vexere.diagnose(route, date, hour).items():
+                print(f"{k}: {v}")
+        except Exception as e:
+            print("Không chẩn đoán được:", e)
     vexere.shutdown()

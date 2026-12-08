@@ -1978,3 +1978,8 @@ def test_midway_segment_maps_to_main_route():
     assert vexere.fix_route("Sài Gòn - Cam Ranh (VIP)", "22:15") == "Sài Gòn - Nha Trang (VIP)"
     k = known_info(["sài gòn cam ranh xe vip tối mai còn phòng ko"])
     assert 'TUYẾN CHÍNH "Sài Gòn - Nha Trang (VIP)"' in k and "khu vực đón: cam ranh" not in k
+
+
+def test_midway_same_listed_price():
+    from app.prompt import SYSTEM_PROMPT
+    assert "CÙNG 1 GIÁ" in SYSTEM_PROMPT and "giá niêm yết" in kb.query("TICKET_BOOKING", "sài gòn đi cam ranh giá bao nhiêu")

@@ -1274,7 +1274,7 @@ def known_info(texts: list[str]) -> str:
         if main:
             if midway:
                 parts.append(f"chặng khách đi thuộc TUYẾN CHÍNH \"{main}\" (trên hệ thống chỉ có tuyến chính: dùng đúng tên "
-                             "này khi gọi check_seats/hold_seats/check_trips_on_date)")
+                             "này khi gọi check_seats/hold_seats/check_trips_on_date; GIÁ NIÊM YẾT như tuyến chính, đi đâu cũng 1 giá)")
             break
     else:
         main = ""

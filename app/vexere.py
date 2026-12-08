@@ -245,6 +245,31 @@ class _Worker:
         self.cache[key] = (time.time(), out)
         return out
 
+    def diag(self, route: str, date: str, hour: str, timeout: float = 90) -> dict:
+        return self._call("diag", (route, date, hour), timeout)
+
+    @staticmethod
+    def _diag(ctx, route: str, date: str, hour: str) -> dict:
+        """Mở chuyến và kể lại bot nhìn thấy gì (để so tuyến thường với VIP). Che số, không lấy tên khách."""
+        page, ok = _Worker._open_trip(ctx, route, date, hour)
+        info = page.evaluate("""() => {
+          const q = s => document.querySelectorAll(s).length;
+          const li = document.querySelector('.vbooking-sheet li.seat, li.seat, [class*=seat]');
+          return {url: location.href, bold: [...document.querySelectorAll('.text-bold')].map(e => e.textContent.trim()).slice(0, 12),
+                  sheet: q('.vbooking-sheet'), coach: q('ul.vbooking-coach'), li_seat: q('li.seat'),
+                  seat_code: q('.seat-code'), any_seat: q('[class*=seat]'),
+                  sample_class: li ? li.className : '', sample_html: li ? li.outerHTML.slice(0, 600) : ''};
+        }""") or {}
+        data = page.evaluate(_READ_JS) or {}
+        info["ok"] = ok
+        info["read"] = summarize(route, date, hour, data).split("\n")[0]
+        info["sample_html"] = re.sub(r"\d{5,}", lambda m: "9" * len(m.group()), info.get("sample_html", ""))
+        try:
+            page.screenshot(path=str(config.ROOT / "data" / "vexere_chan_doan.png"), full_page=True)
+        except Exception:
+            pass
+        return info
+
     def note(self, route: str, date: str, hour: str, seat: str, text: str, phone: str, timeout: float = 90) -> str:
         return self._call("note", (route, date, hour, seat, text, phone), timeout)
 
@@ -287,7 +312,7 @@ class _Worker:
                         ctx = p.chromium.launch_persistent_context(
                             str(PROFILE), headless=config._get("VEXERE_HEADLESS", "1") != "0")
                     fn = {"read": self._read, "hold": self._hold, "note": self._note, "lookup": self._lookup,
-                          "move": self._move}[kind]
+                          "move": self._move, "diag": self._diag}[kind]
                     box.put((True, fn(ctx, *args)))
                 except VexereError as e:
                     box.put((False, str(e)))
@@ -1136,6 +1161,14 @@ def shutdown() -> None:
     if _worker.thread and _worker.thread.is_alive():
         _worker.q.put(None)
         _worker.thread.join(timeout=10)
+
+
+def diagnose(route: str, date: str, hour: str) -> dict:
+    """Bot nhìn thấy gì khi mở chuyến (chỉ xem)."""
+    route = fix_route(route, hour)
+    out = _worker.diag(route, normalize_date(date), normalize_hour(hour))
+    out["route"], out["route_id"] = route, ROUTES.get(route, "")
+    return out
 
 
 def check_seats(route: str, date: str, hour: str) -> tuple[str, list]:
