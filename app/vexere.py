@@ -263,7 +263,11 @@ class _Worker:
         data = page.evaluate(_READ_JS) or {}
         info["ok"] = ok
         info["read"] = summarize(route, date, hour, data).split("\n")[0]
-        info["sample_html"] = re.sub(r"\d{5,}", lambda m: "9" * len(m.group()), info.get("sample_html", ""))
+        # chỉ giữ cấu trúc ô giường: bỏ chữ (tên khách...) trừ mã giường, bỏ title/alt, che số
+        html = re.sub(r'\s(title|alt|data-name|data-phone)="[^"]*"', "", info.get("sample_html", ""))
+        html = re.sub(r">([^<]+)<", lambda m: ">" + (m.group(1) if SEAT_RE.fullmatch(m.group(1).strip()) or
+                                                     not m.group(1).strip() else "…") + "<", html)
+        info["sample_html"] = re.sub(r"\d{5,}", lambda m: "9" * len(m.group()), html)
         try:
             page.screenshot(path=str(config.ROOT / "data" / "vexere_chan_doan.png"), full_page=True)
         except Exception:
