@@ -563,20 +563,40 @@ def admin_send_payment(conv_key: str, req: PaymentRequest, x_admin_token: str | 
 
 class PayLaterRequest(BaseModel):
     method: str = "văn phòng"
+    ok: bool = True
+    amount: int = 0
 
 
 @app.post("/admin/pay-later/{conv_key}")
 def admin_pay_later(conv_key: str, req: PayLaterRequest, x_admin_token: str | None = Header(default=None)):
-    """Nhân viên đồng ý cho khách trả tại văn phòng / khi lên xe => nhắn khách."""
+    """Khách xin trả tại văn phòng / khi lên xe. Nhân viên Đồng ý => nhắn "Dạ vâng ạ".
+    Không đồng ý => nhắn khéo mời chuyển khoản + gửi ảnh tài khoản và số tiền."""
     _check_admin(x_admin_token)
-    method = req.method
-    text = ("Dạ vâng ạ, nhân viên đã xác nhận. Anh/chị thanh toán "
-            + ("khi lên xe" if method == "lên xe" else "tại văn phòng") + " giúp em nha. Em cảm ơn anh/chị ạ.")
     senders = _send_to(conv_key)
     if not senders:
         raise HTTPException(400, "chỉ gửi được cho khách Facebook (fb:...) hoặc Zalo (zalo:...)")
-    senders[1](text)
-    get_agent().note_sent(conv_key, text)
+    send_img, send_txt = senders
+    where = "khi lên xe" if req.method == "lên xe" else "tại văn phòng"
+    if req.ok:
+        text = f"Dạ vâng ạ. Anh/chị thanh toán {where} giúp em nha."
+        send_txt(text)
+        get_agent().note_sent(conv_key, text)
+        return {"ok": True, "text": text}
+    if req.amount <= 0:
+        raise HTTPException(400, "nhập số tiền khách cần chuyển")
+    img = payment.image_path()
+    if not img:
+        raise HTTPException(500, "thiếu file static/thong_tin_chuyen_khoan.jpg")
+    text = ("Dạ ngày này bên em khách đông nên chưa hỗ trợ giữ vé thanh toán sau được ạ. "
+            "Anh/chị chuyển khoản giúp em để em giữ chắc giường cho mình nha, em gửi thông tin bên dưới ạ.")
+    send_txt(text)
+    try:
+        send_img(img)
+    except Exception:
+        log.exception("Không gửi được ảnh tài khoản cho %s", conv_key)
+    pay = payment.build_message(req.amount)
+    send_txt(pay)
+    get_agent().note_sent(conv_key, text + "\n" + pay)
     return {"ok": True, "text": text}
 
 

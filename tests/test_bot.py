@@ -1570,7 +1570,15 @@ def test_pay_at_office_goes_to_staff(store, monkeypatch):
     monkeypatch.setattr(main, "_send_to", lambda k: (lambda u: None, lambda t: sent.append(t)))
     monkeypatch.setattr(main.config, "ADMIN_TOKEN", "t")
     r = TestClient(main.app).post("/admin/pay-later/zalo:C1", json={"method": "lên xe"}, headers={"X-Admin-Token": "t"})
-    assert r.status_code == 200 and "khi lên xe" in sent[0] and "nhân viên đã xác nhận" in sent[0]
+    assert r.status_code == 200 and sent[0] == "Dạ vâng ạ. Anh/chị thanh toán khi lên xe giúp em nha."
+    imgs = []
+    monkeypatch.setattr(main, "_send_to", lambda k: (lambda u: imgs.append(u), lambda t: sent.append(t)))
+    monkeypatch.setattr(main.payment, "image_path", lambda: "acc.jpg")
+    r = TestClient(main.app).post("/admin/pay-later/zalo:C2", json={"method": "văn phòng", "ok": False, "amount": 330000},
+                                  headers={"X-Admin-Token": "t"})
+    assert r.status_code == 200 and "khách đông" in sent[1] and imgs == ["acc.jpg"] and "330.000" in sent[2]
+    r = TestClient(main.app).post("/admin/pay-later/zalo:C2", json={"ok": False, "amount": 0}, headers={"X-Admin-Token": "t"})
+    assert r.status_code == 400
 
 
 def test_submit_redirected_to_hold_when_auto_booking_on(store, monkeypatch):

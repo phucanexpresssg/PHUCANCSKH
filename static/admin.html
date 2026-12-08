@@ -282,7 +282,8 @@
         </div>
         <label class="check"><input type="checkbox" class="f-nochange"><span>Vé không đổi/hủy</span></label>
         <div class="row-btns">
-          <button class="btn-ok a-later" hidden>✅ Đồng ý cho trả sau</button>
+          <button class="btn-ok a-later" hidden>✅ Đồng ý</button>
+          <button class="btn-danger a-refuse" hidden>✋ Không đồng ý</button>
           <button class="btn-primary a-pay">① Gửi thông tin thanh toán</button>
           <button class="btn-ok a-paid">② Xác nhận đã thanh toán</button>
         </div>
@@ -518,19 +519,29 @@ Quy tắc bắt buộc:
     };
 
     if (!manual && h && h.reason_code === "PAY_AT_OFFICE") {
-      const later = $(".a-later", card); later.hidden = false;
+      const later = $(".a-later", card), refuse = $(".a-refuse", card);
       const method = (h.details && h.details.pay_method) || "văn phòng";
-      later.textContent = "✅ Đồng ý cho trả " + (method === "lên xe" ? "khi lên xe" : "tại văn phòng");
+      const where = method === "lên xe" ? "khi lên xe" : "tại văn phòng";
+      later.hidden = refuse.hidden = false;
+      $(".a-pay", card).hidden = true;  // không đồng ý = gửi thông tin thanh toán luôn
+      later.textContent = "✅ Đồng ý trả " + where;
       card.querySelector(".pay-sec").open = true;
-      later.onclick = async () => {
-        if (!confirm(`Nhắn khách: đồng ý cho thanh toán ${method === "lên xe" ? "khi lên xe" : "tại văn phòng"}?`)) return;
+      const decide = async (ok) => {
+        const amount = parseInt($(".f-amount", card).value, 10) || 0;
+        if (!ok && amount <= 0) return setMsg(card, "Nhập số tiền khách cần chuyển.", false);
+        const ask = ok ? `Nhắn khách: "Dạ vâng ạ. Anh/chị thanh toán ${where} giúp em nha."?`
+                       : `Không đồng ý: nhắn khéo mời khách chuyển khoản và gửi ảnh tài khoản, số tiền ${amount.toLocaleString("vi-VN")}đ?`;
+        if (!confirm(ask)) return;
         busy(true);
         try {
-          await api("POST", "/admin/pay-later/" + encodeURIComponent(key()), { method });
-          setMsg(card, "Đã nhắn khách: nhân viên đồng ý cho trả sau.", true); card.dataset.dirty = "1";
+          await api("POST", "/admin/pay-later/" + encodeURIComponent(key()), { method, ok, amount });
+          setMsg(card, ok ? "Đã nhắn khách: Dạ vâng ạ." : "Đã nhắn khéo và gửi thông tin chuyển khoản cho khách.", true);
+          card.dataset.dirty = "1";
         } catch (e) { if (e.message !== "401") setMsg(card, "Không gửi được: " + e.message, false); }
         busy(false);
       };
+      later.onclick = () => decide(true);
+      refuse.onclick = () => decide(false);
     }
 
     $(".a-paid", card).onclick = async () => {
