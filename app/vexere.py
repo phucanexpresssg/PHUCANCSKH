@@ -28,27 +28,54 @@ for _item in (config._get("VEXERE_ROUTES") or DEFAULT_ROUTES).split(";"):
         ROUTES[_name.strip()] = _rid.strip()
 
 # Đọc sơ đồ ghế đang hiển thị: vị trí "tầng_hàng_cột", mã ghế, trống hay không
-_READ_JS = """() => {
-  const sheet = document.querySelector('.vbooking-sheet');
-  if (!sheet) return null;
-  const seats = [];
-  for (const li of sheet.querySelectorAll('ul.vbooking-coach li.seat')) {
-    let code = (li.querySelector('.seat-code')?.textContent || '').trim();
-    if (!code) {  // xe VIP: mã phòng có thể không nằm trong .seat-code
-      const m = (li.innerText || li.getAttribute('title') || '').match(/VIP\\s?\\d{1,2}|\\b[A-D]\\d{1,2}\\b/i);
-      if (m) code = m[0].replace(/\\s/g, '').toUpperCase();
-    }
-    const pos = li.getAttribute('data-position') || '';
-    if (!code || !pos) continue;
-    // ô đã giữ ghi "B: <tài khoản>" (bấm B xong là có, kể cả khi lớp CSS chưa đổi)
-    const free = li.classList.contains('empty-ticket') && !li.querySelector('.booking, .paid, .lock-seat')
-      && !/(^|\\s)B:\\s*\\S/.test(li.innerText || '');
-    seats.push({code, pos, free});
-  }
+_READ_JS = r"""() => {
+  const loggedIn = !!document.querySelector('#bms-header');
   const head = [...document.querySelectorAll('.text-bold')].map(e => e.textContent.trim());
   const prices = [...document.querySelectorAll('.guide-seat-group-bks span')].map(e => e.textContent.trim());
-  return {seats, head, prices, loggedIn: !!document.querySelector('#bms-header')};
+  const sheet = document.querySelector('.vbooking-sheet');
+  if (!sheet) return {seats: [], head, prices, loggedIn};
+  let cells = [...sheet.querySelectorAll('ul.vbooking-coach li.seat')];
+  if (!cells.length) cells = [...sheet.querySelectorAll('li.seat, [data-position]')];  // xe VIP xếp khác
+  const hasEmpty = cells.some(c => c.classList.contains('empty-ticket'));
+  const seats = [], seen = new Set();
+  for (const li of cells) {
+    const text = li.innerText || '';
+    let code = (li.querySelector('.seat-code')?.textContent || '').trim();
+    if (!code) {  // mã phòng VIP có thể không nằm trong .seat-code: lấy dòng đầu của ô
+      const m = text.trim().match(/^(VIP\s?\d{1,2}|[A-D]\d{1,2})\b/i) || text.match(/VIP\s?\d{1,2}/i);
+      if (m) code = m[1] || m[0];
+    }
+    code = code.replace(/\s/g, '').toUpperCase();
+    if (!/^(VIP\d{1,2}|[A-D]\d{1,2})$/.test(code) || seen.has(code)) continue;
+    seen.add(code);
+    // ô đã giữ ghi "B: <tài khoản>" (bấm B xong là có, kể cả khi lớp CSS chưa đổi)
+    const rest = text.replace(/^\s*\S+/, '');
+    const free = (hasEmpty ? li.classList.contains('empty-ticket') && !li.querySelector('.booking, .paid, .lock-seat')
+                           : !/\d{4}/.test(rest)) && !/(^|\s)B:\s*\S/.test(text);
+    const r = li.getBoundingClientRect();
+    seats.push({code, pos: li.getAttribute('data-position') || '', free, x: Math.round(r.left), y: Math.round(r.top), el: li});
+  }
+  if (seats.some(s => !/^\d+_\d+_\d+$/.test(s.pos))) {
+    // không có vị trí tầng_hàng_cột => tự xếp theo chỗ nằm trên màn hình; VIP1-10 tầng 1, VIP11+ tầng 2
+    const floorOf = s => { const m = s.code.match(/^VIP(\d+)/); return m ? (+m[1] > 10 ? 2 : 1) : 1; };
+    for (const f of [1, 2]) {
+      const g = seats.filter(s => floorOf(s) === f);
+      // gom toạ độ lệch nhau vài px vào cùng 1 hàng/cột
+      const band = vals => { const u = [...new Set(vals)].sort((a, b) => a - b), out = [];
+        for (const v of u) if (!out.length || v - out[out.length - 1] > 20) out.push(v); return out; };
+      const idx = (bands, v) => { let k = 0; bands.forEach((b, i) => { if (v >= b - 20) k = i; }); return k + 1; };
+      const ys = band(g.map(s => s.y)), xs = band(g.map(s => s.x));
+      for (const s of g) s.pos = `${f}_${idx(ys, s.y)}_${idx(xs, s.x)}`;
+    }
+  }
+  for (const s of seats) { s.el.setAttribute('data-bot-pos', s.pos); delete s.el; delete s.x; delete s.y; }
+  return {seats, head, prices, loggedIn};
 }"""
+
+
+def _seat_sel(pos: str) -> str:
+    """Ô giường theo vị trí: vị trí thật của Vexere, hoặc vị trí bot tự gán (xe VIP không có data-position)."""
+    return f'.vbooking-sheet li.seat[data-position="{pos}"], [data-bot-pos="{pos}"]'
 
 
 class VexereError(Exception):
@@ -142,6 +169,17 @@ def main_route(text: str, vip: bool | None = None) -> tuple[str, bool]:
         route += " (VIP)"
     midway = any(x[2] not in _MAIN_ENDS for x in (south[0], north[0]))
     return route, midway
+
+
+def fix_hour(route: str, hour: str) -> str:
+    """Vũng Tàu → Nha Trang xuất bến 20h10–20h30 nhưng trên hệ thống là chuyến 20:30."""
+    try:
+        h = normalize_hour(hour)
+    except VexereError:
+        return hour
+    if route.startswith("Vũng Tàu - Nha Trang") and "20:00" <= h < "20:30":
+        return "20:30"
+    return h
 
 
 def fix_route(route: str, hour: str) -> str:
@@ -342,7 +380,8 @@ class _Worker:
         page.goto("about:blank")
         page.goto(trip_url(ROUTES[route], date, hour), wait_until="domcontentloaded", timeout=30000)
         try:
-            page.wait_for_selector(".vbooking-sheet ul.vbooking-coach li.seat", timeout=20000)
+            page.wait_for_selector(".vbooking-sheet li.seat, .vbooking-sheet [data-position], .vbooking-sheet .seat-code",
+                                   timeout=20000)
             page.wait_for_timeout(1500)  # chờ sơ đồ vẽ xong
             return page, True
         except Exception:
@@ -394,7 +433,7 @@ class _Worker:
         if ok and not data.get("seats"):  # có sơ đồ nhưng không đọc được mã giường (giao diện khác, vd xe VIP)
             _dump_page(page, "khong_doc_duoc_so_do_" + ("vip" if "VIP" in route else "thuong"))
         text = summarize(route, date, hour, data)
-        return text, (data.get("seats") or []) if ok and text.startswith("OK") else []
+        return text, (data.get("seats") or []) if text.startswith("OK") else []
 
     def _hold(self, ctx, route: str, date: str, hour: str, seat: str, info: dict) -> str:
         """Bọc _hold_steps: lỗi thì ghi rõ đang ở BƯỚC nào + chụp màn hình data/vexere_loi_giu_cho.png để sửa."""
@@ -434,7 +473,7 @@ class _Worker:
             raise VexereError(f"SEAT_TAKEN: giường {seat} vừa có người đặt.")
         # 1) bấm B giữ chỗ
         self._step = "bấm B giữ chỗ"
-        li = page.locator(f'.vbooking-sheet li.seat[data-position="{pos}"]')
+        li = page.locator(_seat_sel(pos)).first
         li.hover()
         li.locator('button[data-type="book"]').click(force=True)
         self._finish_book_popup(page, seat, info)
@@ -594,7 +633,7 @@ class _Worker:
             picked = popup.locator("#seat-no").inner_text(timeout=5000).replace("\n", " ")
             if seat.upper() not in picked.upper().replace(",", " ").split():
                 raise VexereError(f"Hộp vé mở nhầm giường ({picked}), cần {seat}.")
-            li = page.locator(f'.vbooking-sheet li.seat[data-position="{pos}"]')
+            li = page.locator(_seat_sel(pos)).first
             got = re.sub(r"\D", "", popup.locator('input[name="PhoneNumbers"]').first.input_value())
             note = popup.locator('textarea[name="Note"]').first.input_value()
             try:
@@ -630,7 +669,7 @@ class _Worker:
     def _open_u(self, page, pos: str):
         """Bấm nút U của đúng ô giường, chờ hộp vé hiện. Vexere có khi hiện U trong ô, có khi hiện thanh nổi
         "U M X" khi rê chuột => thử lần lượt: U trong ô (bấm thật) -> U nổi gần ô nhất -> bấm bằng JS."""
-        li = page.locator(f'.vbooking-sheet li.seat[data-position="{pos}"]')
+        li = page.locator(_seat_sel(pos)).first
         li.scroll_into_view_if_needed(timeout=5000)
         popup = page.locator("#update-popup")
 
@@ -655,7 +694,7 @@ class _Worker:
         li.hover()
         page.wait_for_timeout(400)
         pt = page.evaluate("""(pos) => {
-          const li = document.querySelector(`.vbooking-sheet li.seat[data-position="${pos}"]`);
+          const li = (document.querySelector(`.vbooking-sheet li.seat[data-position="${pos}"]`) || document.querySelector(`[data-bot-pos="${pos}"]`));
           if (!li) return null;
           const r = li.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
           let best = null, bd = 1e9;
@@ -721,7 +760,7 @@ class _Worker:
 
     def _click_seat_button(self, page, pos: str, dtype: str) -> None:
         """Bấm nút M/U... của đúng ô giường: nút trong ô, hoặc thanh nổi gần ô nhất (không thuộc ô khác)."""
-        li = page.locator(f'.vbooking-sheet li.seat[data-position="{pos}"]')
+        li = page.locator(_seat_sel(pos)).first
         li.scroll_into_view_if_needed(timeout=5000)
         li.hover()
         page.wait_for_timeout(400)
@@ -733,7 +772,7 @@ class _Worker:
         except Exception:
             pass
         pt = page.evaluate("""([pos, dtype]) => {
-          const li = document.querySelector(`.vbooking-sheet li.seat[data-position="${pos}"]`);
+          const li = (document.querySelector(`.vbooking-sheet li.seat[data-position="${pos}"]`) || document.querySelector(`[data-bot-pos="${pos}"]`));
           if (!li) return null;
           const r = li.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
           let best = null, bd = 1e9;
@@ -870,7 +909,7 @@ class _Worker:
             npos, free = self._seat_pos(page, new["seat"])
             if not free:
                 raise VexereError(f"SEAT_TAKEN: giường {new['seat']} chuyến mới đã có người.")
-            page.locator(f'.vbooking-sheet li.seat[data-position="{npos}"]').click(timeout=5000)
+            page.locator(_seat_sel(npos)).first.click(timeout=5000)
             page.wait_for_timeout(1200)
             self._step = "xác nhận di chuyển"
             self._confirm_move_dialog(page)
@@ -907,7 +946,7 @@ class _Worker:
             raise VexereError(f"Không thấy giường {seat} chuyến {hour} ngày {date}.")
         if match[0]["free"]:
             raise VexereError(f"Giường {seat} đang TRỐNG trên Vexere (chưa có vé để ghi chú).")
-        li = page.locator(f'.vbooking-sheet li.seat[data-position="{match[0]["pos"]}"]')
+        li = page.locator(_seat_sel(match[0]["pos"])).first
         li.hover()
         li.locator('button[data-type="update"]').first.click(force=True)
         popup = page.locator("#update-popup")
@@ -958,6 +997,7 @@ def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, ph
     if not auto_hold_enabled():
         return [], ["chưa bật tự giữ chỗ (VEXERE_AUTO_HOLD)"]
     route = fix_route(route, hour)
+    hour = fix_hour(route, hour)
     if route not in ROUTES:
         return [], [f"chưa khai mã tuyến {route}"]
     phone = re.sub(r"\D", "", phone or "")
@@ -1180,6 +1220,7 @@ def check_seats(route: str, date: str, hour: str) -> tuple[str, list]:
     if not enabled():
         return "NOT_FOUND: chưa bật tra giường Vexere, nói khách điều hành sẽ kiểm tra chỗ.", []
     route = fix_route(route, hour)
+    hour = fix_hour(route, hour)
     if route not in ROUTES:
         return f"NOT_FOUND: chưa khai mã tuyến '{route}' trên Vexere. Các tuyến tra được: {', '.join(ROUTES)}.", []
     try:

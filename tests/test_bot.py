@@ -1983,3 +1983,13 @@ def test_midway_segment_maps_to_main_route():
 def test_midway_same_listed_price():
     from app.prompt import SYSTEM_PROMPT
     assert "CÙNG 1 GIÁ" in SYSTEM_PROMPT and "giá niêm yết" in kb.query("TICKET_BOOKING", "sài gòn đi cam ranh giá bao nhiêu")
+
+
+def test_vip_layout_hour_fixes():
+    from app import vexere
+    assert vexere.fix_hour("Vũng Tàu - Nha Trang (VIP)", "20h10") == "20:30"
+    assert vexere.fix_hour("Nha Trang - Vũng Tàu (VIP)", "21:00") == "21:00"
+    seats = [{"code": "VIP1", "pos": "1_1_1", "free": True}]
+    # tiêu đề chuyến VIP trên Vexere: "21:30 (18:30)"
+    assert vexere.summarize("Nha Trang - Sài Gòn (VIP)", "09/12/2026", "21:30",
+                            {"seats": seats, "head": ["21:30 (18:30)"]}).startswith("OK")
