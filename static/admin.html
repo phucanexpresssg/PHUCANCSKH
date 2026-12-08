@@ -282,6 +282,7 @@
         </div>
         <label class="check"><input type="checkbox" class="f-nochange"><span>Vé không đổi/hủy</span></label>
         <div class="row-btns">
+          <button class="btn-ok a-later" hidden>✅ Đồng ý cho trả sau</button>
           <button class="btn-primary a-pay">① Gửi thông tin thanh toán</button>
           <button class="btn-ok a-paid">② Xác nhận đã thanh toán</button>
         </div>
@@ -315,7 +316,7 @@
     LAST_MINUTE: "Sát giờ chạy", BOOKING_REQUEST: "Đặt vé", API_ERROR: "Lỗi hệ thống",
     CUSTOMER_REQUEST: "Khách cần hỗ trợ", OUT_OF_SCOPE: "Ngoài phạm vi", INVOICE_REQUEST: "Xuất hóa đơn",
     INVOICE_FOLLOWUP: "Lấy hóa đơn", BOT_PROMISED: "Bot hứa báo nhân viên", PAYMENT_PROOF: "Ảnh chuyển khoản",
-    TET_CALLBACK: "Khách đặt vé Tết", SEAT_HOLD: "Bot đã giữ chỗ", PAY_AT_OFFICE: "Khách quen trả tại VP", SYSTEM_ALERT: "Cảnh báo hệ thống",
+    TET_CALLBACK: "Khách đặt vé Tết", SEAT_HOLD: "Bot đã giữ chỗ", PAY_AT_OFFICE: "Khách xin trả tại VP / lên xe", SYSTEM_ALERT: "Cảnh báo hệ thống",
   };
   const GROUPS = [
     { key: "booking", label: "Vé xe", icon: "🎫", codes: ["BOOKING_REQUEST", "GROUP_BOOKING", "LAST_MINUTE", "SEAT_HOLD", "PAY_AT_OFFICE"] },
@@ -334,7 +335,7 @@
     ["rooms", "Số phòng/giường"], ["adults", "Người lớn"], ["children", "Trẻ em"],
     ["pickup_point", "Điểm đón"], ["dropoff_point", "Điểm trả"], ["estimated_price", "💰 Giá vé"],
     ["is_tet_deposit", "Cọc Tết"], ["invoice_needed", "Xuất hóa đơn"], ["notes", "Ghi chú"],
-    ["vexere_hold", "🎫 Giữ chỗ Vexere"],
+    ["vexere_hold", "🎫 Giữ chỗ Vexere"], ["pay_method", "💵 Khách xin trả"], ["customer_history", "📊 Lịch sử khách"],
   ];
   const RECEIPT_LABELS = [
     ["account_check_text", "Tài khoản nhận"],
@@ -515,6 +516,22 @@ Quy tắc bắt buộc:
       } catch (e) { if (e.message !== "401") setMsg(card, "Không gửi được: " + e.message, false); }
       busy(false);
     };
+
+    if (h.reason_code === "PAY_AT_OFFICE" && !manual) {
+      const later = $(".a-later", card); later.hidden = false;
+      const method = (h.details && h.details.pay_method) || "văn phòng";
+      later.textContent = "✅ Đồng ý cho trả " + (method === "lên xe" ? "khi lên xe" : "tại văn phòng");
+      card.querySelector(".pay-sec").open = true;
+      later.onclick = async () => {
+        if (!confirm(`Nhắn khách: đồng ý cho thanh toán ${method === "lên xe" ? "khi lên xe" : "tại văn phòng"}?`)) return;
+        busy(true);
+        try {
+          await api("POST", "/admin/pay-later/" + encodeURIComponent(key()), { method });
+          setMsg(card, "Đã nhắn khách: nhân viên đồng ý cho trả sau.", true); card.dataset.dirty = "1";
+        } catch (e) { if (e.message !== "401") setMsg(card, "Không gửi được: " + e.message, false); }
+        busy(false);
+      };
+    }
 
     $(".a-paid", card).onclick = async () => {
       const tickets = parseInt($(".f-tickets", card).value, 10) || 1;

@@ -561,6 +561,25 @@ def admin_send_payment(conv_key: str, req: PaymentRequest, x_admin_token: str | 
     return {"ok": True, "conv_key": conv_key, "amount": req.amount}
 
 
+class PayLaterRequest(BaseModel):
+    method: str = "văn phòng"
+
+
+@app.post("/admin/pay-later/{conv_key}")
+def admin_pay_later(conv_key: str, req: PayLaterRequest, x_admin_token: str | None = Header(default=None)):
+    """Nhân viên đồng ý cho khách trả tại văn phòng / khi lên xe => nhắn khách."""
+    _check_admin(x_admin_token)
+    method = req.method
+    text = ("Dạ vâng ạ, nhân viên đã xác nhận. Anh/chị thanh toán "
+            + ("khi lên xe" if method == "lên xe" else "tại văn phòng") + " giúp em nha. Em cảm ơn anh/chị ạ.")
+    senders = _send_to(conv_key)
+    if not senders:
+        raise HTTPException(400, "chỉ gửi được cho khách Facebook (fb:...) hoặc Zalo (zalo:...)")
+    senders[1](text)
+    get_agent().note_sent(conv_key, text)
+    return {"ok": True, "text": text}
+
+
 class HistoryRequest(BaseModel):
     trips: int
     cancels: int = 0

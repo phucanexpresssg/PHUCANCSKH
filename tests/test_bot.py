@@ -1543,25 +1543,34 @@ def test_customer_verdicts():
     assert ch.verdict({"trips": 3, "cancels": 5}) == "MANY_CANCELS"
 
 
-def test_pay_at_office_trusted_vs_not(store, monkeypatch):
+def test_pay_at_office_goes_to_staff(store, monkeypatch):
     from app import customer_history as ch, vexere, booking_flow
+    from fastapi.testclient import TestClient
     agent, _, _ = _booked(store, monkeypatch, "zalo:C1")
     monkeypatch.setattr(vexere, "customer_lookup", lambda p: {"trips": 5, "cancels": 0, "upcoming": 0, "source": "Vexere"})
-    out = agent._check_customer("zalo:C1", "zalo", "0901234567")
-    assert out.startswith("TRUSTED") and "Dạ vâng ạ" in out
+    out = agent._check_customer("zalo:C1", "zalo", "0901234567", "lên xe")
+    assert out.startswith("SENT_TO_STAFF") and "báo nhân viên xác nhận" in out
     card = store.list_handoffs()[0]
     assert card["reason_code"] == "PAY_AT_OFFICE" and "GIÁ VÉ 660.000đ" in card["summary"]
+    assert "khi lên xe" in card["summary"] and "khách quen" in card["summary"]
     assert not store.is_paused("zalo:C1") and booking_flow.due(store) == []  # không tự gửi CK nữa
     assert booking_flow.claim_payment(store, "zalo:C1") is None
 
     monkeypatch.setattr(vexere, "customer_lookup", lambda p: {"trips": 1, "cancels": 3, "upcoming": 0, "source": "Vexere"})
-    out = agent._check_customer("zalo:C2", "zalo", "0907654321")
-    assert out.startswith("MANY_CANCELS") and "khách đông" in out and "KHÔNG nói lý do" in out
-    monkeypatch.setattr(vexere, "customer_lookup", lambda p: None)
-    assert agent._check_customer("zalo:C3", "zalo", "0911111111").startswith("NEW")
-    ch.set_manual(store, "0911111111", 4, 0)  # nhân viên ghi tay => ưu tiên
-    assert agent._check_customer("zalo:C3", "zalo", "0911111111").startswith("TRUSTED")
+    agent._check_customer("zalo:C2", "zalo", "0907654321", "văn phòng")
+    c2 = [h for h in store.list_handoffs() if h["conv_key"] == "zalo:C2"][0]
+    assert "hủy nhiều" in c2["summary"] and "tại văn phòng" in c2["summary"]
+    ch.set_manual(store, "0911111111", 4, 0)
+    agent._check_customer("zalo:C3", "zalo", "0911111111", "văn phòng")
+    assert "khách quen" in [h for h in store.list_handoffs() if h["conv_key"] == "zalo:C3"][0]["summary"]
     assert agent._check_customer("zalo:C4", "zalo", "123").startswith("NEED_PHONE")
+
+    from app import main
+    sent = []
+    monkeypatch.setattr(main, "_send_to", lambda k: (lambda u: None, lambda t: sent.append(t)))
+    monkeypatch.setattr(main.config, "ADMIN_TOKEN", "t")
+    r = TestClient(main.app).post("/admin/pay-later/zalo:C1", json={"method": "lên xe"}, headers={"X-Admin-Token": "t"})
+    assert r.status_code == 200 and "khi lên xe" in sent[0] and "nhân viên đã xác nhận" in sent[0]
 
 
 def test_submit_redirected_to_hold_when_auto_booking_on(store, monkeypatch):
