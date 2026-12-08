@@ -1186,6 +1186,8 @@ def check_seats(route: str, date: str, hour: str) -> tuple[str, list]:
             t2, s2 = _worker.ask(other, normalize_date(date), normalize_hour(hour))
             if s2:
                 return t2, s2
+        if not seats:
+            _auto_diag(route, date, hour, text)
         return text, seats
     except VexereError as e:
         log.warning("Không tra được Vexere: %s", e)
@@ -1195,6 +1197,33 @@ def check_seats(route: str, date: str, hour: str) -> tuple[str, list]:
 
 
 _last_alert = 0.0
+_last_diag: dict[str, float] = {}
+
+
+def _auto_diag(route: str, date: str, hour: str, text: str) -> None:
+    """Không lấy được sơ đồ => tự chẩn đoán, ghi data/vexere_chan_doan.txt và báo lên trang điều hành
+    (mỗi tuyến tối đa 1 lần/30 phút) để người cài bot biết trang khác ở đâu mà sửa."""
+    if time.time() - _last_diag.get(route, 0) < 1800:
+        return
+    _last_diag[route] = time.time()
+    try:
+        d = diagnose(route, date, hour)
+    except Exception as e:
+        d = {"lỗi chẩn đoán": str(e)[:200]}
+    lines = [f"{k}: {v}" for k, v in d.items()]
+    body = f"Tra {route} {hour} {date}: {text.splitlines()[0][:200]}\n" + "\n".join(lines)
+    try:
+        (config.ROOT / "data" / "vexere_chan_doan.txt").write_text(body, encoding="utf-8")
+    except Exception:
+        pass
+    log.warning("CHẨN ĐOÁN VEXERE\n%s", body)
+    try:
+        from .store import Store
+        Store().add_handoff("he-thong:vexere", "SYSTEM", {
+            "reason_code": "SYSTEM_ALERT", "priority": "NORMAL",
+            "summary": ("🔧 Bot KHÔNG lấy được sơ đồ giường – chụp thẻ này gửi người cài bot để sửa. " + body)[:1500]})
+    except Exception:
+        log.exception("Không ghi được thẻ chẩn đoán")
 
 
 def _alert_login() -> None:
