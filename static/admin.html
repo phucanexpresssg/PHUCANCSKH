@@ -71,6 +71,17 @@
   .stat { white-space: normal; }
   .stat:hover { border-color: var(--brand); }
   .stat.active { outline: 2px solid var(--brand); outline-offset: -1px; }
+  .ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none; }
+  .stat { position: relative; }
+  .stat .si { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+              color: var(--c, var(--slate)); background: color-mix(in srgb, var(--c, var(--slate)) 13%, transparent); }
+  .stat .si .ic { width: 19px; height: 19px; vertical-align: 0; }
+  .side button .ic { margin-right: 6px; opacity: .85; }
+  .tag .ic { width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; }
+  .brief span .ic { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
+  .paylater .ic { width: 22px; height: 22px; vertical-align: -4px; margin-right: 6px; }
+  .section .ic { width: 16px; height: 16px; vertical-align: -3px; }
+  button .ic { vertical-align: -3px; }
   .stat .n { font-size: 24px; font-weight: 750; line-height: 1.1; display: block; font-variant-numeric: tabular-nums; }
   .stat .t { font-size: 12.5px; color: var(--muted); font-weight: 600; }
   .stat::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c, var(--slate)); }
@@ -182,6 +193,7 @@
     main { padding: 16px 16px 60px; }
     .topbar { padding: 10px 16px; } .brand span, .live span { display: none; }
     .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .stat .si { width: 26px; height: 26px; top: 8px; right: 8px; } .stat .si .ic { width: 15px; height: 15px; }
     .stat { padding: 8px 10px; } .stat .n { font-size: 19px; } .stat .t { font-size: 11.5px; line-height: 1.3; display: block; }
     .hide-sm { display: none; } .brand b { font-size: 14px; }
     .req-head, .req-title, .contact { padding-left: 12px; padding-right: 12px; } .summary, .section { margin-left: 12px; margin-right: 12px; }
@@ -211,15 +223,15 @@
     <div class="spacer"></div>
     <div class="live" id="autohold" title="Bot tự đặt vé trên Vexere"><span>…</span></div>
       <div class="live" id="live"><i></i><span id="updated">Đang tải…</span></div>
-    <button class="btn-ghost btn-sm" id="refresh" title="Tải lại">⟳<span class="hide-sm"> Tải lại</span></button>
+    <button class="btn-ghost btn-sm" id="refresh" title="Tải lại"><i data-ic="refresh"></i><span class="hide-sm"> Tải lại</span></button>
     <button class="btn-ghost btn-sm" id="logout">Đăng xuất</button>
   </header>
 
   <div class="layout">
     <nav class="side">
-      <button class="active" data-page="requests">📥 Yêu cầu <span class="badge" id="nav-count"></span></button>
-      <button data-page="invoice">🧾 Gửi hóa đơn</button>
-      <button data-page="manual">✉️ Gửi tay cho khách</button>
+      <button class="active" data-page="requests"><i data-ic="inbox"></i>Yêu cầu <span class="badge" id="nav-count"></span></button>
+      <button data-page="invoice"><i data-ic="receipt"></i>Gửi hóa đơn</button>
+      <button data-page="manual"><i data-ic="send"></i>Gửi tay cho khách</button>
       <div class="sep"></div>
       <div class="hint">Trang tự cập nhật mỗi 30 giây.</div>
     </nav>
@@ -249,7 +261,7 @@
         <div class="panel chat" id="hdchat">
           <div id="hd-log" class="chatlog"></div>
           <div id="hd-drop" class="chatbar">
-            <label class="btn-ghost attach" title="Chọn file">📎<input type="file" id="hd-file" accept=".pdf,image/*" multiple hidden></label>
+            <label class="btn-ghost attach" title="Chọn file"><i data-ic="clip"></i><input type="file" id="hd-file" accept=".pdf,image/*" multiple hidden></label>
             <input type="text" id="hd-input" placeholder="Kéo thả / dán file PDF vào đây, hoặc gõ SĐT khách rồi Enter">
             <button class="btn-primary" id="hd-sendtext">Gửi</button>
           </div>
@@ -284,14 +296,14 @@
     <div class="summary"></div>
 
     <section class="section booking" hidden>
-      <div class="sec-head"><span class="grow b-title">📋 Phiếu đặt vé</span>
+      <div class="sec-head"><span class="grow b-title"><i data-ic="clipboard"></i> Phiếu đặt vé</span>
         <button class="btn-ghost btn-sm a-copy-claude" hidden title="Dán vào Claude in Chrome đang mở trang Vexere">Lệnh cho Claude</button>
         <button class="btn-ghost btn-sm a-copy-booking">Sao chép</button></div>
       <dl class="kv"></dl>
     </section>
 
     <details class="section pay-sec">
-      <summary>💳 Thanh toán &amp; xác nhận vé</summary>
+      <summary><i data-ic="card"></i> Thanh toán &amp; xác nhận vé</summary>
       <div class="sec-body">
         <div class="manual-key" hidden style="margin-bottom:10px"><label class="lbl">Mã khách</label><input type="text" class="f-key" placeholder="zalo:123…"></div>
         <div class="grid">
@@ -301,8 +313,8 @@
         </div>
         <label class="check"><input type="checkbox" class="f-nochange"><span>Vé không đổi/hủy</span></label>
         <div class="row-btns">
-          <button class="btn-ok a-later" hidden>✅ Đồng ý</button>
-          <button class="btn-danger a-refuse" hidden>✋ Không đồng ý</button>
+          <button class="btn-ok a-later" hidden>Đồng ý</button>
+          <button class="btn-danger a-refuse" hidden><i data-ic="x"></i> Không đồng ý</button>
           <button class="btn-primary a-pay">① Gửi thông tin thanh toán</button>
           <button class="btn-ok a-paid">② Xác nhận đã thanh toán</button>
         </div>
@@ -311,7 +323,7 @@
     </details>
 
     <details class="section file-sec">
-      <summary>📎 Gửi file cho khách</summary>
+      <summary><i data-ic="clip"></i> Gửi file cho khách</summary>
       <div class="sec-body">
         <div class="filerow"><input type="file" class="f-file" accept=".pdf,image/*">
           <button class="btn-ghost a-file">Gửi file</button></div>
@@ -339,12 +351,46 @@
     INVOICE_FOLLOWUP: "Lấy hóa đơn", BOT_PROMISED: "Bot hứa báo nhân viên", PAYMENT_PROOF: "Ảnh chuyển khoản",
     TET_CALLBACK: "Khách đặt vé Tết", SEAT_HOLD: "Bot đã giữ chỗ", PAY_AT_OFFICE: "Khách xin trả tại VP / lên xe", SYSTEM_ALERT: "Cảnh báo hệ thống",
   };
+  // bộ icon nét (SVG, cùng một kiểu nét, tự đổi màu theo chữ)
+  const ICONS = {
+    ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 11v2M13 17v2"/>',
+    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+    card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+    alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/>',
+    chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+    inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/>',
+    receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6M16 12H8M13 16H8"/>',
+    send: '<path d="M14.5 21.5 22 2 2.5 9.5l7.5 3.5Z"/><path d="M22 2 10 13"/>',
+    clip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+    clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/>',
+    money: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
+    chart: '<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
+    bus: '<path d="M8 6v6M15 6v6M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>',
+    building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/>',
+    route: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+    seat: '<path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1-1v-1a2 2 0 0 0-4 0v1a1 1 0 0 0 1 1Z"/><path d="M21 21a1 1 0 0 0 1-1v-1a2 2 0 0 0-4 0v1a1 1 0 0 0 1 1Z"/><path d="M5 18h14"/>',
+    pin: '<path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+    ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+    bot: '<path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/>',
+  };
+  function svgIc(name) {
+    const t = document.createElement("template");
+    t.innerHTML = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+    return t.content.firstChild;
+  }
+  function icText(el, name, text) { el.replaceChildren(svgIc(name), document.createTextNode(" " + text)); }
+  function hydrate(root) { root.querySelectorAll("i[data-ic]").forEach(i => i.replaceWith(svgIc(i.dataset.ic))); }
+  hydrate(document); hydrate(document.getElementById("tpl").content);
+
   const GROUPS = [
-    { key: "booking", label: "Vé xe", icon: "🎫", codes: ["BOOKING_REQUEST", "GROUP_BOOKING", "LAST_MINUTE", "SEAT_HOLD", "PAY_AT_OFFICE"] },
-    { key: "tet", label: "Đặt chỗ vé Tết", icon: "🧧", codes: ["TET_CALLBACK"] },
-    { key: "payment", label: "Xác nhận chuyển khoản", icon: "💳", codes: ["PAYMENT_PROOF"] },
-    { key: "issue", label: "Khiếu nại / sự cố", icon: "⚠️", codes: ["COMPLAINT", "CARGO_INCIDENT"] },
-    { key: "other", label: "Khác", icon: "💬" },  // hóa đơn, cảnh báo hệ thống, yêu cầu khác
+    { key: "booking", label: "Vé xe", icon: "ticket", codes: ["BOOKING_REQUEST", "GROUP_BOOKING", "LAST_MINUTE", "SEAT_HOLD", "PAY_AT_OFFICE"] },
+    { key: "tet", label: "Đặt chỗ vé Tết", icon: "gift", codes: ["TET_CALLBACK"] },
+    { key: "payment", label: "Xác nhận chuyển khoản", icon: "card", codes: ["PAYMENT_PROOF"] },
+    { key: "issue", label: "Khiếu nại / sự cố", icon: "alert", codes: ["COMPLAINT", "CARGO_INCIDENT"] },
+    { key: "other", label: "Khác", icon: "chat" },  // hóa đơn, cảnh báo hệ thống, yêu cầu khác
   ];
   const groupOf = code => (GROUPS.find(g => g.codes && g.codes.includes(code)) || { key: "other" }).key;
   const iconOf = code => GROUPS.find(g => g.key === groupOf(code)).icon;
@@ -354,9 +400,9 @@
     ["customer_name", "Họ tên"], ["birth_year", "Năm sinh"], ["customer_phone", "SĐT"], ["route", "Chiều đi"],
     ["travel_date", "Ngày đi"], ["departure_time", "Giờ chuyến"], ["vehicle_type", "Loại xe"],
     ["rooms", "Số phòng/giường"], ["adults", "Người lớn"], ["children", "Trẻ em"],
-    ["pickup_point", "Điểm đón"], ["dropoff_point", "Điểm trả"], ["estimated_price", "💰 Giá vé"],
+    ["pickup_point", "Điểm đón"], ["dropoff_point", "Điểm trả"], ["estimated_price", "Giá vé"],
     ["is_tet_deposit", "Cọc Tết"], ["invoice_needed", "Xuất hóa đơn"], ["notes", "Ghi chú"],
-    ["vexere_hold", "🎫 Giữ chỗ Vexere"], ["pay_method", "💵 Khách xin trả"], ["customer_history", "📊 Lịch sử khách"],
+    ["vexere_hold", "Giữ chỗ Vexere"], ["pay_method", "Khách xin trả"], ["customer_history", "Lịch sử khách"],
   ];
   const RECEIPT_LABELS = [
     ["account_check_text", "Tài khoản nhận"],
@@ -438,11 +484,11 @@
       card.querySelector(".pay-sec").open = true;
       card.querySelector(".file-sec").open = true;
       // ô mã khách dùng chung cho cả gửi file
-      card.querySelector(".pay-sec summary").textContent = "💳 Thanh toán & xác nhận vé (nhập mã khách ở đây)";
+      icText(card.querySelector(".pay-sec summary"), "card", "Thanh toán & xác nhận vé (nhập mã khách ở đây)");
     } else {
       const g = groupOf(h.reason_code);
       card.classList.add("g-" + g);
-      $(".reason", card).textContent = iconOf(h.reason_code) + " " + (REASONS[h.reason_code] || h.reason_code);
+      icText($(".reason", card), iconOf(h.reason_code), REASONS[h.reason_code] || h.reason_code);
       if (PRIO[h.priority]) { const p = $(".prio", card); p.hidden = false; p.textContent = PRIO[h.priority]; p.classList.add("prio-" + h.priority); }
       $(".ch", card).textContent = CH[h.channel] || CH[(h.conv_key || "").split(":")[0]] || h.channel;
       const t = $(".time", card); t.textContent = ago(h.created_at);
@@ -467,22 +513,23 @@
       if (h.reason_code === "PAY_AT_OFFICE") {
         const m = (h.details && h.details.pay_method) || (/lên xe/.test(h.summary || "") ? "lên xe" : "văn phòng");
         const pl = $(".paylater", card); pl.hidden = false;
-        pl.textContent = m === "lên xe" ? "🚌 KHÁCH XIN TRẢ TIỀN KHI LÊN XE" : "🏢 KHÁCH XIN TRẢ TIỀN TẠI VĂN PHÒNG";
+        icText(pl, m === "lên xe" ? "bus" : "building", m === "lên xe" ? "KHÁCH XIN TRẢ TIỀN KHI LÊN XE" : "KHÁCH XIN TRẢ TIỀN TẠI VĂN PHÒNG");
         const sm = document.createElement("small");
         sm.textContent = "Mở phiếu để chọn Đồng ý / Không đồng ý";
         pl.appendChild(sm);
       }
       // dòng tóm tắt: chuyến, giường, giá + điều cần lưu ý (thấy ngay, không cần mở phiếu)
       const br = $(".brief", card);
-      const chip = (txt, cls) => { if (!txt) return; const e = document.createElement("span"); e.textContent = txt; if (cls) e.className = cls; br.append(e); };
+      const chip = (txt, cls, ic) => { if (!txt) return; const e = document.createElement("span");
+        if (ic) icText(e, ic, txt); else e.textContent = txt; if (cls) e.className = cls; br.append(e); };
       const seats = (d.vexere && d.vexere.seats && d.vexere.seats.join(", ")) || d.rooms || "";
-      chip([d.route, d.departure_time].filter(Boolean).join(" · "));
-      if (seats) chip("Giường " + seats);
-      if (d.pickup_point) chip("Đón: " + d.pickup_point);
-      chip(d.estimated_price ? "💰 " + d.estimated_price : (d.amount ? "💰 " + d.amount : ""), "money");
-      if (d.vexere_hold && /KHÔNG|⚠️/.test(d.vexere_hold)) chip("⚠️ " + d.vexere_hold.replace(/^⚠️\s*/, ""), "alert");
-      if (/KHÁC GIÁ VÉ/.test(h.summary || "")) chip("⚠️ Số tiền chuyển khác giá vé", "alert");
-      if (h.reason_code === "PAY_AT_OFFICE" && d.customer_history) chip("📊 " + d.customer_history, "warnchip");
+      chip([d.route, d.departure_time].filter(Boolean).join(" · "), "", "route");
+      if (seats) chip("Giường " + seats, "", "seat");
+      if (d.pickup_point) chip("Đón: " + d.pickup_point, "", "pin");
+      chip(d.estimated_price || d.amount || "", "money", "money");
+      if (d.vexere_hold && /KHÔNG|⚠️/.test(d.vexere_hold)) chip(d.vexere_hold.replace(/^⚠️\s*/, ""), "alert", "alert");
+      if (/KHÁC GIÁ VÉ/.test(h.summary || "")) chip("Số tiền chuyển khác giá vé", "alert", "alert");
+      if (h.reason_code === "PAY_AT_OFFICE" && d.customer_history) chip(d.customer_history, "warnchip", "chart");
       if (!br.children.length) chip(h.summary, "gist");
       else if (!d.route && h.summary) chip(h.summary, "gist");
       $(".conv", card).textContent = h.conv_key;
@@ -494,7 +541,7 @@
         const rows = isReceipt ? bookingRows(h.details, BOOKING_LABELS).concat(bookingRows(h.details, RECEIPT_LABELS))
                                : bookingRows(h.details, BOOKING_LABELS);
         if (isReceipt) {
-          $(".b-title", box).textContent = "🧾 Đọc từ ảnh chuyển khoản — đối chiếu với tài khoản";
+          icText($(".b-title", box), "receipt", "Đọc từ ảnh chuyển khoản — đối chiếu với tài khoản");
           const when = [h.details.time, h.details.date].filter(Boolean).join(" ");
           if (when) $(".f-time", card).value = when;
           if (h.details.note) {
@@ -581,7 +628,7 @@ Quy tắc bắt buộc:
       const where = method === "lên xe" ? "khi lên xe" : "tại văn phòng";
       later.hidden = refuse.hidden = false;
       $(".a-pay", card).hidden = true;  // không đồng ý = gửi thông tin thanh toán luôn
-      later.textContent = "✅ Đồng ý trả " + where;
+      icText(later, "check", "Đồng ý trả " + where);
       card.querySelector(".pay-sec").open = true;
       const decide = async (ok) => {
         const amount = parseInt($(".f-amount", card).value, 10) || 0;
@@ -677,8 +724,8 @@ Quy tắc bắt buộc:
       const n = pending.filter(h => groupOf(h.reason_code) === g.key).length;
       const b = document.createElement("button");
       b.className = `stat g-${g.key}` + (filter === g.key ? " active" : "");
-      b.innerHTML = `<span class="n"></span><span class="t"></span>`;
-      $(".n", b).textContent = n; $(".t", b).textContent = g.icon + " " + g.label;
+      b.innerHTML = `<span class="si"></span><span class="n"></span><span class="t"></span>`;
+      $(".si", b).append(svgIc(g.icon)); $(".n", b).textContent = n; $(".t", b).textContent = g.label;
       b.onclick = () => {  // 5 mục như 5 thẻ: bấm mục nào xem mục đó
         filter = g.key;
         try { localStorage.setItem("phucan_tab", filter); } catch (e) {}
@@ -715,14 +762,14 @@ Quy tắc bắt buộc:
       $("#live").classList.remove("err");
       api("GET", "/admin/status").then(st => {
         const el = $("#autohold span");
-        el.textContent = st.auto_hold ? "🎫 Tự đặt vé: BẬT" : "⛔ Tự đặt vé: TẮT";
+        icText(el, st.auto_hold ? "bot" : "ban", st.auto_hold ? "Tự đặt vé: BẬT" : "Tự đặt vé: TẮT");
         el.style.color = st.auto_hold ? "var(--ok)" : "var(--danger)";
         $("#autohold").title = st.auto_hold ? "Bot tự đặt vé trên Vexere" :
           "Bot KHÔNG tự đặt vé: thêm VEXERE_ENABLED=1 và VEXERE_AUTO_HOLD=1 vào file .env rồi chạy lại bot";
         if (st.version) $("#autohold").title += " · Bản code: " + st.version;
         const le = st.last_hold_error;
         if (st.auto_hold && le && Date.now() / 1000 - le.t < 86400) {
-          el.textContent = "⚠️ Tự đặt vé: lỗi lúc " + new Date(le.t * 1000).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+          icText(el, "alert", "Tự đặt vé: lỗi lúc " + new Date(le.t * 1000).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }));
           el.style.color = "var(--warn, #d97706)";
           $("#autohold").title = "Lần đặt vé gần nhất bị lỗi: " + le.err;
           $("#autohold").onclick = () => alert("Lần bot tự đặt vé gần nhất bị lỗi:\n\n" + le.err + "\n\nChụp màn hình này gửi người bảo trì bot.");
