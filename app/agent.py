@@ -29,6 +29,7 @@ SHORTEN_PROMPT = (
     "Chỉ trả về tin nhắn đã rút gọn, không markdown."
 )
 # Các lý do chuyển giao mà bot vẫn tiếp tục trò chuyện với khách (không tạm dừng)
+GROUP_LINK = "https://zalo.me/g/ggwrcd055?joinSrc=9"  # nhóm Zalo ưu đãi vé, mời khách cuối cuộc trò chuyện
 NO_PAUSE_REASONS = {"INVOICE_REQUEST", "INVOICE_FOLLOWUP", "TET_CALLBACK", "PAY_AT_OFFICE"}
 # Các model có hỗ trợ chuyển model dự phòng phía máy chủ khi bị từ chối
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"}
@@ -353,6 +354,8 @@ class Agent:
             self._kids[conv_key] = bool(_KID_RE.search(" ".join(all_texts).lower()))
             known = known_info(all_texts)
             known = f"[Khách ĐÃ cung cấp trong cuộc trò chuyện: {known} => KHÔNG hỏi lại]\n" if known else ""
+            if self.store.get_kv(f"group_invited:{conv_key}"):
+                known += "[Đã mời khách vào nhóm Zalo ưu đãi rồi => KHÔNG gửi lại link nhóm]\n"
             messages.append({"role": "user",
                              "content": f"[Kênh: {channel} | Hôm nay: {today}]\n{known}{note or ''}{text}"})
             handed_off = False
@@ -370,6 +373,10 @@ class Agent:
                 })
                 self.store.pause(conv_key)
                 return MSG_SYSTEM_ERROR
+            if answer and GROUP_LINK in answer:
+                if self.store.get_kv(f"group_invited:{conv_key}"):  # đã mời rồi: bỏ đoạn mời lặp lại
+                    answer = "\n".join(l for l in answer.split("\n") if GROUP_LINK not in l).strip() or "Dạ em cảm ơn anh/chị ạ."
+                self.store.set_kv(f"group_invited:{conv_key}", str(int(time.time())))
             pay_text = self._payment_text.pop(conv_key, None)
             if pay_text:  # tin chuyển khoản do hệ thống soạn, không để AI viết lại số tiền
                 self._replace_last_answer(messages, answer or "", pay_text)

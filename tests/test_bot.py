@@ -1903,3 +1903,16 @@ def test_cargo_refers_to_cargo_phone():
     from app.prompt import SYSTEM_PROMPT
     assert "0867112879" in SYSTEM_PROMPT and "Phòng hàng" in SYSTEM_PROMPT
     assert "0867112879" in kb.query("CARGO_SHIPPING", "gửi xe máy ra nha trang bao nhiêu")
+
+
+def test_group_invite_only_once(store):
+    from app.agent import GROUP_LINK
+    from app.prompt import SYSTEM_PROMPT
+    assert GROUP_LINK in SYSTEM_PROMPT
+    bye = f"Dạ em cảm ơn anh/chị đã liên hệ Phúc An Express ạ.\n\nAnh/chị tham gia nhóm Zalo của nhà xe để nhận thông tin ưu đãi về vé nha: {GROUP_LINK}"
+    client = FakeClient([text(bye), text(bye)])
+    agent = Agent(store, client)
+    assert GROUP_LINK in agent.reply("zalo:G1", "zalo", "cảm ơn em")
+    again = agent.reply("zalo:G1", "zalo", "ok em")
+    assert GROUP_LINK not in again and again.startswith("Dạ em cảm ơn")
+    assert "KHÔNG gửi lại link nhóm" in json.dumps(client.calls[-1], ensure_ascii=False)
