@@ -1698,3 +1698,16 @@ def test_staff_card_says_why_bot_did_not_book(store, monkeypatch):
     Agent(store, client).reply("zalo:W2", "zalo", "ok")
     assert "khách CHƯA chọn giường" in json.dumps(client.calls[1], ensure_ascii=False)
     assert not [h for h in store.list_handoffs() if h["conv_key"] == "zalo:W2"]
+
+
+def test_hold_without_phone_asks_customer(store, monkeypatch):
+    from app import vexere
+    monkeypatch.setattr(vexere, "auto_hold_enabled", lambda: True)
+    called = []
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a, **k: called.append(1) or ([], ["x"]))
+    args = dict(HOLD_ARGS, customer_phone="")
+    client = FakeClient([tool("hold_seats", args), text("Dạ anh/chị cho em xin số điện thoại ạ?")])
+    Agent(store, client).reply("zalo:NP", "zalo", "Thủ đức, Huỳnh Ngọc Thông, 2005")
+    assert not called
+    assert "SỐ ĐIỆN THOẠI" in json.dumps(client.calls[1], ensure_ascii=False)
+    assert not store.list_handoffs()

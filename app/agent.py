@@ -442,7 +442,11 @@ class Agent:
                 why = self._hold_errors.pop(conv_key, "")
                 if not why:  # ghi rõ vì sao bot không tự đặt, để nhân viên/người cài bot biết sửa đâu
                     why = ("tự đặt vé đang TẮT (thiếu VEXERE_AUTO_HOLD=1 trong .env)" if not vexere.auto_hold_enabled()
-                           else "khách chưa chọn giường trên sơ đồ")
+                           else ("AI chưa gọi lệnh đặt vé (hold_seats) dù khách đã chọn giường" if vexere.SEAT_RE.search(args.get("rooms") or "")
+                      else "khách chưa chọn giường trên sơ đồ"))
+                    if vexere.auto_hold_enabled():
+                        self._record_hold_error(conv_key, why)
+                        self._hold_errors.pop(conv_key, None)
                 details = dict(args)
                 if why:
                     details["vexere_hold"] = f"⚠️ Bot KHÔNG đặt được trên Vexere: {why}"
@@ -507,6 +511,12 @@ class Agent:
             return (f"NEED_INFO: {len(people)} hành khách nhưng {len(seats)} {'phòng đôi' if double else 'giường'} "
                     f"(cần {need} người). Đi 2 người thì chọn 2 giường, hoặc 1 phòng đôi nếu xe VIP. Hỏi khách cho khớp; "
                     "cần họ tên + năm sinh của TỪNG người.")
+        if not re.fullmatch(r"0\d{9}", re.sub(r"\D", "", args.get("customer_phone") or "")):
+            return ("NEED_INFO: chưa có SỐ ĐIỆN THOẠI hợp lệ (10 số, bắt đầu bằng 0) để ghi lên vé. "
+                    "Hỏi khách: \"Dạ anh/chị cho em xin số điện thoại để em ghi lên vé ạ?\" rồi gọi lại hold_seats. "
+                    "KHÔNG gửi phiếu cho nhân viên.")
+        if not (args.get("customer_name") or "").strip():
+            return "NEED_INFO: chưa có họ tên khách. Xin họ tên rồi gọi lại hold_seats. KHÔNG gửi phiếu cho nhân viên."
         if any(not (p.get("birth_year") or "").strip() for p in people):
             return "NEED_INFO: thiếu năm sinh của hành khách. Xin họ tên + năm sinh của từng người."
         # giường đã giữ ở lượt trước (lúc 1 giường bị người khác đặt mất) => không giữ lại
@@ -531,7 +541,11 @@ class Agent:
         if not todo:
             return (f"ALREADY_HELD: giường {', '.join(seats)} em đã giữ cho khách này rồi, KHÔNG giữ lại. Trả lời khách "
                     "theo đúng việc đang làm (chờ khách xác nhận thông tin vé / gửi chuyển khoản).")
-        if len(recent) + len(todo) > vexere.MAX_HOLD_SEATS:
+        test_phones = {re.sub(r"\D", "", x) for x in (config._get("VEXERE_TEST_PHONES") or "").split(",") if x.strip()}
+        if len(recent) + len(todo) > vexere.MAX_HOLD_SEATS and \
+                re.sub(r"\D", "", args.get("customer_phone") or "") not in test_phones:
+            self._record_hold_error(conv_key, f"khách này đã được bot giữ {len(recent)} giường trong 2 giờ qua "
+                                              f"(tối đa {vexere.MAX_HOLD_SEATS}); số thử nghiệm thì thêm vào VEXERE_TEST_PHONES")
             return ("NOT_HELD: khách này đã được giữ nhiều giường trong 2 giờ qua; KHÔNG giữ thêm. "
                     "Gửi phiếu submit_booking_request, ghi rõ giường khách muốn để điều hành xử lý.")
         order = {s: i for i, s in enumerate(seats)}
@@ -597,13 +611,7 @@ class Agent:
         if held:
             return (f"PARTIAL: giữ được {', '.join(held)}, KHÔNG giữ được: {'; '.join(errors)}. "
                     + self._partial_card(conv_key, channel, args, held, errors) + info_tmpl)
-        self._hold_errors[conv_key] = "; ".join(errors)[:400]
-        log.warning("Vexere giữ chỗ lỗi %s: %s", conv_key, self._hold_errors[conv_key])
-        try:
-            self.store.set_kv("vexere_last_hold_error", json.dumps(
-                {"t": int(time.time()), "err": self._hold_errors[conv_key]}, ensure_ascii=False))
-        except Exception:
-            pass
+        self._record_hold_error(conv_key, "; ".join(errors))
         taken = [e for e in errors if "SEAT_TAKEN" in e]
         if taken:
             return (f"NOT_HELD: {'; '.join(errors)}. Xin lỗi khách ngắn gọn, gọi lại check_seats để gửi sơ đồ mới "
@@ -611,6 +619,16 @@ class Agent:
         return (f"NOT_HELD: không giữ được ({'; '.join(errors)}). Gọi submit_booking_request ghi giường khách muốn. "
                 "Trả lời khách: nếu khách đã nói khu vực thì BÁO ĐIỂM ĐÓN trước (dòng 'Dạ khu ... anh/chị ra đón ở ... ạ.'), "
                 "rồi nói em đã ghi nhận giường, nhân viên giữ chỗ và gửi thông tin vé ngay ạ. KHÔNG nói chữ 'điều hành'.")
+
+    def _record_hold_error(self, conv_key: str, err: str) -> None:
+        """Lưu lý do bot không tự đặt được: ghi lên phiếu điều hành + ô "Tự đặt vé" đầu trang /admin + log."""
+        self._hold_errors[conv_key] = err[:400]
+        log.warning("Vexere giữ chỗ lỗi %s: %s", conv_key, err)
+        try:
+            self.store.set_kv("vexere_last_hold_error", json.dumps(
+                {"t": int(time.time()), "err": err[:400]}, ensure_ascii=False))
+        except Exception:
+            pass
 
     def _partial_card(self, conv_key: str, channel: str, args: dict, held: list, errors: list) -> str:
         self._handoff(conv_key, channel, {
