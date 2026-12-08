@@ -33,7 +33,11 @@ _READ_JS = """() => {
   if (!sheet) return null;
   const seats = [];
   for (const li of sheet.querySelectorAll('ul.vbooking-coach li.seat')) {
-    const code = (li.querySelector('.seat-code')?.textContent || '').trim();
+    let code = (li.querySelector('.seat-code')?.textContent || '').trim();
+    if (!code) {  // xe VIP: mã phòng có thể không nằm trong .seat-code
+      const m = (li.innerText || li.getAttribute('title') || '').match(/VIP\\s?\\d{1,2}|\\b[A-D]\\d{1,2}\\b/i);
+      if (m) code = m[0].replace(/\\s/g, '').toUpperCase();
+    }
     const pos = li.getAttribute('data-position') || '';
     if (!code || !pos) continue;
     // ô đã giữ ghi "B: <tài khoản>" (bấm B xong là có, kể cả khi lớp CSS chưa đổi)
@@ -83,6 +87,27 @@ def normalize_hour(text: str) -> str:
     return f"{int(m.group(1)):02d}:{int(m.group(2) or 0):02d}"
 
 
+# giờ chạy -> loại xe (mỗi giờ chỉ thuộc 1 loại xe); dùng để sửa khi AI chọn nhầm tuyến thường/VIP
+VIP_HOURS = {"Sài Gòn - Nha Trang": {"22:15", "12:15"}, "Nha Trang - Sài Gòn": {"21:30"}}
+NORMAL_HOURS = {"Sài Gòn - Nha Trang": {"20:00", "22:30"}, "Nha Trang - Sài Gòn": {"20:30", "21:00"}}
+
+
+def fix_route(route: str, hour: str) -> str:
+    """Chọn đúng tuyến xe thường / VIP theo giờ chạy (AI hay quên chữ (VIP) khi khách chọn chuyến VIP)."""
+    base = route.replace(" (VIP)", "").strip()
+    try:
+        h = normalize_hour(hour)
+    except VexereError:
+        return route
+    if h in VIP_HOURS.get(base, ()) and f"{base} (VIP)" in ROUTES:
+        return f"{base} (VIP)"
+    if h in NORMAL_HOURS.get(base, ()) and base in ROUTES:
+        return base
+    if route not in ROUTES and f"{base} (VIP)" in ROUTES:  # tuyến Vũng Tàu chỉ có xe VIP
+        return f"{base} (VIP)"
+    return route
+
+
 def layout(seats: list[dict]) -> dict[int, list[list[dict | None]]]:
     """Xếp ghế theo tầng -> hàng -> cột từ data-position 'tầng_hàng_cột'."""
     floors: dict[int, dict[int, dict[int, dict]]] = {}
@@ -124,9 +149,11 @@ def summarize(route: str, date: str, hour: str, data: dict) -> str:
     free = [s["code"] for s in seats if s["free"]]
     if not seats:
         return f"NOT_FOUND: không thấy sơ đồ ghế chuyến {hour} ngày {date} tuyến {route} (có thể chưa mở bán hoặc không có chuyến)."
-    head = [h for h in data.get("head") or [] if h]
-    if head and hour not in head:
-        return f"NOT_FOUND: Vexere không có chuyến {hour} ngày {date} tuyến {route}."
+    # giờ chuyến đang mở trên trang (xe VIP có thể ghi kèm chữ, vd "22:15 - VIP") => so khớp theo chuỗi con
+    times = [h for h in data.get("head") or [] if h and re.search(r"\d{1,2}:\d{2}", h)]
+    if times and not any(hour in h for h in times):
+        return (f"NOT_FOUND: Vexere không có chuyến {hour} ngày {date} tuyến {route} "
+                f"(trên trang thấy: {', '.join(times[:6])}).")
     return (f"OK: chuyến {hour} ngày {date}, tuyến {route}: còn {len(free)}/{len(seats)} giường trống"
             f" ({', '.join(free) if free else 'hết chỗ'}).\n"
             "SƠ ĐỒ CHỮ (chỉ dùng khi không gửi được ảnh):\n" + render_map(seats))
@@ -238,6 +265,13 @@ class _Worker:
             data = page.evaluate(_READ_JS) or {}
             if not data.get("loggedIn"):
                 raise VexereError("NEED_LOGIN: phiên đăng nhập Vexere đã hết, nhân viên chạy xem_vexere.bat để đăng nhập lại.")
+            # đăng nhập rồi mà không thấy sơ đồ => lưu trang + ảnh để xem vì sao (hay gặp ở xe VIP)
+            tag = "vip" if "VIP" in route else "thuong"
+            _dump_page(page, f"khong_thay_so_do_{tag}")
+            try:
+                page.screenshot(path=str(config.ROOT / "data" / f"vexere_khong_thay_so_do_{tag}.png"), full_page=True)
+            except Exception:
+                pass
             return page, False
 
     def _lookup(self, ctx, phone: str) -> dict:
@@ -273,6 +307,8 @@ class _Worker:
     def _read(self, ctx, route: str, date: str, hour: str) -> tuple[str, list]:
         page, ok = self._open_trip(ctx, route, date, hour)
         data = page.evaluate(_READ_JS) or {}
+        if ok and not data.get("seats"):  # có sơ đồ nhưng không đọc được mã giường (giao diện khác, vd xe VIP)
+            _dump_page(page, "khong_doc_duoc_so_do_" + ("vip" if "VIP" in route else "thuong"))
         text = summarize(route, date, hour, data)
         return text, (data.get("seats") or []) if ok and text.startswith("OK") else []
 
@@ -837,6 +873,7 @@ def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, ph
     passengers: [{name, birth_year}] theo thứ tự giường; phòng đôi VIP: 1 phòng cho 2 người liên tiếp."""
     if not auto_hold_enabled():
         return [], ["chưa bật tự giữ chỗ (VEXERE_AUTO_HOLD)"]
+    route = fix_route(route, hour)
     if route not in ROUTES:
         return [], [f"chưa khai mã tuyến {route}"]
     phone = re.sub(r"\D", "", phone or "")
@@ -1050,10 +1087,18 @@ def check_seats(route: str, date: str, hour: str) -> tuple[str, list]:
     """(kết quả dạng chữ cho bot, danh sách ghế để vẽ ảnh – rỗng nếu không tra được)."""
     if not enabled():
         return "NOT_FOUND: chưa bật tra giường Vexere, nói khách điều hành sẽ kiểm tra chỗ.", []
+    route = fix_route(route, hour)
     if route not in ROUTES:
         return f"NOT_FOUND: chưa khai mã tuyến '{route}' trên Vexere. Các tuyến tra được: {', '.join(ROUTES)}.", []
     try:
-        return _worker.ask(route, normalize_date(date), normalize_hour(hour))
+        text, seats = _worker.ask(route, normalize_date(date), normalize_hour(hour))
+        other = route.replace(" (VIP)", "") if "(VIP)" in route else f"{route} (VIP)"
+        if not seats and text.startswith("NOT_FOUND") and other in ROUTES:
+            # không có chuyến ở loại xe này => thử loại xe còn lại cùng chiều (giờ đó có thể là chuyến VIP/thường)
+            t2, s2 = _worker.ask(other, normalize_date(date), normalize_hour(hour))
+            if s2:
+                return t2, s2
+        return text, seats
     except VexereError as e:
         log.warning("Không tra được Vexere: %s", e)
         if str(e).startswith("NEED_LOGIN"):

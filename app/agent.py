@@ -97,7 +97,7 @@ TOOLS = [
                 "booking_code": {"type": "string", "description": "Mã vé/mã vận đơn nếu có, để trống nếu chưa."},
                 "summary": {
                     "type": "string",
-                    "description": "1-3 câu: khách cần gì (tuyến, ngày, số vé, điểm đón...), đã trả lời gì, vì sao chuyển.",
+                    "description": "VIẾT TIẾNG VIỆT, 1-3 câu: khách cần gì (tuyến, ngày, số vé, điểm đón...), đã trả lời gì, vì sao chuyển.",
                 },
             },
             "required": ["reason_code", "priority", "customer_phone", "booking_code", "summary"],
@@ -615,7 +615,7 @@ class Agent:
                    + (", gửi sơ đồ (check_seats) cho khách chọn giường rồi gọi hold_seats." if vexere.enabled()
                       else " rồi gọi submit_booking_request.")
                    + " Chỉ chuyển điều hành khi khách muốn SỬA vé đã đặt.")
-        elif code in ("OUT_OF_SCOPE", "API_ERROR") and conv_key not in self._kb_asked:
+        elif code == "OUT_OF_SCOPE" and conv_key not in self._kb_asked:
             msg = ("BOT_CAN_DO: CHƯA tra tài liệu. Gọi query_knowledge_base trước; tài liệu có câu trả lời thì tự trả lời "
                    "khách, chỉ khi NOT_FOUND mới gọi lại handoff_to_human.")
         if msg:

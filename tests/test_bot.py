@@ -1954,3 +1954,16 @@ def test_midway_stop_uses_main_route_times():
     from app.prompt import SYSTEM_PROMPT
     assert "KHÔNG BIẾT GIỜ ĐÓN Ở CHẶNG GIỮA" in SYSTEM_PROMPT and "Nha Trang → Vũng Tàu: VIP 21h00" in SYSTEM_PROMPT
     assert "báo giờ chạy của tuyến chính" in kb.query("TICKET_BOOKING", "từ cam ranh về sài gòn mấy giờ")
+
+
+def test_vip_seat_map_route_and_hour():
+    from app import vexere
+    assert vexere.fix_route("Sài Gòn - Nha Trang", "22h15") == "Sài Gòn - Nha Trang (VIP)"
+    assert vexere.fix_route("Nha Trang - Sài Gòn (VIP)", "20:30") == "Nha Trang - Sài Gòn"
+    assert vexere.fix_route("Vũng Tàu - Nha Trang", "20:30") == "Vũng Tàu - Nha Trang (VIP)"
+    seats = [{"code": "VIP1", "pos": "1_1_1", "free": True}]
+    # trang xe VIP ghi giờ kèm chữ => vẫn nhận đúng chuyến
+    assert vexere.summarize("Sài Gòn - Nha Trang (VIP)", "09/12/2026", "22:15",
+                            {"seats": seats, "head": ["22:15 - VIP"]}).startswith("OK")
+    out = vexere.summarize("X", "09/12/2026", "22:15", {"seats": seats, "head": ["20:00"]})
+    assert out.startswith("NOT_FOUND") and "trên trang thấy: 20:00" in out
