@@ -1967,3 +1967,14 @@ def test_vip_seat_map_route_and_hour():
                             {"seats": seats, "head": ["22:15 - VIP"]}).startswith("OK")
     out = vexere.summarize("X", "09/12/2026", "22:15", {"seats": seats, "head": ["20:00"]})
     assert out.startswith("NOT_FOUND") and "trên trang thấy: 20:00" in out
+
+
+def test_midway_segment_maps_to_main_route():
+    from app import vexere
+    from app.agent import known_info
+    assert vexere.main_route("sài gòn đi cam ranh vip") == ("Sài Gòn - Nha Trang (VIP)", True)
+    assert vexere.main_route("từ cam ranh về sài gòn")[0] == "Nha Trang - Sài Gòn"
+    assert vexere.main_route("vũng tàu ra phan rang")[0] == "Vũng Tàu - Nha Trang (VIP)"
+    assert vexere.fix_route("Sài Gòn - Cam Ranh (VIP)", "22:15") == "Sài Gòn - Nha Trang (VIP)"
+    k = known_info(["sài gòn cam ranh xe vip tối mai còn phòng ko"])
+    assert 'TUYẾN CHÍNH "Sài Gòn - Nha Trang (VIP)"' in k and "khu vực đón: cam ranh" not in k

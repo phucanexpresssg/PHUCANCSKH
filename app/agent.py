@@ -160,6 +160,8 @@ CHECK_SEATS_TOOL = {
                 "Sài Gòn - Nha Trang", "Sài Gòn - Nha Trang (VIP)", "Nha Trang - Sài Gòn",
                 "Nha Trang - Sài Gòn (VIP)", "Vũng Tàu - Nha Trang (VIP)", "Nha Trang - Vũng Tàu (VIP)"],
                 "description": "Tuyến trên hệ thống: xe thường = tên không có (VIP); xe VIP phòng = có (VIP). "
+                               "Hệ thống CHỈ có tuyến chính: khách đi chặng giữa (vd Sài Gòn → Cam Ranh/Phan Rang, "
+                               "Cam Ranh → Sài Gòn, Vũng Tàu → Phan Rang) thì chọn tuyến chính chứa chặng đó. "
                                "Khách Ninh Hòa/Ninh Diêm cùng tuyến với Nha Trang."},
             "travel_date": {"type": "string", "description": "Ngày đi dạng DD/MM/YYYY."},
             "departure_time": {"type": "string", "description": "Giờ chuyến dạng HH:MM theo GIỜ GHI TRÊN VÉ: chiều đi là giờ Sài Gòn/Vũng Tàu (20:00, 22:15, 22:30); chiều về là giờ ở NHA TRANG (20:30, 21:00, 21:30) kể cả khách lên ở Ninh Hòa/Ninh Diêm."},
@@ -1267,7 +1269,20 @@ def known_info(texts: list[str]) -> str:
     ninh = ninh_note(low)
     if ninh:
         parts.append(ninh)
-    areas = [a for a in _AREAS if re.search(r"(?<!\w)" + a + r"(?!\w)", low)]
+    for t in reversed(texts):  # chặng giữa (Sài Gòn - Cam Ranh VIP...) => tuyến chính trên hệ thống
+        main, midway = vexere.main_route(t, bool(vexere._VIP_WORD.search(low)))
+        if main:
+            if midway:
+                parts.append(f"chặng khách đi thuộc TUYẾN CHÍNH \"{main}\" (trên hệ thống chỉ có tuyến chính: dùng đúng tên "
+                             "này khi gọi check_seats/hold_seats/check_trips_on_date)")
+            break
+    else:
+        main = ""
+    far = set()
+    if main:  # địa danh ở đầu bên kia là NƠI ĐẾN, không phải khu vực đón
+        far = set(vexere._SIDE["Nha Trang"]) if not main.startswith("Nha Trang") else \
+            set(vexere._SIDE["Sài Gòn"] + vexere._SIDE["Vũng Tàu"])
+    areas = [a for a in _AREAS if a not in far and re.search(r"(?<!\w)" + a + r"(?!\w)", low)]
     if areas:
         parts.append("nơi đi/khu vực đón: " + ", ".join(dict.fromkeys(areas)))
     dest = [d for d in ("nha trang", "sài gòn", "vũng tàu", "ninh hòa") if re.search(r"(về|tới|đến|ra|vô|vào|đi)\s+" + d, low)]

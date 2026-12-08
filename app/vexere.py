@@ -92,8 +92,63 @@ VIP_HOURS = {"Sài Gòn - Nha Trang": {"22:15", "12:15"}, "Nha Trang - Sài Gòn
 NORMAL_HOURS = {"Sài Gòn - Nha Trang": {"20:00", "22:30"}, "Nha Trang - Sài Gòn": {"20:30", "21:00"}}
 
 
+# Trên hệ thống bán vé chỉ có TUYẾN CHÍNH; khách đi chặng giữa (Sài Gòn - Cam Ranh, Phan Rang - Sài Gòn...) thì
+# dùng tuyến chính chứa chặng đó.
+_SIDE = {
+    "Sài Gòn": ["sài gòn", "sai gon", "saigon", "sg", "hcm", "hồ chí minh", "thủ đức", "biên hòa", "biên hoà", "đồng nai",
+                "long thành", "trảng bom", "dầu giây", "long khánh", "xuân lộc", "bình dương", "dĩ an", "thuận an",
+                "suối tiên", "gò vấp", "bình thạnh", "tân bình", "bình tân", "củ chi", "hóc môn", r"quận \d+", r"q\d+"],
+    "Vũng Tàu": ["vũng tàu", "vung tau", "vt", "bà rịa", "phú mỹ"],
+    "Nha Trang": ["nha trang", "nt", "cam ranh", "cam lâm", "diên khánh", "phan rang", "tháp chàm", "ninh thuận",
+                  "ninh hòa", "ninh hoà", "ninh diêm", "khánh hòa", "phan thiết", "bình thuận", "cà ná"],
+}
+_MAIN_ENDS = {"sài gòn", "sai gon", "saigon", "sg", "hcm", "hồ chí minh", "nha trang", "nt", "vũng tàu", "vung tau", "vt"}
+_VIP_WORD = re.compile(r"vip|limo|cabin|phòng", re.IGNORECASE)
+
+
+def _places(low: str) -> list[tuple[int, str, str, str]]:
+    """[(vị trí, phía, tên khớp, từ đứng trước)] các địa danh trong câu."""
+    out = []
+    for side, names in _SIDE.items():
+        for n in names:
+            for m in re.finditer(r"(?<!\w)(" + n + r")(?!\w)", low):
+                before = low[max(0, m.start() - 6):m.start()].strip().split(" ")[-1]
+                out.append((m.start(), side, m.group(1), before))
+    return sorted(out)
+
+
+def main_route(text: str, vip: bool | None = None) -> tuple[str, bool]:
+    """Câu khách nói (vd "sài gòn đi cam ranh vip") -> (tuyến chính trên hệ thống, có phải chặng giữa không).
+    Không xác định được chiều thì trả ("", False)."""
+    low = (text or "").lower()
+    found = _places(low)
+    south = [x for x in found if x[1] != "Nha Trang"]
+    north = [x for x in found if x[1] == "Nha Trang"]
+    if not south or not north:
+        return "", False
+    side = south[0][1]
+    origin = next((x for x in found if x[3] == "từ"), None)
+    dest = next((x for x in found if x[3] in ("về", "đi", "đến", "tới", "ra", "vô", "vào")), None)
+    if origin:
+        to_nt = origin[1] != "Nha Trang"
+    elif dest:
+        to_nt = dest[1] == "Nha Trang"
+    else:
+        to_nt = south[0][0] < north[0][0]
+    route = f"{side} - Nha Trang" if to_nt else f"Nha Trang - {side}"
+    if vip is None:
+        vip = bool(_VIP_WORD.search(low))
+    if f"{route} (VIP)" in ROUTES and (vip or route not in ROUTES):
+        route += " (VIP)"
+    midway = any(x[2] not in _MAIN_ENDS for x in (south[0], north[0]))
+    return route, midway
+
+
 def fix_route(route: str, hour: str) -> str:
     """Chọn đúng tuyến xe thường / VIP theo giờ chạy (AI hay quên chữ (VIP) khi khách chọn chuyến VIP)."""
+    if route.replace(" (VIP)", "").strip() not in {r.replace(" (VIP)", "") for r in ROUTES}:
+        main, _ = main_route(route.replace("→", " - ").replace("-", " - "), "VIP" in route.upper() or None)
+        route = main or route
     base = route.replace(" (VIP)", "").strip()
     try:
         h = normalize_hour(hour)
