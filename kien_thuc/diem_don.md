@@ -1,7 +1,7 @@
 # Điểm đón dọc đường
 
 Hướng dẫn cho trợ lý:
-- Thời gian ghi kèm mỗi điểm là thời gian DỰ KIẾN, CHỈ để nội bộ tham khảo, KHÔNG báo cho khách. Khách hỏi giờ đón thì nói: "Dạ ngày đi sẽ có nhân viên gọi xác nhận giờ đón cho anh/chị ạ."
+- Thời gian ghi kèm mỗi điểm là thời gian DỰ KIẾN, CHỈ để nội bộ tham khảo, KHÔNG báo cho khách. Khách hỏi giờ đón thì nói: "Dạ ngày đi sẽ có nhân viên gọi xác nhận giờ và điểm đón cho anh/chị ạ."
 - Đường link Google Maps chỉ gửi qua tin nhắn riêng (Inbox/Zalo), không gửi dưới bình luận công khai.
 - Giá vé tính theo giá niêm yết của tuyến, KHÔNG thay đổi theo điểm đón.
 - Chuyến Vũng Tàu → Nha Trang không ghé Sài Gòn.
@@ -59,7 +59,7 @@ LỊCH CHẠY:
 - Thời gian đi: chuyến trưa từ Nha Trang tới Sài Gòn khoảng 19h30 – 20h tối. Chiều về, xe xuất bến ở Ninh Diêm – Ninh Hòa SỚM hơn giờ ghi cho Nha Trang.
 Giờ có mặt tính theo GIỜ CHUYẾN GHI TRÊN VÉ. Còn chỗ hay không, giờ chính xác: do điều hành xác nhận.
 
-GIỜ HẸN KHÁCH Ở SÀI GÒN (chiều Sài Gòn → Nha Trang) – CHỈ ĐỂ THAM KHẢO NỘI BỘ, KHÔNG BÁO GIỜ CHO KHÁCH. Khách hỏi mấy giờ có mặt/xe tới mấy giờ thì nói: "Dạ ngày đi sẽ có nhân viên gọi xác nhận giờ đón cho anh/chị ạ."
+GIỜ HẸN KHÁCH Ở SÀI GÒN (chiều Sài Gòn → Nha Trang) – CHỈ ĐỂ THAM KHẢO NỘI BỘ, KHÔNG BÁO GIỜ CHO KHÁCH. Khách hỏi mấy giờ có mặt/xe tới mấy giờ thì nói: "Dạ ngày đi sẽ có nhân viên gọi xác nhận giờ và điểm đón cho anh/chị ạ."
 - Chuyến 9h45 (sáng, tùy ngày): Văn phòng Q1 có mặt 9h30; Bãi xe 264 Mai Chí Thọ có mặt 10h15.
 - Chuyến 12h15 (trưa, tùy ngày): Văn phòng Q1 có mặt 11h45; Bãi xe 264 Mai Chí Thọ có mặt 12h30.
 - Chuyến 20h00: Văn phòng Q1 có mặt 19h45; Bãi xe 264 Mai Chí Thọ có mặt 19h45.

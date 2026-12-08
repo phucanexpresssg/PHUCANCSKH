@@ -1284,7 +1284,7 @@ def test_hold_seats_validation_and_agent_flow(store, monkeypatch):
 
 def test_pickup_without_time_and_meeting_table():
     from app.prompt import SYSTEM_PROMPT as p
-    assert "KHÔNG hẹn giờ" in p and "ngày đi sẽ có nhân viên gọi xác nhận giờ đón" in p
+    assert "KHÔNG hẹn giờ" in p and "ngày đi sẽ có nhân viên gọi xác nhận giờ và điểm đón" in p
     assert "KHÔNG kèm giờ" in p and "xe tới khoảng 15 phút" not in p
     out = kb.query("TICKET_BOOKING", "giờ đón ở Sài Gòn")
     assert "Chuyến 12h15 (trưa, tùy ngày): Văn phòng Q1 có mặt 11h45" in out and "KHÔNG BÁO GIỜ CHO KHÁCH" in out
