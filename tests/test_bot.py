@@ -1890,4 +1890,9 @@ def test_fewer_seats_than_people_asks(store, monkeypatch):
     agent = Agent(store, FakeClient([]))
     agent._people["zalo:F1"] = 3
     out = agent._hold_seats("zalo:F1", "zalo", HOLD_ARGS)
-    assert out.startswith("NEED_INFO") and "chọn thêm 1 giường" in out
+    assert out.startswith("NOT_ENOUGH") and "cần 3" in out
+    assert agent._hold_seats("zalo:F1", "zalo", HOLD_ARGS).startswith("NOT_ENOUGH")  # hỏi lại cũng không cho
+    # có bé nhỏ nằm chung => hỏi lại, khách xác nhận thì được
+    agent._people["zalo:F2"], agent._kids["zalo:F2"] = 3, True
+    assert "chọn thêm 1 giường" in agent._hold_seats("zalo:F2", "zalo", HOLD_ARGS)
+    assert agent._hold_seats("zalo:F2", "zalo", HOLD_ARGS).startswith(("HELD", "PARTIAL"))

@@ -322,6 +322,7 @@ class Agent:
         self._holds: dict[str, dict] = {}
         self._hold_nudged: set[str] = set()
         self._people: dict[str, int] = {}
+        self._kids: dict[str, bool] = {}  # khách có nhắc tới em bé (bé nhỏ được nằm chung với người lớn)
         self._hold_errors: dict[str, str] = {}  # lý do bot không đặt được trên Vexere (ghi lên phiếu điều hành)
         self._move_staff: set[str] = set()
         self._no_pause: set[str] = set()  # khách vừa được bot đặt vé: không dừng bot, chờ khách xác nhận
@@ -349,6 +350,7 @@ class Agent:
             all_texts = [*_user_texts(messages), text]
             m = _PEOPLE_RE.findall(" ".join(all_texts).lower())
             self._people[conv_key] = int(m[-1]) if m else 0  # số người KHÁCH NÓI (không suy từ số giường)
+            self._kids[conv_key] = bool(_KID_RE.search(" ".join(all_texts).lower()))
             known = known_info(all_texts)
             known = f"[Khách ĐÃ cung cấp trong cuộc trò chuyện: {known} => KHÔNG hỏi lại]\n" if known else ""
             messages.append({"role": "user",
@@ -591,6 +593,13 @@ class Agent:
         elif people and len(people) < need:
             ask = (f"Dạ anh/chị chọn {len(seats)} {unit} mà em mới có thông tin {len(people)} hành khách, "
                    f"anh/chị kiểm tra lại giúp em số người đi và họ tên, năm sinh từng người ạ.")
+        if said and need < said and not self._kids.get(conv_key):
+            # người lớn nhiều hơn chỗ: KHÔNG BAO GIỜ đặt (không đủ chỗ), kể cả khách đồng ý
+            cap = "1 phòng đôi chỉ cho 2 người" if double else "mỗi người lớn 1 giường"
+            return (f"NOT_ENOUGH: khách đi {said} người mà chỉ chọn {len(seats)} {unit} – KHÔNG đủ chỗ ({cap}). "
+                    f"KHÔNG giữ chỗ. Nói khách: \"Dạ {said} người lớn thì cần {said if not double else (said + 1) // 2} "
+                    f"{unit} ạ, anh/chị chọn thêm {unit} giúp em nha.\" Nếu trong đó có bé nhỏ (bé 0–3 tuổi, hoặc bé "
+                    "từ 5 tuổi trở xuống cao dưới 1m3) nằm chung với người lớn thì hỏi tuổi bé rồi mới tính lại.")
         if ask and not confirmed:
             self.store.set_kv(ok_key, sig)
             return (f"NEED_INFO: SỐ LƯỢNG KHÔNG KHỚP (khách nói {said or '?'} người, chọn {len(seats)} {unit}, "
@@ -1069,6 +1078,7 @@ _DAY_RE = re.compile(r"(?<!\w)(hôm nay|tối nay|ngày mai|tối mai|sáng mai|
                      r"|thứ (?:hai|ba|tư|năm|sáu|bảy|2|3|4|5|6|7)|chủ nhật|\d{1,2}/\d{1,2}(?:/\d{2,4})?)(?!\w)")
 _FIX_RE = re.compile(r"nhầm|lộn|không phải|ko phải|k phải|chứ không|chứ k\b|đổi lại|sửa lại|sửa thành|đổi thành|"
                      r"lấy lại|ghi lại|viết lại|thay bằng|à không|ủa không|xin lỗi", re.IGNORECASE)
+_KID_RE = re.compile(r"(?<!\w)(bé|em bé|con nhỏ|trẻ em|trẻ nhỏ|em nhỏ|\d+\s*tuổi|\d+\s*th\b)", re.IGNORECASE)
 _PEOPLE_RE = re.compile(r"(?<!\d)(\d{1,2})\s*(?:người|ng|vé|khách)(?!\w)")
 _HOUR_RE = re.compile(r"(?<![\d/])([12]?\d)\s*(?:h|g|giờ)\s*(\d{2})?(?!\w)")
 _AREAS = ["thủ đức", "quận 9", "q9", "quận 2", "q2", "thủ thiêm", "quận 12", "q12", "gò vấp", "bình thạnh", "tân bình",
