@@ -626,6 +626,31 @@ def admin_set_customer(phone: str, req: HistoryRequest, x_admin_token: str | Non
     return admin_get_customer(phone, x_admin_token)
 
 
+WRONG_TRANSFER_TEXT = "Dạ thông tin chuyển khoản chưa chính xác, quý khách vui lòng kiểm tra lại giúp em ạ."
+
+
+class WrongTransferRequest(BaseModel):
+    handoff_id: int = 0  # phiếu ảnh chuyển khoản nhân viên đánh dấu "Thông tin sai"
+
+
+@app.post("/admin/wrong-transfer/{conv_key}")
+def admin_wrong_transfer(conv_key: str, req: WrongTransferRequest, x_admin_token: str | None = Header(default=None)):
+    """Nhân viên tích "Thông tin sai" trên phiếu chuyển khoản => nhắn khách kiểm tra lại giao dịch."""
+    _check_admin(x_admin_token)
+    senders = _send_to(conv_key)
+    if not senders:
+        raise HTTPException(400, "chỉ gửi được cho khách Facebook (fb:...) hoặc Zalo (zalo:...)")
+    senders[1](WRONG_TRANSFER_TEXT)
+    get_agent().note_sent(conv_key, WRONG_TRANSFER_TEXT)
+    if req.handoff_id:
+        for h in store.list_handoffs(include_resolved=True):
+            if h["id"] == req.handoff_id and h["conv_key"] == conv_key:
+                store.update_handoff(h["id"], f"{h['summary']} | ❌ Nhân viên báo THÔNG TIN CHUYỂN KHOẢN SAI, "
+                                              "đã nhắn khách kiểm tra lại.")
+                break
+    return {"ok": True, "text": WRONG_TRANSFER_TEXT}
+
+
 class ConfirmPaidRequest(BaseModel):
     tickets: int = 1  # số vé trong đơn: 1–3 dùng mẫu thường, từ 4 dùng mẫu vé đoàn
     no_change: bool = False  # vé không hỗ trợ đổi/hủy (ví dụ vé khuyến mãi)

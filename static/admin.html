@@ -312,6 +312,7 @@
           <div><label class="lbl">Giờ, ngày giao dịch</label><input type="text" class="f-time" placeholder="09:35 30/11/2026"></div>
         </div>
         <label class="check"><input type="checkbox" class="f-nochange"><span>Vé không đổi/hủy</span></label>
+        <label class="check wrongbox" hidden><input type="checkbox" class="f-wrong"><span>Thông tin sai (nhắn khách kiểm tra lại giao dịch)</span></label>
         <div class="row-btns">
           <button class="btn-ok a-later" hidden>Đồng ý</button>
           <button class="btn-danger a-refuse" hidden><i data-ic="x"></i> Không đồng ý</button>
@@ -648,7 +649,28 @@ Quy tắc bắt buộc:
       refuse.onclick = () => decide(false);
     }
 
+    if (!manual && h && h.reason_code === "PAYMENT_PROOF") {
+      const box = $(".wrongbox", card), cb = $(".f-wrong", card);
+      box.hidden = false;
+      card.querySelector(".pay-sec").open = true;  // mở sẵn: Xác nhận đã thanh toán / Thông tin sai
+      if (/THÔNG TIN CHUYỂN KHOẢN SAI/.test(h.summary || "")) { cb.checked = true; cb.disabled = true; }
+      cb.onchange = async () => {
+        if (!cb.checked) return;
+        if (!confirm('Nhắn khách: "Dạ thông tin chuyển khoản chưa chính xác, quý khách vui lòng kiểm tra lại giúp em ạ."?')) {
+          cb.checked = false; return;
+        }
+        busy(true);
+        try {
+          await api("POST", "/admin/wrong-transfer/" + encodeURIComponent(key()), { handoff_id: h.id });
+          setMsg(card, "Đã nhắn khách kiểm tra lại thông tin chuyển khoản.", true);
+          cb.disabled = true; card.dataset.dirty = "1";
+        } catch (e) { cb.checked = false; if (e.message !== "401") setMsg(card, "Không gửi được: " + e.message, false); }
+        busy(false);
+      };
+    }
+
     $(".a-paid", card).onclick = async () => {
+      if ($(".f-wrong", card).checked && !confirm("Phiếu này đã đánh dấu Thông tin sai. Vẫn xác nhận đã thanh toán?")) return;
       const tickets = parseInt($(".f-tickets", card).value, 10) || 1;
       const no_change = $(".f-nochange", card).checked;
       const transaction_time = $(".f-time", card).value.trim();

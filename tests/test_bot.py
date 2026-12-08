@@ -1732,3 +1732,20 @@ def test_hold_without_phone_asks_customer(store, monkeypatch):
     assert not called
     assert "SỐ ĐIỆN THOẠI" in json.dumps(client.calls[1], ensure_ascii=False)
     assert not store.list_handoffs()
+
+
+def test_wrong_transfer_info_message(store, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+    sent = []
+    monkeypatch.setattr(main, "store", store)
+    monkeypatch.setattr(main, "_send_to", lambda k: (lambda u: None, lambda t: sent.append(t)))
+    monkeypatch.setattr(main.config, "ADMIN_TOKEN", "t")
+    monkeypatch.setattr(main, "get_agent", lambda: type("A", (), {"note_sent": lambda self, k, t: None})())
+    hid = store.add_handoff("zalo:W1", "zalo", {"reason_code": "PAYMENT_PROOF", "priority": "HIGH",
+                                                 "summary": "Khách gửi ảnh chuyển khoản"})
+    r = TestClient(main.app).post("/admin/wrong-transfer/zalo:W1", json={"handoff_id": hid},
+                                  headers={"X-Admin-Token": "t"})
+    assert r.status_code == 200
+    assert sent == ["Dạ thông tin chuyển khoản chưa chính xác, quý khách vui lòng kiểm tra lại giúp em ạ."]
+    assert "CHUYỂN KHOẢN SAI" in store.list_handoffs()[0]["summary"]
