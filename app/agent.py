@@ -703,9 +703,12 @@ class Agent:
                     "nhất rồi gọi lại hold_seats (Nha Trang thì ghi 'Trung chuyển Nha Trang: <địa chỉ>'). "
                     "TUYỆT ĐỐI không tự đặt tên điểm đón.")
         tet = tet_status(args["route"], args["travel_date"])
-        if tet == "NO_PRICE" or (tet and (double or self._kids.get(conv_key))):
-            why = ("phòng đôi VIP dịp Tết" if double else "trẻ em dịp Tết" if tet == "TET"
-                   else "chiều này trong dịp Tết")
+        if tet and double:
+            return ("NOT_SOLD: dịp Lễ, Tết KHÔNG BÁN phòng đôi. KHÔNG giữ chỗ. Trả lời khách: \"Dạ dịp Tết bên em không bán "
+                    "phòng đôi ạ, anh/chị đặt 2 phòng 1 người (920.000đ/phòng) hoặc đi xe thường (650.000đ/giường) giúp em "
+                    "nha.\" Khách chọn xong thì gửi sơ đồ/giữ chỗ như thường (double_room=false).")
+        if tet == "NO_PRICE" or (tet and self._kids.get(conv_key)):
+            why = "trẻ em dịp Tết" if tet == "TET" else "chiều này trong dịp Tết"
             return (f"NO_PRICE: {why} CHƯA có giá. KHÔNG giữ chỗ. Gọi submit_booking_request (ghi giường khách chọn) để "
                     "điều hành báo giá; trả lời khách: \"Dạ ngày này bên em chưa có giá cho trường hợp của mình, em "
                     "chuyển điều hành báo giá cho anh/chị ngay ạ.\"")

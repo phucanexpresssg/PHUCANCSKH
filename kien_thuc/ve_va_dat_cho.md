@@ -17,7 +17,7 @@ Nhà xe có 2 loại xe:
 - Xe 32 giường (phòng tiêu chuẩn): 330.000đ/vé.
 - Xe phòng VIP:
   - 1 người/phòng: 450.000đ.
-  - 2 người lớn/phòng (phòng đôi): 700.000đ.
+  - 2 người lớn/phòng (phòng đôi): 700.000đ. Dịp LỄ, TẾT KHÔNG BÁN phòng đôi.
 - Giá niêm yết theo tuyến, không thay đổi dù khách đón ở điểm nào dọc đường.
 - Giá trên là giá ngày thường. Dịp lễ Tết giá có thể khác: xem phần chương trình Tết hoặc chuyển điều hành.
 
@@ -46,7 +46,8 @@ Khách hỏi "vé Tết" mà không nói rõ thì HỎI LẠI: "Dạ anh/chị h
 - Vũng Tàu → Nha Trang: từ 23 tháng Chạp đến Mùng 3 (30/01/2027 – 08/02/2027): xe VIP 920.000đ/phòng 1 người.
 - Nha Trang → Vũng Tàu: từ Mùng 3 đến Mùng 10 (08/02/2027 – 15/02/2027): xe VIP 920.000đ/phòng 1 người.
 - Giá niêm yết: đi chặng giữa hay hết tuyến đều cùng giá trên.
-- Phòng đôi VIP (2 người 1 phòng), trẻ em dịp Tết, và chiều ngược lại trong các ngày trên (vd Nha Trang → Sài Gòn trước Mùng 3, Sài Gòn → Nha Trang sau Mùng 3): CHƯA có giá. Nói khách điều hành sẽ báo giá, vẫn nhận thông tin và chuyển điều hành.
+- PHÒNG ĐÔI VIP: dịp Lễ, Tết KHÔNG BÁN. Khách đi 2 người xe VIP thì đặt 2 phòng 1 người (920.000đ/phòng) hoặc đi xe thường.
+- Trẻ em dịp Tết, và chiều ngược lại trong các ngày trên (vd Nha Trang → Sài Gòn trước Mùng 3, Sài Gòn → Nha Trang sau Mùng 3): CHƯA có giá. Nói khách điều hành sẽ báo giá, vẫn nhận thông tin và chuyển điều hành.
 - Ngày Tết đặt như ngày thường (gửi sơ đồ, giữ chỗ, gửi chuyển khoản) nhưng TÍNH GIÁ TẾT ở trên.
 - LƯU Ý VÉ TẾT (báo khách khi báo giá Tết và khi đặt vé Tết, gửi nguyên văn):
 ⚠️ Lưu ý quan trọng:
@@ -63,7 +64,7 @@ Khách hỏi "vé Tết" mà không nói rõ thì HỎI LẠI: "Dạ anh/chị h
   - Xe 32 giường: cọc 380.000đ.
   - Xe phòng VIP: cọc 550.000đ.
 - Đây là tiền CỌC TRƯỚC để giữ chỗ, chưa phải giá vé Tết chính thức. Không nói với khách đây là giá vé cuối cùng.
-- Phòng đôi VIP (2 người) và trẻ em dịp Tết: CHƯA có giá. Nói khách nhà xe chưa báo giá phần này, điều hành sẽ báo sau; vẫn nhận thông tin để chuyển điều hành.
+- Phòng đôi VIP (2 người): dịp Lễ, Tết KHÔNG BÁN. Trẻ em dịp Tết: CHƯA có giá. Nói khách nhà xe chưa báo giá phần này, điều hành sẽ báo sau; vẫn nhận thông tin để chuyển điều hành.
 - Cách cọc: khách chốt chuyến/loại xe với điều hành, điều hành gửi thông tin chuyển khoản. Trợ lý không tự gửi số tài khoản.
 
 ## Cách đặt vé

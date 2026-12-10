@@ -2016,3 +2016,11 @@ def test_tet_lunar_2027_prices_and_rules(store):
         "new_route": "Sài Gòn - Nha Trang", "new_date": "03/02/2027", "new_time": "20:00", "new_seat": "A2",
         "pickup_point": "x", "ticket_price": "650.000đ"})
     assert m.startswith("NO_CHANGE_TET") and store.list_handoffs() == []
+
+
+def test_no_double_room_on_tet(store):
+    a = dict(HOLD_ARGS, route="Sài Gòn - Nha Trang (VIP)", travel_date="01/02/2027", seats=["VIP1"],
+             double_room=True, ticket_price="920.000đ", total_amount=920000)
+    r = Agent(store, FakeClient([]))._hold_seats("zalo:T2", "zalo", a)
+    assert r.startswith("NOT_SOLD") and "không bán" in r
+    assert "Dịp LỄ, TẾT KHÔNG BÁN phòng đôi" in kb.query("TICKET_BOOKING", "phòng đôi giá bao nhiêu")
