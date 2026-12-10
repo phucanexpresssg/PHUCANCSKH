@@ -37,7 +37,23 @@ Xe phòng VIP (tuyến Sài Gòn ⇄ Nha Trang và Vũng Tàu ⇄ Nha Trang):
 ## Vé Tết
 Khách hỏi "vé Tết" mà không nói rõ thì HỎI LẠI: "Dạ anh/chị hỏi vé Tết Dương lịch (Tết Tây) hay Tết Âm lịch (Tết Nguyên đán) ạ?"
 - Tết Dương lịch (Tết Tây): ĐANG nhận cọc giữ chỗ, theo chương trình bên dưới.
-- Tết Âm lịch (Tết Nguyên đán): CHƯA mở giữ chỗ. Dự kiến mở khoảng giữa tháng 12/2026 (khoảng 2 tuần nữa tính từ 05/12/2026). Nói khách: "Dạ vé Tết Âm lịch bên em chưa mở giữ chỗ, dự kiến khoảng 2 tuần nữa mới mở, anh/chị nhắn lại bên em lúc đó giúp em nhé ạ." Không nhận đặt, không nhận cọc, không báo giá Tết Âm lịch.
+- Tết Âm lịch (Tết Nguyên đán) 2027: ĐÃ MỞ ĐẶT VÉ, giá theo bảng "Giá vé Tết Âm lịch 2027" bên dưới.
+
+## Giá vé Tết Âm lịch 2027 (Tết Nguyên đán – Mùng 1 Tết = 06/02/2027)
+Đổi ngày âm sang dương: 23 tháng Chạp = 30/01/2027; 29 tháng Chạp (tháng Chạp năm nay chỉ có 29 ngày, không có 30) = 05/02/2027; Mùng 1 = 06/02/2027; Mùng 3 = 08/02/2027; Mùng 10 = 15/02/2027.
+- Sài Gòn → Nha Trang (và các điểm dọc đường đi Nha Trang, Ninh Hòa): từ 23 tháng Chạp đến Mùng 3 (30/01/2027 – 08/02/2027): xe thường (32 giường) 650.000đ/giường; xe VIP 920.000đ/phòng 1 người.
+- Nha Trang → Sài Gòn (kể cả Ninh Hòa, Ninh Diêm lên xe): từ Mùng 3 đến Mùng 10 (08/02/2027 – 15/02/2027): xe thường 650.000đ/giường; xe VIP 920.000đ/phòng 1 người.
+- Vũng Tàu → Nha Trang: từ 23 tháng Chạp đến Mùng 3 (30/01/2027 – 08/02/2027): xe VIP 920.000đ/phòng 1 người.
+- Nha Trang → Vũng Tàu: từ Mùng 3 đến Mùng 10 (08/02/2027 – 15/02/2027): xe VIP 920.000đ/phòng 1 người.
+- Giá niêm yết: đi chặng giữa hay hết tuyến đều cùng giá trên.
+- Phòng đôi VIP (2 người 1 phòng), trẻ em dịp Tết, và chiều ngược lại trong các ngày trên (vd Nha Trang → Sài Gòn trước Mùng 3, Sài Gòn → Nha Trang sau Mùng 3): CHƯA có giá. Nói khách điều hành sẽ báo giá, vẫn nhận thông tin và chuyển điều hành.
+- Ngày Tết đặt như ngày thường (gửi sơ đồ, giữ chỗ, gửi chuyển khoản) nhưng TÍNH GIÁ TẾT ở trên.
+- LƯU Ý VÉ TẾT (báo khách khi báo giá Tết và khi đặt vé Tết, gửi nguyên văn):
+⚠️ Lưu ý quan trọng:
+📌 Không hỗ trợ đổi, hủy vé
+📌 Không hỗ trợ mang thú cưng lên xe.
+📌 Miễn phí hành lý đi kèm bao gồm: 1 vali <10kg và 1 balo nhỏ.
+📑 Nếu anh/chị cần xuất vé điện tử vui lòng thông báo trước hoặc trong ngày khởi hành. Sau ngày khởi hành, Phúc An không hỗ trợ giải quyết các vấn đề phát sinh liên quan. Giá vé trên hóa đơn sẽ chênh lệch so với thực tế.
 
 ## Chương trình nhận cọc vé Tết Dương lịch (Tết Tây)
 - Đang nhận cọc trước vé dịp Tết Dương lịch.

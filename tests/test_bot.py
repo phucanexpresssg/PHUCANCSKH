@@ -870,7 +870,7 @@ def test_prompt_understands_slang():
 
 def test_tet_am_duong():
     out = kb.query("TICKET_BOOKING", "vé tết")
-    assert "Tết Dương lịch (Tết Tây) hay Tết Âm lịch" in out and "CHƯA mở giữ chỗ" in out and "cọc 380.000đ" in out
+    assert "Tết Dương lịch (Tết Tây) hay Tết Âm lịch" in out and "ĐÃ MỞ ĐẶT VÉ" in out and "cọc 380.000đ" in out
 
 
 def test_booking_asks_less_and_schedule():
@@ -1993,3 +1993,26 @@ def test_vip_layout_hour_fixes():
     # tiêu đề chuyến VIP trên Vexere: "21:30 (18:30)"
     assert vexere.summarize("Nha Trang - Sài Gòn (VIP)", "09/12/2026", "21:30",
                             {"seats": seats, "head": ["21:30 (18:30)"]}).startswith("OK")
+
+
+def test_tet_lunar_2027_prices_and_rules(store):
+    from app.agent import tet_status
+    assert tet_status("Sài Gòn - Nha Trang", "30/01/2027") == "TET"
+    assert tet_status("Vũng Tàu - Nha Trang (VIP)", "08/02/2027") == "TET"
+    assert tet_status("Sài Gòn - Nha Trang", "09/02/2027") == "NO_PRICE"
+    assert tet_status("Nha Trang - Sài Gòn (VIP)", "15/02/2027") == "TET"
+    assert tet_status("Nha Trang - Sài Gòn", "01/02/2027") == "NO_PRICE"
+    assert tet_status("Nha Trang - Sài Gòn", "16/02/2027") == "" and tet_status("Sài Gòn - Nha Trang", "29/01/2027") == ""
+    out = kb.query("TICKET_BOOKING", "giá vé tết sài gòn nha trang")
+    assert "650.000đ" in out and "920.000đ" in out and "Không hỗ trợ mang thú cưng" in out
+    ag = Agent(store, FakeClient([]))
+    # giá ngày thường cho ngày Tết => bắt sửa giá
+    a = dict(HOLD_ARGS, travel_date="02/02/2027", ticket_price="330.000đ", total_amount=330000)
+    r = ag._hold_seats("zalo:T1", "zalo", a)
+    assert r.startswith("WRONG_PRICE") and "650.000đ" in r
+    # vé Tết không dời
+    m = ag._move_ticket("zalo:T1", "zalo", {"customer_phone": "0901234567", "customer_name": "A",
+        "old_route": "Sài Gòn - Nha Trang", "old_date": "02/02/2027", "old_time": "20:00", "old_seat": "A1",
+        "new_route": "Sài Gòn - Nha Trang", "new_date": "03/02/2027", "new_time": "20:00", "new_seat": "A2",
+        "pickup_point": "x", "ticket_price": "650.000đ"})
+    assert m.startswith("NO_CHANGE_TET") and store.list_handoffs() == []

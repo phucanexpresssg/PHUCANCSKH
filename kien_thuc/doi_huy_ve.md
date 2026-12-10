@@ -48,3 +48,4 @@
 - Thông tin cần: HỌ VÀ TÊN + NĂM SINH + SỐ ĐIỆN THOẠI (số đặt vé).
 - Khách đi ngày đã qua (ví dụ hôm qua): nhà xe hỗ trợ xuất hóa đơn với NGÀY HÔM NAY nếu khách đồng ý. Khách không đồng ý thì xin lỗi: nhà xe chỉ xuất được trong ngày, mong khách thông cảm.
 - Hóa đơn được gửi qua Zalo của khách. Giá vé trên hóa đơn sẽ chênh lệch so với giá thực tế.
+- VÉ TẾT ÂM LỊCH 2027 (các ngày 30/01–15/02/2027 theo bảng giá Tết): KHÔNG hỗ trợ đổi, hủy vé. Không dời vé, không hoàn tiền.

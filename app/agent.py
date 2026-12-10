@@ -702,6 +702,22 @@ class Agent:
                     "điểm đón (query_knowledge_base TICKET_BOOKING), chọn đúng TÊN một điểm trong danh sách gần khách "
                     "nhất rồi gọi lại hold_seats (Nha Trang thì ghi 'Trung chuyển Nha Trang: <địa chỉ>'). "
                     "TUYỆT ĐỐI không tự đặt tên điểm đón.")
+        tet = tet_status(args["route"], args["travel_date"])
+        if tet == "NO_PRICE" or (tet and (double or self._kids.get(conv_key))):
+            why = ("phòng đôi VIP dịp Tết" if double else "trẻ em dịp Tết" if tet == "TET"
+                   else "chiều này trong dịp Tết")
+            return (f"NO_PRICE: {why} CHƯA có giá. KHÔNG giữ chỗ. Gọi submit_booking_request (ghi giường khách chọn) để "
+                    "điều hành báo giá; trả lời khách: \"Dạ ngày này bên em chưa có giá cho trường hợp của mình, em "
+                    "chuyển điều hành báo giá cho anh/chị ngay ạ.\"")
+        if tet:
+            unit = TET_PRICE["VIP" if "(VIP)" in args["route"] else "thường"]
+            want = unit * len(seats)
+            price_txt = re.sub(r"\D", "", args.get("ticket_price") or "")
+            total = args.get("total_amount")
+            if str(unit) not in price_txt or (isinstance(total, int) and total and total != want):
+                return (f"WRONG_PRICE: ngày {args['travel_date']} là dịp TẾT: giá {unit:,}đ/{'phòng' if unit == 920000 else 'giường'}"
+                        .replace(",", ".") + f" x {len(seats)} = {want:,}đ".replace(",", ".") +
+                        f". Gọi lại hold_seats với ticket_price và total_amount={want} đúng giá Tết.")
         # giường đã giữ ở lượt trước (lúc 1 giường bị người khác đặt mất) => không giữ lại
         pkey = f"partial_hold:{conv_key}"
         try:
@@ -780,6 +796,8 @@ class Agent:
                              "KHÔNG gọi submit_booking_request, KHÔNG nói đã thanh toán, KHÔNG gọi send_payment_info: hệ thống "
                              "TỰ GỬI ảnh tài khoản + tin chuyển khoản ngay sau ảnh vé. Khách xin trả tại văn phòng/lên xe "
                              "thì gọi check_customer như thường.")
+                if tet_status(args["route"], args["travel_date"]):
+                    info_tmpl += ("\nVÉ TẾT: cuối tin trả lời THÊM nguyên văn lưu ý (giữ xuống dòng):\n" + TET_NOTES)
                 return (f"HELD: đã đặt (giữ chỗ) giường {', '.join(held)} trên hệ thống. " + info_tmpl if not errors else
                         f"PARTIAL: giữ được {', '.join(held)}, KHÔNG giữ được: {'; '.join(errors)}. "
                         + self._partial_card(conv_key, channel, args, held, errors) + info_tmpl)
@@ -852,6 +870,9 @@ class Agent:
                                    "notes": f"Vé cũ: {where(old)}"})
             return f"STAFF: {why}. Đã gửi nhân viên. Trả lời khách: \"{reply}\""
 
+        if tet_status(old["route"], old["date"]) or tet_status(new["route"], new["date"]):
+            return ("NO_CHANGE_TET: vé dịp Tết KHÔNG hỗ trợ đổi, hủy vé. KHÔNG dời, KHÔNG chuyển nhân viên. Trả lời khách: "
+                    "\"Dạ vé dịp Tết bên em không hỗ trợ đổi, hủy vé ạ, anh/chị thông cảm giúp em.\"")
         if not phone:
             return "NEED_PHONE: hỏi khách SĐT đặt vé rồi gọi lookup_my_tickets trước."
         if phone not in self._linked_phones(conv_key):
@@ -1143,6 +1164,29 @@ def payment_fallback(agent, conv_key: str, b: dict) -> None:
         "reason_code": "BOOKING_REQUEST", "priority": "HIGH", "customer_phone": d.get("customer_phone", ""),
         "summary": "🎫 Bot đã đặt vé nhưng CHƯA gửi được thông tin thanh toán (chưa rõ số tiền). Nhân viên gửi thanh "
                    "toán cho khách. " + booking_summary(d)}, details=d)
+
+
+# Giá vé Tết Âm lịch 2027 (Mùng 1 = 06/02/2027). Chiều đi Nha Trang: 23 Chạp – Mùng 3; chiều về: Mùng 3 – Mùng 10.
+TET_TO_NT = (dt.date(2027, 1, 30), dt.date(2027, 2, 8))
+TET_FROM_NT = (dt.date(2027, 2, 8), dt.date(2027, 2, 15))
+TET_PRICE = {"thường": 650000, "VIP": 920000}
+TET_NOTES = ("⚠️ Lưu ý quan trọng:\n📌 Không hỗ trợ đổi, hủy vé\n📌 Không hỗ trợ mang thú cưng lên xe.\n"
+             "📌 Miễn phí hành lý đi kèm bao gồm: 1 vali <10kg và 1 balo nhỏ.\n"
+             "📑 Nếu anh/chị cần xuất vé điện tử vui lòng thông báo trước hoặc trong ngày khởi hành. Sau ngày khởi hành, "
+             "Phúc An không hỗ trợ giải quyết các vấn đề phát sinh liên quan. Giá vé trên hóa đơn sẽ chênh lệch so với thực tế.")
+
+
+def tet_status(route: str, date: str) -> str:
+    """'' = ngày thường; 'TET' = ngày Tết có giá; 'NO_PRICE' = dịp Tết nhưng chiều này chưa có giá."""
+    try:
+        d = dt.datetime.strptime(vexere.normalize_date(date), "%d/%m/%Y").date()
+    except (vexere.VexereError, ValueError):
+        return ""
+    if not (TET_TO_NT[0] <= d <= TET_FROM_NT[1]):
+        return ""
+    to_nt = not route.strip().startswith("Nha Trang")
+    lo, hi = TET_TO_NT if to_nt else TET_FROM_NT
+    return "TET" if lo <= d <= hi else "NO_PRICE"
 
 
 _YEAR_RE = re.compile(r"(?<!\d)(19[3-9]\d|200\d|201\d)(?!\d)")
