@@ -2024,3 +2024,18 @@ def test_no_double_room_on_tet(store):
     r = Agent(store, FakeClient([]))._hold_seats("zalo:T2", "zalo", a)
     assert r.startswith("NOT_SOLD") and "không bán" in r
     assert "Dịp LỄ, TẾT KHÔNG BÁN phòng đôi" in kb.query("TICKET_BOOKING", "phòng đôi giá bao nhiêu")
+
+
+def test_route_direction_and_mismatch_guard(store):
+    from app import vexere
+    from app.agent import _direction
+    assert vexere.direction("đặt vé nha trang vũng tàu tối mai") == "Nha Trang - Vũng Tàu"
+    assert vexere.direction("dat ve nha trang vung tau") == "Nha Trang - Vũng Tàu"
+    assert vexere.direction("vung tau ra nha trang") == "Vũng Tàu - Nha Trang"
+    assert _direction("đi vũng tàu ngày 12") == "Nha Trang → Vũng Tàu"
+    ag = Agent(store, FakeClient([]))
+    ag._said_route["zalo:R1"] = "Nha Trang - Vũng Tàu"
+    r = ag._hold_seats("zalo:R1", "zalo", dict(HOLD_ARGS))  # AI định đặt Sài Gòn - Nha Trang
+    assert r.startswith("ROUTE_MISMATCH") and 'route="Nha Trang - Vũng Tàu (VIP)"' in r
+    assert ag._check_seats("zalo:R1", {"route": "Nha Trang - Vũng Tàu (VIP)", "travel_date": "12/12/2026",
+                                       "departure_time": "21:00"}) != r  # đúng tuyến thì không chặn

@@ -133,38 +133,72 @@ _MAIN_ENDS = {"sài gòn", "sai gon", "saigon", "sg", "hcm", "hồ chí minh", "
 _VIP_WORD = re.compile(r"vip|limo|cabin|phòng", re.IGNORECASE)
 
 
+def _unaccent(text: str) -> str:
+    """Bỏ dấu từng chữ, GIỮ nguyên độ dài chuỗi (để vị trí khớp với câu gốc)."""
+    import unicodedata
+    return "".join((unicodedata.normalize("NFD", c)[0] if c != "đ" else "d") for c in (text or "").lower())
+
+
+_ORIGIN_W = {"từ", "ở", "tu"}                                                   # <nơi đi>
+_DEST_W = {"về", "đi", "đến", "tới", "ra", "vô", "vào", "di", "den", "toi", "vao"}  # <nơi đến> ("ve" bỏ: lẫn với "vé")
+
+
 def _places(low: str) -> list[tuple[int, str, str, str]]:
-    """[(vị trí, phía, tên khớp, từ đứng trước)] các địa danh trong câu."""
-    out = []
+    """[(vị trí, phía, tên khớp, từ đứng trước)] các địa danh trong câu (không phân biệt có dấu/không dấu)."""
+    low = (low or "").lower()
+    t = _unaccent(low)
+    out, taken = [], set()
     for side, names in _SIDE.items():
-        for n in names:
-            for m in re.finditer(r"(?<!\w)(" + n + r")(?!\w)", low):
-                before = low[max(0, m.start() - 6):m.start()].strip().split(" ")[-1]
-                out.append((m.start(), side, m.group(1), before))
+        for n in sorted(names, key=len, reverse=True):
+            for m in re.finditer(r"(?<![a-z0-9])(" + _unaccent(n) + r")(?![a-z0-9])", t):
+                if any(i in taken for i in range(m.start(), m.end())):
+                    continue
+                taken.update(range(m.start(), m.end()))
+                before = re.findall(r"\w+", low[max(0, m.start() - 8):m.start()])
+                out.append((m.start(), side, n, before[-1] if before else ""))
     return sorted(out)
+
+
+def direction(text: str) -> str:
+    """Chiều khách nói: 'Sài Gòn - Nha Trang', 'Nha Trang - Vũng Tàu'... ('' nếu chưa rõ). Có 1 địa danh thì dựa vào
+    từ đứng trước (từ/ở = nơi đi; về/đi/đến/ra = nơi đến)."""
+    found = _places(text)
+    south = [x for x in found if x[1] != "Nha Trang"]
+    north = [x for x in found if x[1] == "Nha Trang"]
+    origin = next((x for x in found if x[3] in _ORIGIN_W), None)
+    dest = next((x for x in found if x[3] in _DEST_W), None)
+    if south and north:
+        side = (origin if origin and origin[1] != "Nha Trang" else dest if dest and dest[1] != "Nha Trang"
+                else south[0])[1]
+        if origin:
+            to_nt = origin[1] != "Nha Trang"
+        elif dest:
+            to_nt = dest[1] == "Nha Trang"
+        else:
+            to_nt = south[0][0] < north[0][0]
+    elif south and (origin or dest):
+        side = south[0][1]
+        to_nt = bool(origin and origin[1] != "Nha Trang") or not dest
+    elif north and (origin or dest) and not (origin and dest):
+        return ""  # chỉ biết Nha Trang, chưa biết đầu bên kia
+    else:
+        return ""
+    return f"{side} - Nha Trang" if to_nt else f"Nha Trang - {side}"
 
 
 def main_route(text: str, vip: bool | None = None) -> tuple[str, bool]:
     """Câu khách nói (vd "sài gòn đi cam ranh vip") -> (tuyến chính trên hệ thống, có phải chặng giữa không).
-    Không xác định được chiều thì trả ("", False)."""
-    low = (text or "").lower()
-    found = _places(low)
+    Cần đủ 2 đầu; không xác định được thì trả ("", False)."""
+    found = _places(text)
     south = [x for x in found if x[1] != "Nha Trang"]
     north = [x for x in found if x[1] == "Nha Trang"]
     if not south or not north:
         return "", False
-    side = south[0][1]
-    origin = next((x for x in found if x[3] == "từ"), None)
-    dest = next((x for x in found if x[3] in ("về", "đi", "đến", "tới", "ra", "vô", "vào")), None)
-    if origin:
-        to_nt = origin[1] != "Nha Trang"
-    elif dest:
-        to_nt = dest[1] == "Nha Trang"
-    else:
-        to_nt = south[0][0] < north[0][0]
-    route = f"{side} - Nha Trang" if to_nt else f"Nha Trang - {side}"
+    route = direction(text)
+    if not route:
+        return "", False
     if vip is None:
-        vip = bool(_VIP_WORD.search(low))
+        vip = bool(_VIP_WORD.search(text or ""))
     if f"{route} (VIP)" in ROUTES and (vip or route not in ROUTES):
         route += " (VIP)"
     midway = any(x[2] not in _MAIN_ENDS for x in (south[0], north[0]))

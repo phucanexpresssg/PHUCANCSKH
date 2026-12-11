@@ -331,6 +331,7 @@ class Agent:
         self._no_pause: set[str] = set()  # khách vừa được bot đặt vé: không dừng bot, chờ khách xác nhận
         self._payment_text: dict[str, str] = {}
         self._pay_after: set[str] = set()
+        self._said_route: dict[str, str] = {}  # chiều khách nói gần nhất, vd "Nha Trang - Vũng Tàu"
         self._seat_fail: set[str] = set()     # tra sơ đồ giường lỗi => cho phép gửi phiếu không có giường
         self._kb_asked: set[str] = set()      # lượt này đã tra tài liệu chưa
         self._staff_nudged: set[str] = set()  # đã nhắc bot tự xử lý thay vì chuyển điều hành (1 lần/lượt)
@@ -359,6 +360,8 @@ class Agent:
             m = _PEOPLE_RE.findall(" ".join(all_texts).lower())
             self._people[conv_key] = int(m[-1]) if m else 0  # số người KHÁCH NÓI (không suy từ số giường)
             self._kids[conv_key] = bool(_KID_RE.search(" ".join(all_texts).lower()))
+            # chiều khách nói gần nhất (để chặn tra/đặt nhầm tuyến)
+            self._said_route[conv_key] = next((d for d in (vexere.direction(t) for t in reversed(all_texts)) if d), "")
             known = known_info(all_texts)
             known = f"[Khách ĐÃ cung cấp trong cuộc trò chuyện: {known} => KHÔNG hỏi lại]\n" if known else ""
             if self.store.get_kv(f"group_invited:{conv_key}"):
@@ -575,6 +578,23 @@ class Agent:
             log.exception("Lỗi công cụ %s", name)
             return f"KB_ERROR: {e}", True
 
+    def _route_mismatch(self, conv_key: str, route: str, what: str) -> str:
+        """Tuyến AI định tra/đặt khác chiều khách nói => chặn (1 lần cho mỗi cặp lệch; gọi lại y vậy thì cho qua)."""
+        said = self._said_route.get(conv_key, "")
+        base = (route or "").replace(" (VIP)", "").replace(" → ", " - ").strip()
+        if not said or not base or said == base:
+            return ""
+        key, sig = f"route_ok:{conv_key}", f"{said}|{base}"
+        if self.store.get_kv(key) == sig:
+            return ""
+        self.store.set_kv(key, sig)
+        vip = f"{said} (VIP)"
+        right = vip if (vip in vexere.ROUTES and (said not in vexere.ROUTES or "(VIP)" in (route or ""))) else said
+        return (f"ROUTE_MISMATCH: khách nói đi {said.replace(' - ', ' → ')} nhưng em đang {what} tuyến {route}. "
+                f"KHÔNG làm tiếp với tuyến này. Dùng đúng tuyến khách nói: route=\"{right}\" "
+                f"({'tuyến Vũng Tàu chỉ có xe VIP' if 'Vũng Tàu' in said else 'giờ chạy theo chiều này'}) rồi gọi lại. "
+                "Nếu khách vừa ĐỔI ý sang tuyến khác thì hỏi lại khách 1 câu cho chắc.")
+
     def _booking_missing(self, conv_key: str, args: dict) -> list[str]:
         """Những thông tin còn thiếu/sai trên phiếu đặt vé (bot phải tự hỏi khách trước khi gửi điều hành)."""
         miss = []
@@ -625,6 +645,9 @@ class Agent:
         return msg
 
     def _check_seats(self, conv_key: str, args: dict) -> str:
+        bad = self._route_mismatch(conv_key, args.get("route", ""), "tra")
+        if bad:
+            return bad
         text, seats = vexere.check_seats(args["route"], args["travel_date"], args["departure_time"])
         if not seats:  # tra sơ đồ lỗi => bot không tự chọn giường được, cho phép gửi phiếu điều hành
             self._seat_fail.add(conv_key)
@@ -644,6 +667,9 @@ class Agent:
                 "\"Dạ em gửi sơ đồ giường, ô đỏ là đã có người. Anh/chị chọn giường nào ạ?\"")
 
     def _hold_seats(self, conv_key: str, channel: str, args: dict) -> str:
+        bad = self._route_mismatch(conv_key, args.get("route", ""), "đặt")
+        if bad:
+            return bad
         seats = [s.strip().upper() for s in args.get("seats") or [] if s.strip()]
         people = [p for p in args.get("passengers") or [] if (p.get("name") or "").strip()]
         double = bool(args.get("double_room"))
@@ -1234,16 +1260,8 @@ _HOUR_FULL_RE = re.compile(r"(?<![\d/])([12]?\d)\s*(?:h|g|giờ|:)\s*(\d{2})?\s*
 
 
 def _direction(low: str) -> str:
-    to_nt = re.search(r"(về|tới|đến|ra|đi)\s+(nha trang|nt|ntrang)\b", low)
-    from_nt = re.search(r"(từ|ở)\s+(nha trang|nt)\b|nha trang\s+(về|vô|vào|đi)\s", low)
-    vt = re.search(r"vũng tàu|vtau|\bvt\b", low)
-    if from_nt and not to_nt:
-        return "Nha Trang → Vũng Tàu" if vt else "Nha Trang → Sài Gòn"
-    if vt:
-        return "Vũng Tàu → Nha Trang"
-    if to_nt or any(re.search(r"(?<!\w)" + re.escape(a) + r"(?!\w)", low) for a in _SG):
-        return "Sài Gòn → Nha Trang"
-    return ""
+    """Chiều khách nói, dạng 'Sài Gòn → Nha Trang' ('' nếu chưa rõ)."""
+    return vexere.direction(low).replace(" - ", " → ")
 
 
 # Giờ xe đón ở Ninh Diêm / Ninh Hòa (chiều về) theo lịch trình trên hệ thống bán vé; giờ chuyến là giờ ở VP Nha Trang.
