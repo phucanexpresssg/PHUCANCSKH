@@ -184,7 +184,9 @@ def handle_fb_event(ev: dict) -> None:
                 notify_image(conv, ev.get("image_url", ""))
                 return
             log.info("Facebook: khách %s nhắn: %s", conv, text[:80])
-            answer = get_agent().reply(conv, "FB_INBOX", text)
+            answer = reply_fresh(conv, "FB_INBOX", text)
+            if answer is SUPERSEDED:
+                return
             send_images(conv, lambda url: facebook.send_image(ev["user_id"], url, page_id=page))
             if answer:
                 facebook.send_message(ev["user_id"], answer, page_id=page)
@@ -240,6 +242,29 @@ def collect_burst(conv: str, text: str) -> str | None:
     if len(texts) < len(items):
         texts.append(IMAGE_MARK)
     return "\n".join(texts)
+
+
+SUPERSEDED = object()
+
+
+def reply_fresh(conv: str, channel: str, text: str):
+    """Bot trả lời; nếu trong lúc bot đang soạn mà khách NHẮN THÊM thì bỏ câu trả lời cũ (khách chưa thấy), trả lại
+    lịch sử như trước và gộp tin này vào lượt trả lời tin mới => khách chỉ nhận 1 câu trả lời bám đúng tin cuối.
+    Chỉ bỏ khi lượt đó chưa làm gì thật (chưa chuyển nhân viên, chưa giữ chỗ, chưa có ảnh chờ gửi)."""
+    agent = get_agent()
+    seq = _burst_seq.get(conv)
+    hk = agent._history_key(conv)
+    snap, h0, hold0 = store.load_messages(hk), store.count_handoffs(conv), agent._holds.get(conv)
+    answer = agent.reply(conv, channel, text)
+    newer = _burst_seq.get(conv) != seq
+    acted = (store.count_handoffs(conv) != h0 or agent._holds.get(conv) is not hold0
+             or agent.pending_images.get(conv) or agent.pending_after.get(conv))
+    if answer and newer and not acted:
+        store.save_messages(hk, snap)
+        store.set_kv(f"carry:{conv}", ((store.get_kv(f"carry:{conv}") or "") + text + "\n")[-3000:])
+        log.info("Khách %s vừa nhắn thêm => bỏ câu trả lời cũ, trả lời gộp ở tin mới", conv)
+        return SUPERSEDED
+    return answer
 
 
 RECEIPT_ACK = "Dạ em đã nhận ảnh chuyển khoản của anh/chị. Bên em kiểm tra và xác nhận vé ngay ạ."
@@ -497,7 +522,9 @@ def handle_zalo_event(ev: dict) -> None:
             notify_image(conv, ev.get("image_url", ""))
             return
         log.info("Zalo: khách %s nhắn: %s", conv, text[:80])
-        answer = get_agent().reply(conv, "ZALO_OA", text)
+        answer = reply_fresh(conv, "ZALO_OA", text)
+        if answer is SUPERSEDED:
+            return
         send_images(conv, lambda url: zalo_client.send_image(ev["user_id"], url))
         if answer:
             zalo_client.send_text(ev["user_id"], answer)

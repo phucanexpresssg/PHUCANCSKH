@@ -2054,3 +2054,40 @@ def test_old_ticket_image_gives_passengers_not_trip():
     k = known_info([t.split(receipt.OLD_TICKET_SEP)[0], "đi như vé này, nha trang về vũng tàu 12/12"])
     assert "0912412451" in k and "1992" in k and "A7" not in k and "01/11" not in k
     assert main.image_mark("https://img/other.jpg") == main.IMAGE_MARK
+
+
+def test_chat_asn_guards(store):
+    from app.agent import said_hour
+    from app.prompt import SYSTEM_PROMPT
+    assert said_hour(["tối mai NT vũng tau", "tt tại văn phòng tối mai chuyến 21h", "có 2ng và 1 bé 7t"]) == "21:00"
+    ag = Agent(store, FakeClient([]))
+    ag._said_route["zalo:A"], ag._said_hour["zalo:A"] = "Nha Trang - Vũng Tàu", "21:00"
+    args = {"route": "Nha Trang - Vũng Tàu (VIP)", "travel_date": "11/12/2026", "departure_time": "20:00"}
+    assert ag._check_seats("zalo:A", args).startswith("HOUR_MISMATCH")
+    # trẻ em xe VIP: nhắc phụ thu 1 lần
+    ag._said_hour["zalo:A"] = "20:00"
+    ag._kids["zalo:A"] = True
+    h = dict(HOLD_ARGS, route="Nha Trang - Vũng Tàu (VIP)", travel_date="11/12/2026", seats=["VIP1", "VIP2"],
+             ticket_price="450.000đ x 2", total_amount=900000)
+    assert ag._hold_seats("zalo:A", "zalo", h).startswith("KID_PRICE")
+    assert "BÁM SÁT KHÁCH" in SYSTEM_PROMPT and "KHÔNG phải đi tối nay" in SYSTEM_PROMPT
+
+
+def test_reply_superseded_when_customer_sends_more(store, monkeypatch):
+    from app import main
+    monkeypatch.setattr(main, "store", store)
+    ag = Agent(store, FakeClient([text("Dạ anh/chị đi mấy người ạ?"), text("Dạ 2 người chuyến 21h ạ.")]))
+    monkeypatch.setattr(main, "get_agent", lambda: ag)
+    main._burst_seq["zalo:S"] = 1
+    orig = ag.reply
+    def reply_and_new_msg(*a, **k):
+        out = orig(*a, **k)
+        main._burst_seq["zalo:S"] = 2  # khách nhắn thêm trong lúc bot đang soạn
+        return out
+    monkeypatch.setattr(ag, "reply", reply_and_new_msg)
+    assert main.reply_fresh("zalo:S", "zalo", "tối mai NT vũng tàu") is main.SUPERSEDED
+    assert store.load_messages("zalo:S") == [] and "vũng tàu" in store.get_kv("carry:zalo:S")
+    monkeypatch.setattr(ag, "reply", orig)
+    assert main.reply_fresh("zalo:S", "zalo", "2 người 21h") == "Dạ 2 người chuyến 21h ạ."
+    assert store.get_kv("carry:zalo:S") == ""
+    assert "tối mai NT vũng tàu" in str(store.load_messages("zalo:S"))

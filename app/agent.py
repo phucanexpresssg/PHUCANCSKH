@@ -331,7 +331,8 @@ class Agent:
         self._no_pause: set[str] = set()  # khách vừa được bot đặt vé: không dừng bot, chờ khách xác nhận
         self._payment_text: dict[str, str] = {}
         self._pay_after: set[str] = set()
-        self._said_route: dict[str, str] = {}  # chiều khách nói gần nhất, vd "Nha Trang - Vũng Tàu"
+        self._said_route: dict[str, str] = {}
+        self._said_hour: dict[str, str] = {}  # giờ chuyến khách nói gần nhất, vd "21:00"  # chiều khách nói gần nhất, vd "Nha Trang - Vũng Tàu"
         self._seat_fail: set[str] = set()     # tra sơ đồ giường lỗi => cho phép gửi phiếu không có giường
         self._kb_asked: set[str] = set()      # lượt này đã tra tài liệu chưa
         self._staff_nudged: set[str] = set()  # đã nhắc bot tự xử lý thay vì chuyển điều hành (1 lần/lượt)
@@ -350,6 +351,10 @@ class Agent:
             self._staff_nudged.discard(conv_key)
             if self.store.is_paused(conv_key):
                 return None
+            carry = self.store.get_kv(f"carry:{conv_key}")
+            if carry:  # tin khách nhắn ngay trước (câu trả lời cho tin đó đã bỏ vì khách nhắn thêm) => gộp
+                self.store.set_kv(f"carry:{conv_key}", "")
+                text = carry + text
             messages = self.store.load_messages(self._history_key(conv_key))
             today = dt.datetime.now(VN_TZ).strftime("%Y-%m-%d")
             note = self.store.get_kv(f"botnote:{conv_key}")
@@ -362,6 +367,7 @@ class Agent:
             self._people[conv_key] = int(m[-1]) if m else 0  # số người KHÁCH NÓI (không suy từ số giường)
             self._kids[conv_key] = bool(_KID_RE.search(" ".join(all_texts).lower()))
             # chiều khách nói gần nhất (để chặn tra/đặt nhầm tuyến)
+            self._said_hour[conv_key] = said_hour(all_texts)
             self._said_route[conv_key] = next((d for d in (vexere.direction(t) for t in reversed(all_texts)) if d), "")
             known = known_info(all_texts)
             known = f"[Khách ĐÃ cung cấp trong cuộc trò chuyện: {known} => KHÔNG hỏi lại]\n" if known else ""
@@ -596,6 +602,23 @@ class Agent:
                 f"({'tuyến Vũng Tàu chỉ có xe VIP' if 'Vũng Tàu' in said else 'giờ chạy theo chiều này'}) rồi gọi lại. "
                 "Nếu khách vừa ĐỔI ý sang tuyến khác thì hỏi lại khách 1 câu cho chắc.")
 
+    def _hour_mismatch(self, conv_key: str, route: str, hour: str, what: str) -> str:
+        """Giờ AI định tra/đặt khác giờ khách chọn => chặn 1 lần (gọi lại y vậy thì cho qua)."""
+        said = self._said_hour.get(conv_key, "")
+        try:
+            got = vexere.fix_hour(route, hour)
+            want = vexere.fix_hour(route, said) if said else ""
+        except Exception:
+            return ""
+        if not want or got == want:
+            return ""
+        key, sig = f"hour_ok:{conv_key}", f"{want}|{got}|{route}"
+        if self.store.get_kv(key) == sig:
+            return ""
+        self.store.set_kv(key, sig)
+        return (f"HOUR_MISMATCH: khách chọn chuyến {want} nhưng em đang {what} chuyến {got}. KHÔNG làm tiếp; gọi lại với "
+                f"departure_time=\"{want}\". Chỉ khi khách vừa đổi sang giờ {got} thì gọi lại y vậy.")
+
     def _booking_missing(self, conv_key: str, args: dict) -> list[str]:
         """Những thông tin còn thiếu/sai trên phiếu đặt vé (bot phải tự hỏi khách trước khi gửi điều hành)."""
         miss = []
@@ -646,13 +669,19 @@ class Agent:
         return msg
 
     def _check_seats(self, conv_key: str, args: dict) -> str:
-        bad = self._route_mismatch(conv_key, args.get("route", ""), "tra")
+        bad = (self._route_mismatch(conv_key, args.get("route", ""), "tra")
+               or self._hour_mismatch(conv_key, args.get("route", ""), args.get("departure_time", ""), "tra"))
         if bad:
             return bad
         text, seats = vexere.check_seats(args["route"], args["travel_date"], args["departure_time"])
         if not seats:  # tra sơ đồ lỗi => bot không tự chọn giường được, cho phép gửi phiếu điều hành
             self._seat_fail.add(conv_key)
             return text
+        if "(VIP)" in args["route"] and not any(x["code"].upper().startswith("VIP") for x in seats):
+            # tuyến VIP mà sơ đồ là xe giường (mã A/B/C) => sai chuyến (giờ khác/xe tăng cường): không gửi cho khách
+            return (f"WRONG_BUS: chuyến {args['departure_time']} trên hệ thống là xe GIƯỜNG (mã A/B/C), KHÔNG phải xe "
+                    "phòng VIP (mã VIP1, VIP2...). KHÔNG gửi sơ đồ này. Kiểm tra lại giờ khách chọn (chuyến VIP của "
+                    "tuyến này) rồi gọi lại check_seats; nếu đúng giờ khách chọn mà vẫn vậy thì chuyển điều hành.")
         try:
             title = f"{args['route']} • {args['departure_time']} • {args['travel_date']}"
             url = seatmap.save(seatmap.render_png(seats, title))
@@ -668,9 +697,18 @@ class Agent:
                 "\"Dạ em gửi sơ đồ giường, ô đỏ là đã có người. Anh/chị chọn giường nào ạ?\"")
 
     def _hold_seats(self, conv_key: str, channel: str, args: dict) -> str:
-        bad = self._route_mismatch(conv_key, args.get("route", ""), "đặt")
+        bad = (self._route_mismatch(conv_key, args.get("route", ""), "đặt")
+               or self._hour_mismatch(conv_key, args.get("route", ""), args.get("departure_time", ""), "đặt"))
         if bad:
             return bad
+        if "(VIP)" in args.get("route", "") and self._kids.get(conv_key) and not args.get("double_room"):
+            kkey, ksig = f"kid_ok:{conv_key}", f"{args.get('total_amount')}|{','.join(args.get('seats') or [])}"
+            if self.store.get_kv(kkey) != ksig:
+                self.store.set_kv(kkey, ksig)
+                return ("KID_PRICE: khách có TRẺ EM đi xe VIP. Theo tài liệu: bé ≤5 tuổi (cao dưới 1m3) nằm chung MIỄN PHÍ; "
+                        "bé 6–10 tuổi nằm chung phòng người lớn, PHỤ THU 50% giá phòng (vd 450.000đ + 225.000đ); bé >10 "
+                        "tuổi chuyển điều hành. Tính phụ thu vào ticket_price và total_amount rồi gọi lại hold_seats "
+                        "(nếu đã tính đúng rồi thì gọi lại y vậy). KHÔNG hỏi khách bé có cần giường riêng.")
         seats = [s.strip().upper() for s in args.get("seats") or [] if s.strip()]
         people = [p for p in args.get("passengers") or [] if (p.get("name") or "").strip()]
         double = bool(args.get("double_room"))
@@ -1049,7 +1087,9 @@ class Agent:
         if not h.get("cards"):
             return "OK: không thấy vé nào của SĐT này trên hệ thống. Hỏi lại khách SĐT đặt vé có đúng không."
         return ("OK: các vé của khách trên hệ thống (mới nhất trước):\n- " + "\n- ".join(h["cards"]) +
-                "\nChỉ trả lời đúng điều khách hỏi, ngắn gọn (giờ, ngày, giường, trạng thái, mã vé). KHÔNG nói giờ đón.")
+                "\nKhách HỎI về vé của mình => chỉ trả lời đúng điều khách hỏi, ngắn gọn (giờ, ngày, giường, trạng thái, "
+                "mã vé), KHÔNG nói giờ đón. Khách muốn đặt vé MỚI \"đi như vé này\" => KHÔNG đọc lại vé cũ cho khách; "
+                "lấy họ tên/năm sinh/số người trên vé cũ (nếu có) dùng cho vé mới, chỉ hỏi phần còn thiếu.")
 
     def _check_customer(self, conv_key: str, channel: str, phone: str, method: str = "văn phòng") -> str:
         """Khách muốn trả tại văn phòng / lên xe: KHÔNG tự quyết, gửi phiếu cho nhân viên xác nhận trên trang điều hành."""
@@ -1297,6 +1337,25 @@ def pick_trip(low: str) -> str:
         return (f"chuyến {hh} {route} = {kind} {price}/{'phòng' if 'VIP' in kind else 'giường'} "
                 "(khách chọn giờ = ĐÃ CHỌN loại xe và giá này, KHÔNG hỏi lại loại xe)")
     return f"giờ {hh}"
+
+
+def said_hour(texts: list[str]) -> str:
+    """Giờ chuyến khách nói gần nhất (dạng HH:MM), chỉ nhận giờ có trong lịch chạy; '' nếu chưa nói."""
+    valid = {h for v in TRIPS.values() for h in v}
+    for t in reversed(texts):
+        low = t.lower()
+        hours = _HOUR_FULL_RE.findall(low)
+        if not hours:
+            continue
+        h, mnt, part = hours[-1]
+        h = int(h)
+        if h < 12 and part in ("tối", "đêm", "chiều") or (h in (8, 9, 10) and not part and mnt in ("", "00", "30", "15")
+                                                               and not re.search(r"sáng|trưa", low)):
+            h += 12 if h < 12 else 0
+        hh = f"{h}h{mnt or '00'}"
+        if hh in valid:
+            return f"{h:02d}:{mnt or '00'}"
+    return ""
 
 
 def known_info(texts: list[str]) -> str:
