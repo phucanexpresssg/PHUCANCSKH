@@ -73,6 +73,35 @@ _READ_JS = r"""() => {
 }"""
 
 
+_TRIP_JS = r"""() => {
+  const t = (document.body && document.body.innerText) || '';
+  const m = t.match(/(\d{1,2}:\d{2})\s*(?:\(\d{1,2}:\d{2}\))?\s*•\s*(\d{1,2}\/\d{1,2}\/\d{4})\s*•\s*([^•\n]+?)\s*•/);
+  return m ? {hour: m[1], date: m[2], route: m[3].trim()} : null;
+}"""
+
+
+def _same_route(a: str, b: str) -> bool:
+    n = lambda x: re.sub(r"\s+", " ", (x or "").replace("–", "-")).strip().lower()
+    return n(a) == n(b)
+
+
+def trip_problem(trip: dict | None, route: str, date: str, hour: str) -> str:
+    """Trang Vexere đang mở đúng chuyến chưa (theo dòng tiêu đề chuyến). '' = đúng hoặc không đọc được tiêu đề."""
+    if not trip:
+        return ""
+    got = f"{trip.get('route')} {trip.get('hour')} {trip.get('date')}"
+    if not _same_route(trip.get("route", ""), route):
+        return f"trang đang mở tuyến \"{trip.get('route')}\" ({got}), không phải {route}"
+    try:
+        if normalize_date(trip.get("date", "")) != normalize_date(date):
+            return f"trang đang mở ngày {trip.get('date')}, không phải {date}"
+        if normalize_hour(trip.get("hour", "")) != normalize_hour(hour):
+            return f"trang đang mở chuyến {trip.get('hour')}, không phải {hour}"
+    except VexereError:
+        return ""
+    return ""
+
+
 def _seat_sel(pos: str) -> str:
     """Ô giường theo vị trí: vị trí thật của Vexere, hoặc vị trí bot tự gán (xe VIP không có data-position)."""
     return f'.vbooking-sheet li.seat[data-position="{pos}"], [data-bot-pos="{pos}"]'
@@ -272,6 +301,9 @@ def render_map(seats: list[dict]) -> str:
 
 
 def summarize(route: str, date: str, hour: str, data: dict) -> str:
+    bad = trip_problem(data.get("trip"), route, date, hour)
+    if bad:
+        return f"NOT_FOUND: {bad}."
     seats = data.get("seats") or []
     free = [s["code"] for s in seats if s["free"]]
     if not seats:
@@ -417,19 +449,43 @@ class _Worker:
             page.wait_for_selector(".vbooking-sheet li.seat, .vbooking-sheet [data-position], .vbooking-sheet .seat-code",
                                    timeout=20000)
             page.wait_for_timeout(1500)  # chờ sơ đồ vẽ xong
-            return page, True
         except Exception:
-            data = page.evaluate(_READ_JS) or {}
-            if not data.get("loggedIn"):
-                raise VexereError("NEED_LOGIN: phiên đăng nhập Vexere đã hết, nhân viên chạy xem_vexere.bat để đăng nhập lại.")
-            # đăng nhập rồi mà không thấy sơ đồ => lưu trang + ảnh để xem vì sao (hay gặp ở xe VIP)
-            tag = "vip" if "VIP" in route else "thuong"
-            _dump_page(page, f"khong_thay_so_do_{tag}")
-            try:
-                page.screenshot(path=str(config.ROOT / "data" / f"vexere_khong_thay_so_do_{tag}.png"), full_page=True)
-            except Exception:
-                pass
-            return page, False
+            pass
+        else:
+            bad = trip_problem(page.evaluate(_TRIP_JS), route, date, hour)
+            if bad:
+                # Vexere hay mở tuyến cũ/mặc định thay vì tuyến trên địa chỉ => đổi lại địa chỉ để trang chuyển chuyến
+                log.warning("Vexere mở sai chuyến (%s), chuyển lại", bad)
+                want = trip_url(ROUTES[route], date, hour).split("#", 1)[1]
+                page.evaluate("h => { location.hash = ''; setTimeout(() => { location.hash = h; }, 300); }", want)
+                try:
+                    page.wait_for_function(
+                        "([r, d, h]) => { const t = document.body.innerText || ''; "
+                        "return t.includes('• ' + r + ' •') && t.includes(d) && t.includes(h); }",
+                        arg=[route, date, hour], timeout=15000)
+                    page.wait_for_timeout(1500)
+                except Exception:
+                    pass
+                bad = trip_problem(page.evaluate(_TRIP_JS), route, date, hour)
+                if bad:
+                    _dump_page(page, "mo_sai_chuyen")
+                    try:
+                        page.screenshot(path=str(config.ROOT / "data" / "vexere_mo_sai_chuyen.png"))
+                    except Exception:
+                        pass
+                    raise VexereError(f"WRONG_TRIP: {bad}. Bot KHÔNG tra/giữ chỗ trên chuyến này.")
+            return page, True
+        data = page.evaluate(_READ_JS) or {}
+        if not data.get("loggedIn"):
+            raise VexereError("NEED_LOGIN: phiên đăng nhập Vexere đã hết, nhân viên chạy xem_vexere.bat để đăng nhập lại.")
+        # đăng nhập rồi mà không thấy sơ đồ => lưu trang + ảnh để xem vì sao (hay gặp ở xe VIP)
+        tag = "vip" if "VIP" in route else "thuong"
+        _dump_page(page, f"khong_thay_so_do_{tag}")
+        try:
+            page.screenshot(path=str(config.ROOT / "data" / f"vexere_khong_thay_so_do_{tag}.png"), full_page=True)
+        except Exception:
+            pass
+        return page, False
 
     def _lookup(self, ctx, phone: str) -> dict:
         """Gõ SĐT vào ô tìm kiếm (ô tra SĐT / mã vé) của Vexere, đếm vé đã đi và vé đã hủy của khách."""
@@ -464,6 +520,7 @@ class _Worker:
     def _read(self, ctx, route: str, date: str, hour: str) -> tuple[str, list]:
         page, ok = self._open_trip(ctx, route, date, hour)
         data = page.evaluate(_READ_JS) or {}
+        data["trip"] = page.evaluate(_TRIP_JS)
         if ok and not data.get("seats"):  # có sơ đồ nhưng không đọc được mã giường (giao diện khác, vd xe VIP)
             _dump_page(page, "khong_doc_duoc_so_do_" + ("vip" if "VIP" in route else "thuong"))
         text = summarize(route, date, hour, data)

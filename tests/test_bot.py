@@ -2091,3 +2091,15 @@ def test_reply_superseded_when_customer_sends_more(store, monkeypatch):
     assert main.reply_fresh("zalo:S", "zalo", "2 người 21h") == "Dạ 2 người chuyến 21h ạ."
     assert store.get_kv("carry:zalo:S") == ""
     assert "tối mai NT vũng tàu" in str(store.load_messages("zalo:S"))
+
+
+def test_wrong_trip_on_page_is_refused():
+    from app import vexere
+    trip = {"hour": "20:00", "date": "11/12/2026", "route": "Sài Gòn - Nha Trang"}
+    assert "Sài Gòn - Nha Trang" in vexere.trip_problem(trip, "Nha Trang - Vũng Tàu (VIP)", "11/12/2026", "21:00")
+    assert vexere.trip_problem(trip, "Sài Gòn - Nha Trang (VIP)", "11/12/2026", "20:00")  # thường ≠ VIP
+    assert vexere.trip_problem(dict(trip, route="Nha Trang - Vũng Tàu (VIP)", hour="21:00"),
+                               "Nha Trang - Vũng Tàu (VIP)", "11/12/2026", "21:00") == ""
+    out = vexere.summarize("Nha Trang - Vũng Tàu (VIP)", "11/12/2026", "21:00",
+                           {"seats": [{"code": "A1", "pos": "1_1_1", "free": True}], "trip": trip})
+    assert out.startswith("NOT_FOUND")
