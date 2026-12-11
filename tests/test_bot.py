@@ -2039,3 +2039,18 @@ def test_route_direction_and_mismatch_guard(store):
     assert r.startswith("ROUTE_MISMATCH") and 'route="Nha Trang - Vũng Tàu (VIP)"' in r
     assert ag._check_seats("zalo:R1", {"route": "Nha Trang - Vũng Tàu (VIP)", "travel_date": "12/12/2026",
                                        "departure_time": "21:00"}) != r  # đúng tuyến thì không chặn
+
+
+def test_old_ticket_image_gives_passengers_not_trip():
+    from app import main, receipt
+    from app.agent import known_info
+    url = "https://img/x.jpg"
+    receipt._parsed[url] = {"is_receipt": False, "is_ticket": True, "phone": "0912412451",
+                            "passengers": [{"name": "Nguyễn Văn Thông", "birth_year": "1992"}],
+                            "route": "Sài Gòn - Nha Trang", "travel_date": "01/11/2026", "departure_time": "20:00",
+                            "seats": "A7", "pickup": "Ngã 4 Thủ Đức"}
+    t = main.image_mark(url)
+    assert "Nguyễn Văn Thông (1992)" in t and "SĐT 0912412451" in t and receipt.OLD_TICKET_SEP in t
+    k = known_info([t.split(receipt.OLD_TICKET_SEP)[0], "đi như vé này, nha trang về vũng tàu 12/12"])
+    assert "0912412451" in k and "1992" in k and "A7" not in k and "01/11" not in k
+    assert main.image_mark("https://img/other.jpg") == main.IMAGE_MARK

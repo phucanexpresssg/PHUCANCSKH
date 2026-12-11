@@ -28,7 +28,15 @@ Trả về DUY NHẤT một đối tượng JSON, không thêm chữ nào khác:
  "receiver": "TÊN người nhận tiền (chủ tài khoản nhận) nếu thấy",
  "receiver_account": "SỐ TÀI KHOẢN nhận tiền nếu thấy (giữ nguyên dấu * nếu bị che)",
  "receiver_bank": "NGÂN HÀNG của tài khoản NHẬN tiền nếu thấy",
- "bank": "ngân hàng hoặc ứng dụng của người CHUYỂN"}
+ "bank": "ngân hàng hoặc ứng dụng của người CHUYỂN",
+ "is_ticket": true/false (ảnh VÉ XE / thông tin vé / phiếu đặt chỗ cũ có tên hành khách, SĐT, giường hoặc chuyến),
+ "passengers": [{"name": "họ tên hành khách", "birth_year": "năm sinh nếu có"}],
+ "phone": "SĐT trên vé",
+ "route": "tuyến/chiều đi trên vé",
+ "travel_date": "ngày đi DD/MM/YYYY",
+ "departure_time": "giờ chuyến",
+ "seats": "mã giường/phòng",
+ "pickup": "điểm đón trên vé"}
 Chỉ chép đúng những gì nhìn thấy trên ảnh, không đoán."""
 
 
@@ -103,6 +111,35 @@ def _ask_openai(data: bytes, mime: str) -> str:
 
 
 UNREADABLE = {"unreadable": True}
+OLD_TICKET_SEP = "|| chuyến trên vé cũ (KHÔNG dùng cho vé mới):"
+_parsed: dict[str, dict] = {}  # kết quả đọc ảnh gần đây (ảnh vé cũ => đưa thông tin cho bot)
+
+
+def ticket_text(url: str) -> str:
+    """Ảnh khách gửi là VÉ CŨ => câu mô tả thông tin trên vé cho bot đọc; không phải vé => ''."""
+    info = _parsed.get(url) or {}
+    if not info.get("is_ticket") or info.get("is_receipt"):
+        return ""
+    people = []
+    for p in info.get("passengers") or []:
+        if isinstance(p, dict) and str(p.get("name") or "").strip():
+            y = str(p.get("birth_year") or "").strip()
+            people.append(str(p["name"]).strip() + (f" ({y})" if y else ""))
+    who = [("hành khách: " + ", ".join(people)) if people else ""]
+    if str(info.get("phone") or "").strip():
+        who.append(f"SĐT {str(info['phone']).strip()}")
+    old = []
+    for key, label in (("route", "tuyến"), ("travel_date", "ngày"), ("departure_time", "giờ"),
+                       ("seats", "giường"), ("pickup", "điểm đón")):
+        v = str(info.get(key) or "").strip()
+        if v:
+            old.append(f"{label} {v}")
+    who_s, old_s = "; ".join(x for x in who if x), "; ".join(old)
+    if not (who_s or old_s):
+        return ""
+    return (f"(Khách gửi ẢNH VÉ CŨ. Người đi trên vé: {who_s or 'không đọc được'} {OLD_TICKET_SEP} {old_s or '-'}. "
+            "Họ tên/năm sinh/SĐT dùng cho vé mới nếu khách nói đi như vé này; ngày, giờ, giường, tuyến của vé mới "
+            "theo điều khách nói BÂY GIỜ, KHÔNG lấy theo vé cũ.)")
 
 
 def read_receipt(url: str) -> dict | None:
@@ -118,6 +155,9 @@ def read_receipt(url: str) -> dict | None:
     info = _parse_json(raw)
     if not info:
         return UNREADABLE
+    _parsed[url] = info
+    while len(_parsed) > 20:
+        _parsed.pop(next(iter(_parsed)))
     if not info.get("is_receipt"):
         return None
     keys = ("amount", "time", "date", "content", "receiver", "receiver_account", "receiver_bank", "bank")

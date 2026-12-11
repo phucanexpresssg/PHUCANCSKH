@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import anthropic
 
-from . import booking_flow, config, customer_history, kb, payment, seatmap, vexere
+from . import booking_flow, config, customer_history, kb, payment, receipt, seatmap, vexere
 from .notify import format_handoff, notify_staff
 from .prompt import SYSTEM_PROMPT
 from .store import Store
@@ -356,7 +356,8 @@ class Agent:
             if note:
                 self.store.set_kv(f"botnote:{conv_key}", "")
                 note = f"[Hệ thống đã tự gửi khách: {note}]\n"
-            all_texts = [*_user_texts(messages), text]
+            # ảnh vé cũ: chỉ lấy người đi (tên, năm sinh, SĐT), bỏ ngày/giờ/giường/tuyến cũ khi rút thông tin
+            all_texts = [t.split(receipt.OLD_TICKET_SEP)[0] for t in [*_user_texts(messages), text]]
             m = _PEOPLE_RE.findall(" ".join(all_texts).lower())
             self._people[conv_key] = int(m[-1]) if m else 0  # số người KHÁCH NÓI (không suy từ số giường)
             self._kids[conv_key] = bool(_KID_RE.search(" ".join(all_texts).lower()))

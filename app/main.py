@@ -176,7 +176,7 @@ def handle_fb_event(ev: dict) -> None:
                     conv, "FB_INBOX", ev.get("image_url", ""),
                     lambda t: facebook.send_message(ev["user_id"], t, page_id=page)):
                 return
-            text = collect_burst(conv, IMAGE_MARK if ev.get("is_image") else ev["text"])
+            text = collect_burst(conv, image_mark(ev.get("image_url", "")) if ev.get("is_image") else ev["text"])
             if text is None:
                 return  # đã gộp vào tin sau
             if text == "":
@@ -210,6 +210,11 @@ def handle_fb_event(ev: dict) -> None:
 
 # ---------- gộp tin khách gửi liên tiếp ----------
 IMAGE_MARK = "(Khách gửi kèm hình ảnh)"
+
+
+def image_mark(url: str) -> str:
+    """Chữ thay cho ảnh khách gửi: ảnh vé cũ => thông tin trên vé; ảnh khác => IMAGE_MARK."""
+    return receipt.ticket_text(url) or IMAGE_MARK
 _burst_lock = threading.Lock()
 _burst: dict[str, list[str]] = {}
 _burst_seq: dict[str, int] = {}
@@ -484,7 +489,7 @@ def handle_zalo_event(ev: dict) -> None:
         if ev.get("is_image") and handle_receipt(conv, "ZALO_OA", ev.get("image_url", ""),
                                                  lambda t: zalo_client.send_text(ev["user_id"], t)):
             return
-        text = collect_burst(conv, IMAGE_MARK if ev.get("is_image") else ev["text"])
+        text = collect_burst(conv, image_mark(ev.get("image_url", "")) if ev.get("is_image") else ev["text"])
         if text is None:
             return  # đã gộp vào tin sau
         if text == "":
