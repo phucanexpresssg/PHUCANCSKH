@@ -404,7 +404,7 @@ class _Worker:
             raise VexereError(out)
         return out
 
-    def ask(self, route: str, date: str, hour: str, timeout: float = 240) -> tuple[str, list]:
+    def ask(self, route: str, date: str, hour: str, timeout: float = 600) -> tuple[str, list]:
         key = f"{route}|{date}|{hour}"
         hit = self.cache.get(key)
         if hit and time.time() - hit[0] < CACHE_SECONDS:
@@ -454,7 +454,7 @@ class _Worker:
         self.cache[key] = (time.time(), out)
         return out
 
-    def hold(self, route: str, date: str, hour: str, seat: str, info: dict, timeout: float = 300) -> str:
+    def hold(self, route: str, date: str, hour: str, seat: str, info: dict, timeout: float = 720) -> str:
         self.cache = {k: v for k, v in self.cache.items() if k.startswith("sdt|")}  # sơ đồ đổi sau khi giữ
         return self._call("hold", (route, date, hour, seat, info), timeout)
 
@@ -505,7 +505,7 @@ class _Worker:
             item[-1].put((False, msg))
 
     @staticmethod
-    def _open_trip(ctx, route: str, date: str, hour: str, tries: int = 3):
+    def _open_trip(ctx, route: str, date: str, hour: str, tries: int = 6):
         """Mở đúng chuyến. Trang mở sai tuyến/ngày/giờ thì tự tìm lại (tối đa `tries` lượt, mỗi lượt đã thử
         nhiều cách); chỉ khi vẫn sai mới báo WRONG_TRIP (không bao giờ tra/giữ trên chuyến sai)."""
         for i in range(tries):
