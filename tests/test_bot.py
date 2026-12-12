@@ -2145,3 +2145,32 @@ def test_returning_customer_gets_earlier_context(store):
     client = FakeClient([text("Dạ.")])
     Agent(store, client).reply("zalo:NEW9", "ZALO_OA", "chào")
     assert "NGỮ CẢNH" not in client.calls[0][-1]["content"]
+
+
+def test_seat_wish_adjacent_lower_floor(store, monkeypatch):
+    from app import vexere
+    # tầng dưới: A1..A6 (2 dãy x 3 hàng), tầng trên B1..B6; trống A2, A4, A6 (cùng dãy dọc) và B1, B2
+    seats = []
+    for f, p in ((1, "A"), (2, "B")):
+        for i in range(6):
+            r, c = i // 2 + 1, (i % 2) * 2 + 1
+            code = f"{p}{i + 1}"
+            seats.append({"code": code, "pos": f"{f}_{r}_{c}", "free": code in ("A2", "A4", "A6", "B1", "B2")})
+    g = vexere.seat_groups(seats, 3)
+    assert g == {1: [["A2", "A4", "A6"]]}
+    hints = vexere.seat_hints(seats)
+    assert "tầng dưới: A2, A4, A6" in hints and "Nhóm 3 giường liền nhau còn trống: tầng dưới: A2+A4+A6" in hints
+    assert "Nhóm 4 giường liền nhau còn trống: KHÔNG còn" in hints
+    out = vexere.summarize("Nha Trang - Sài Gòn", "08/02/2027", "21:00", {"seats": seats})
+    assert out.startswith("OK") and "Nhóm 2 giường liền nhau" in out
+    # bot định chuyển điều hành "sắp xếp 3 giường liền nhau tầng dưới" => nhắc tự tra sơ đồ
+    monkeypatch.setattr(vexere, "enabled", lambda: True)
+    h = {"reason_code": "CUSTOMER_REQUEST", "priority": "NORMAL", "customer_phone": "0901234567", "booking_code": "",
+         "summary": "Khách yêu cầu sắp xếp 3 giường liền nhau tầng dưới ngày 08/02/2027"}
+    client = FakeClient([tool("handoff_to_human", h), text("Dạ.")])
+    Agent(store, client).reply("zalo:SW1", "ZALO_OA", "cho c 3 giường liền nhau tầng dưới")
+    assert store.list_handoffs() == []
+    nudge = client.calls[1][-1]["content"][0]["content"]
+    assert "check_seats" in nudge and "còn lại những giường này thôi" in nudge
+    from app.prompt import SYSTEM_PROMPT
+    assert "KHÁCH XIN GIƯỜNG THEO Ý" in SYSTEM_PROMPT

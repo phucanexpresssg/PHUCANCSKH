@@ -664,7 +664,15 @@ class Agent:
         if conv_key in self._staff_nudged:
             return ""
         msg = ""
-        if code == "BOOKING_REQUEST" and conv_key not in self._holds \
+        if code in ("BOOKING_REQUEST", "CUSTOMER_REQUEST", "OUT_OF_SCOPE", "API_ERROR") and vexere.enabled() \
+                and SEAT_WISH.search(summary) and conv_key not in self._seat_fail \
+                and not (self.store.get_kv(f"vexere_hold:{conv_key}") or "").strip("[] ") \
+                and not booking_flow.get(self.store, conv_key):
+            msg = ("BOT_CAN_DO: khách xin giường theo ý (liền nhau/tầng dưới...) cho vé MỚI => bot TỰ làm: gọi check_seats "
+                   "(KHÔNG dùng lookup_my_tickets), xem \"Nhóm N giường liền nhau còn trống\" và giường trống theo tầng. "
+                   "Còn đúng ý thì chọn các giường đó, báo khách rồi đặt tiếp; không còn thì gửi sơ đồ còn trống và nói "
+                   "\"Dạ chỗ đó có người đặt hết rồi ạ, còn lại những giường này thôi, anh/chị chọn giúp em ạ.\"")
+        elif code == "BOOKING_REQUEST" and conv_key not in self._holds \
                 and not (self.store.get_kv(f"vexere_hold:{conv_key}") or "").strip("[] "):
             msg = ("BOT_CAN_DO: đặt vé mới thì bot TỰ làm, KHÔNG chuyển điều hành: hỏi đủ chiều đi, ngày, giờ, loại xe, "
                    "số người, điểm đón, họ tên, năm sinh, SĐT"
@@ -1291,6 +1299,8 @@ def payment_fallback(agent, conv_key: str, b: dict) -> None:
 
 
 # Giá vé Tết Âm lịch 2027 (Mùng 1 = 06/02/2027). Chiều đi Nha Trang: 23 Chạp – Mùng 3; chiều về: Mùng 3 – Mùng 10.
+SEAT_WISH = re.compile(r"liền nhau|gần nhau|cạnh nhau|kế nhau|sát nhau|tầng dưới|tầng trên|đầu xe|cuối xe|"
+                       r"(sắp|xếp).{0,20}(giường|ghế|chỗ)", re.IGNORECASE)
 NOT_SERVED = re.compile(r"không chạy|chỉ chạy|không có tuyến|ngoài tuyến|không đi qua|không phục vụ", re.IGNORECASE)
 ROUTE_COVERAGE = ("Tuyến Sài Gòn ⇄ Nha Trang gồm mọi điểm dọc Quốc lộ 1A và cao tốc: Đồng Nai, Bình Thuận, Phan Rang, "
                   "Cam Ranh, Diên Khánh, Nha Trang, Ninh Hòa, Ninh Diêm. Tuyến Vũng Tàu ⇄ Nha Trang đón ở Vũng Tàu, "

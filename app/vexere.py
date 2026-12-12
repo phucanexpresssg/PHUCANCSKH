@@ -300,6 +300,54 @@ def render_map(seats: list[dict]) -> str:
     return "\n".join(lines).strip()
 
 
+def seat_groups(seats: list[dict], n: int, limit: int = 4) -> dict[int, list[list[str]]]:
+    """Các nhóm n giường TRỐNG liền nhau (cùng hàng hoặc cùng dãy dọc), theo tầng: {1: [[A1, A2, A3], ...], 2: [...]}."""
+    grid: dict[int, dict[tuple[int, int], str]] = {}
+    for s in seats:
+        try:
+            f, r, c = (int(x) for x in str(s.get("pos", "")).split("_")[:3])
+        except ValueError:
+            continue
+        if s.get("free"):
+            grid.setdefault(f, {})[(r, c)] = s["code"]
+    out: dict[int, list[list[str]]] = {}
+    for f, cells in sorted(grid.items()):
+        rows = sorted({r for r, _ in cells})
+        cols = sorted({c for _, c in cells})
+        found = []
+        for (r, c) in sorted(cells):
+            ci, ri = cols.index(c), rows.index(r)
+            for run in ([(r, cc) for cc in cols[ci:ci + n]], [(rr, c) for rr in rows[ri:ri + n]]):
+                if len(run) == n and all(x in cells for x in run):
+                    g = [cells[x] for x in run]
+                    if g not in found:
+                        found.append(g)
+        if found:
+            out[f] = found[:limit]
+    return out
+
+
+def seat_hints(seats: list[dict]) -> str:
+    """Giường trống theo tầng + nhóm giường liền nhau: để bot tự xếp khi khách xin tầng dưới / liền nhau."""
+    names = {1: "tầng dưới", 2: "tầng trên"}
+    by_floor: dict[int, list[str]] = {}
+    for s in seats:
+        if s.get("free"):
+            try:
+                f = int(str(s.get("pos", "")).split("_")[0])
+            except ValueError:
+                continue
+            by_floor.setdefault(f, []).append(s["code"])
+    if not by_floor:
+        return ""
+    lines = ["Còn trống " + "; ".join(f"{names.get(f, f'tầng {f}')}: {', '.join(c)}" for f, c in sorted(by_floor.items()))]
+    for n in (2, 3, 4):
+        g = seat_groups(seats, n)
+        txt = "; ".join(f"{names.get(f, f'tầng {f}')}: " + " | ".join("+".join(x) for x in gs) for f, gs in g.items())
+        lines.append(f"Nhóm {n} giường liền nhau còn trống: {txt or 'KHÔNG còn'}")
+    return "\n".join(lines)
+
+
 def summarize(route: str, date: str, hour: str, data: dict) -> str:
     bad = trip_problem(data.get("trip"), route, date, hour)
     if bad:
@@ -315,6 +363,7 @@ def summarize(route: str, date: str, hour: str, data: dict) -> str:
                 f"(trên trang thấy: {', '.join(times[:6])}).")
     return (f"OK: chuyến {hour} ngày {date}, tuyến {route}: còn {len(free)}/{len(seats)} giường trống"
             f" ({', '.join(free) if free else 'hết chỗ'}).\n"
+            + (seat_hints(seats) + "\n" if free else "") +
             "SƠ ĐỒ CHỮ (chỉ dùng khi không gửi được ảnh):\n" + render_map(seats))
 
 
