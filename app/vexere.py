@@ -519,7 +519,7 @@ class _Worker:
             bad = trip_problem(page.evaluate(_TRIP_JS), route, date, hour)
             # Vexere hay mở tuyến cũ/mặc định (vd Sài Gòn - Nha Trang 20:00) thay vì tuyến trên địa chỉ
             # => thử lần lượt: đổi lại địa chỉ (#), rồi tải lại hẳn trang với đúng địa chỉ
-            for how in ("hash", "reload", "reload"):
+            for how in ("hash", "storage", "reload"):
                 if not bad:
                     break
                 log.warning("Vexere mở sai chuyến (%s), thử lại kiểu %s", bad, how)
@@ -562,7 +562,7 @@ class _Worker:
                                        ".vbooking-sheet .seat-code", timeout=15000)
                 page.wait_for_timeout(1500)
                 bad = trip_problem(page.evaluate(_TRIP_JS), route, date, hour)
-                for how in ("hash", "reload"):
+                for how in ("hash", "storage"):
                     if not bad:
                         break
                     bad = _retry_trip(page, how, route, date, hour)
@@ -1334,6 +1334,20 @@ def _retry_trip(page, how: str, route: str, date: str, hour: str) -> str:
     try:
         if how == "hash":
             page.evaluate("h => { location.hash = ''; setTimeout(() => { location.hash = h; }, 300); }", want)
+        elif how == "storage":
+            # trang nhớ "tuyến đang xem" trong bộ nhớ trình duyệt và bỏ qua tuyến trên địa chỉ => đổi mã tuyến cũ
+            # trong bộ nhớ sang tuyến cần mở rồi tải lại trang
+            n = page.evaluate("""([want, ids]) => { let n = 0;
+                for (const st of [localStorage, sessionStorage]) {
+                  for (let i = 0; i < st.length; i++) { const k = st.key(i); const v = st.getItem(k) || '';
+                    if (v.length > 20000) continue;
+                    let nv = v;
+                    for (const id of ids) if (id !== want) nv = nv.replace(new RegExp('(^|[^0-9])' + id + '(?![0-9])', 'g'), '$1' + want);
+                    if (nv !== v) { st.setItem(k, nv); n++; } } }
+                return n; }""", [str(ROUTES[route]), [str(v) for v in ROUTES.values()]])
+            log.info("Đổi tuyến đang nhớ trong %s mục bộ nhớ trang Vexere", n)
+            page.goto("about:blank")
+            page.goto(url, wait_until="domcontentloaded", timeout=30000)
         else:
             page.goto("about:blank")
             page.goto(url, wait_until="domcontentloaded", timeout=30000)
