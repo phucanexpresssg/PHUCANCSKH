@@ -25,6 +25,13 @@ if __name__ == "__main__":
         print("LỖI: chưa có mã tuyến. Chạy cap_nhat.bat để lấy bản mới.")
         sys.exit()
     route, date, hour = sys.argv[1:4] if len(sys.argv) >= 4 else ask()
+    fixed = vexere.fix_route(route, hour)
+    if fixed != route:
+        base = route.replace(" (VIP)", "")
+        vip = ", ".join(sorted(vexere.VIP_HOURS.get(base, ()))) or "?"
+        normal = ", ".join(sorted(vexere.NORMAL_HOURS.get(base, ()))) or "?"
+        print(f"\n⚠️ Giờ {hour} của chiều {base} là chuyến {'VIP' if '(VIP)' in fixed else 'XE THƯỜNG'}, nên bot tra "
+              f"{fixed}.\n   (Chiều này: xe VIP chạy {vip}; xe thường chạy {normal}.)")
     print(f"\nĐang tra {route} • {hour} • {date} (mất khoảng 10–30 giây)...\n")
     text, seats = vexere.check_seats(route, date, hour)
     print(text)
