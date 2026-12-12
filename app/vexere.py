@@ -404,7 +404,7 @@ class _Worker:
             raise VexereError(out)
         return out
 
-    def ask(self, route: str, date: str, hour: str, timeout: float = 60) -> tuple[str, list]:
+    def ask(self, route: str, date: str, hour: str, timeout: float = 150) -> tuple[str, list]:
         key = f"{route}|{date}|{hour}"
         hit = self.cache.get(key)
         if hit and time.time() - hit[0] < CACHE_SECONDS:
@@ -413,7 +413,7 @@ class _Worker:
         self.cache[key] = (time.time(), out)
         return out
 
-    def diag(self, route: str, date: str, hour: str, timeout: float = 90) -> dict:
+    def diag(self, route: str, date: str, hour: str, timeout: float = 180) -> dict:
         return self._call("diag", (route, date, hour), timeout)
 
     @staticmethod
@@ -454,7 +454,7 @@ class _Worker:
         self.cache[key] = (time.time(), out)
         return out
 
-    def hold(self, route: str, date: str, hour: str, seat: str, info: dict, timeout: float = 90) -> str:
+    def hold(self, route: str, date: str, hour: str, seat: str, info: dict, timeout: float = 180) -> str:
         self.cache = {k: v for k, v in self.cache.items() if k.startswith("sdt|")}  # sơ đồ đổi sau khi giữ
         return self._call("hold", (route, date, hour, seat, info), timeout)
 
@@ -519,7 +519,7 @@ class _Worker:
             bad = trip_problem(page.evaluate(_TRIP_JS), route, date, hour)
             # Vexere hay mở tuyến cũ/mặc định (vd Sài Gòn - Nha Trang 20:00) thay vì tuyến trên địa chỉ
             # => thử lần lượt: đổi lại địa chỉ (#), rồi tải lại hẳn trang với đúng địa chỉ
-            for how in ("hash", "storage", "reload"):
+            for how in ("hash", "storage", "hash", "reload"):
                 if not bad:
                     break
                 log.warning("Vexere mở sai chuyến (%s), thử lại kiểu %s", bad, how)
@@ -562,7 +562,7 @@ class _Worker:
                                        ".vbooking-sheet .seat-code", timeout=15000)
                 page.wait_for_timeout(1500)
                 bad = trip_problem(page.evaluate(_TRIP_JS), route, date, hour)
-                for how in ("hash", "storage"):
+                for how in ("hash", "storage", "hash"):
                     if not bad:
                         break
                     bad = _retry_trip(page, how, route, date, hour)
