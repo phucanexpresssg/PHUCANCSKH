@@ -2339,3 +2339,14 @@ def test_reply_always_has_next_step_while_booking(store):
     client = FakeClient([text("Dạ em chào anh/chị ạ.")])
     Agent(store, client).reply("zalo:NX3", "ZALO_OA", "hi")
     assert len(client.calls) == 1
+
+
+def test_vip21_never_sold(monkeypatch):
+    from app import vexere
+    seats = [{"code": "VIP20", "pos": "2_5_1", "free": True}, {"code": "VIP21", "pos": "2_6_1", "free": True}]
+    out = vexere.summarize("Sài Gòn - Nha Trang (VIP)", "13/12/2026", "22:15", {"seats": seats})
+    assert "còn 1/2" in out and "VIP21" not in out.split("\n")[0].split("(")[-1]
+    assert seats[1]["free"] is False  # ảnh sơ đồ tô đỏ
+    monkeypatch.setattr(vexere, "auto_hold_enabled", lambda: True)
+    held, errs = vexere.hold_seats("Sài Gòn - Nha Trang (VIP)", "13/12/2026", "22:15", ["vip21"], "An", "0901234567")
+    assert held == [] and "NOT_FOR_SALE" in errs[0]

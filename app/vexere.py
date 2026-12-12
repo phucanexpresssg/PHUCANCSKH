@@ -8,6 +8,7 @@ Mỗi tuyến trên Vexere có 1 mã (số t=... trên thanh địa chỉ), khai
 import datetime as dt
 import logging
 import queue
+import os
 import re
 import threading
 import time
@@ -348,7 +349,21 @@ def seat_hints(seats: list[dict]) -> str:
     return "\n".join(lines)
 
 
+# Giường/phòng KHÔNG được bán (luôn coi như đã có người, tô đỏ trên sơ đồ, bot không giữ). Thêm bằng
+# VEXERE_BLOCKED_SEATS=VIP21,A16 trong .env
+BLOCKED_SEATS = {"VIP21"} | {x.strip().upper() for x in os.getenv("VEXERE_BLOCKED_SEATS", "").split(",") if x.strip()}
+
+
+def block_seats(seats: list[dict]) -> list[dict]:
+    """Đánh dấu các giường không bán là đã có người."""
+    for s in seats or []:
+        if str(s.get("code", "")).replace(" ", "").upper() in BLOCKED_SEATS:
+            s["free"] = False
+    return seats
+
+
 def summarize(route: str, date: str, hour: str, data: dict) -> str:
+    block_seats(data.get("seats") or [])
     bad = trip_problem(data.get("trip"), route, date, hour)
     if bad:
         return f"NOT_FOUND: {bad}."
@@ -1138,6 +1153,9 @@ def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, ph
     if not re.fullmatch(r"0\d{9}", phone) or not (name or "").strip():
         return [], ["thiếu họ tên hoặc SĐT hợp lệ"]
     seats = [s.strip().upper() for s in seats if s.strip()]
+    bad = [x for x in seats if x.replace(" ", "") in BLOCKED_SEATS]
+    if bad:
+        return [], [f"{x}: NOT_FOR_SALE: {x} không bán, mời khách chọn giường khác." for x in bad]
     if not seats:
         return [], ["khách chưa chọn giường"]
     if len(seats) > MAX_HOLD_SEATS:
