@@ -81,6 +81,37 @@ _TRIP_JS = r"""() => {
 }"""
 
 
+# Danh sách các chuyến trong ngày trên trang Vexere (thanh/khung chọn chuyến). Chưa biết chắc giao diện nên gom mọi ô
+# chữ ngắn bắt đầu bằng giờ HH:MM (ngoài sơ đồ giường), nhóm theo class; nhóm nhiều ô nhất là danh sách chuyến.
+_TRIPS_JS = r"""() => {
+  const out = [];
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.closest('.vbooking-sheet') || el.closest('script,style')) continue;
+    const t = (el.innerText || '').trim();
+    if (!t || t.length > 60) continue;
+    const m = t.match(/^(\d{1,2}):(\d{2})(?!\d)/);
+    if (!m) continue;
+    if ([...el.children].some(c => /^(\d{1,2}):(\d{2})/.test((c.innerText || '').trim()))) continue;  // lấy ô trong cùng
+    const hh = m[1].padStart(2, '0') + ':' + m[2];
+    out.push({time: hh, tag: el.tagName.toLowerCase(), cls: String(el.className || '').slice(0, 80),
+              parent: String((el.parentElement && el.parentElement.className) || '').slice(0, 80),
+              text: t.replace(/\d{5,}/g, '…').replace(/\s+/g, ' ').slice(0, 50)});
+  }
+  return out;
+}"""
+
+
+def pick_trip_times(cands: list[dict]) -> list[str]:
+    """Từ các ô có giờ trên trang => danh sách giờ chuyến (nhóm cùng class/cha nhiều ô nhất, >= 2 ô)."""
+    groups: dict[str, list[str]] = {}
+    for c in cands or []:
+        key = f"{c.get('tag')}|{c.get('cls')}|{c.get('parent')}"
+        groups.setdefault(key, []).append(c["time"])
+    best = max(groups.values(), key=lambda g: len(set(g)), default=[])
+    times = sorted(set(best))
+    return times if len(times) >= 2 else []
+
+
 def _same_route(a: str, b: str) -> bool:
     n = lambda x: re.sub(r"\s+", " ", (x or "").replace("–", "-")).strip().lower()
     return n(a) == n(b)
@@ -484,7 +515,7 @@ class _Worker:
                         ctx = p.chromium.launch_persistent_context(
                             str(PROFILE), headless=config._get("VEXERE_HEADLESS", "1") != "0")
                     fn = {"read": self._read, "hold": self._hold, "note": self._note, "lookup": self._lookup,
-                          "move": self._move, "diag": self._diag}[kind]
+                          "move": self._move, "diag": self._diag, "trips": self._trips}[kind]
                     box.put((True, fn(ctx, *args)))
                 except VexereError as e:
                     box.put((False, str(e)))
@@ -642,6 +673,20 @@ class _Worker:
         except Exception:
             pass
         return out
+
+    def _trips(self, ctx, route: str, date: str, hour: str) -> list[str]:
+        """Giờ các chuyến của tuyến trong ngày, đọc trên trang Vexere ([] nếu không đọc được)."""
+        page, ok = self._open_trip(ctx, route, date, hour)
+        cands = page.evaluate(_TRIPS_JS) or []
+        times = pick_trip_times(cands)
+        try:  # ghi lại các ô có giờ để kiểm tra/chỉnh cách đọc (không có tên/SĐT khách)
+            (config.ROOT / "data" / "vexere_lich_chuyen.txt").write_text(
+                f"{route} {date}\nĐỌC ĐƯỢC: {times}\n" + "\n".join(
+                    f"{c['time']} | {c['tag']}.{c['cls']} | cha: {c['parent']} | {c['text']}" for c in cands[:80]),
+                encoding="utf-8")
+        except Exception:
+            pass
+        return times
 
     def _read(self, ctx, route: str, date: str, hour: str) -> tuple[str, list]:
         page, ok = self._open_trip(ctx, route, date, hour)
@@ -1544,6 +1589,35 @@ def check_seats(route: str, date: str, hour: str) -> tuple[str, list]:
         if str(e).startswith("NEED_LOGIN"):
             _alert_login()
         return f"KB_ERROR: {e} Nói khách điều hành sẽ kiểm tra chỗ.", []
+
+
+_trip_cache: dict[str, tuple[float, list]] = {}
+DEFAULT_HOUR = {"Sài Gòn - Nha Trang": "20:00", "Sài Gòn - Nha Trang (VIP)": "22:15", "Nha Trang - Sài Gòn": "20:30",
+                "Nha Trang - Sài Gòn (VIP)": "21:30", "Vũng Tàu - Nha Trang (VIP)": "20:30",
+                "Nha Trang - Vũng Tàu (VIP)": "21:00"}
+
+
+def day_trips(route: str, date: str, hour: str = "") -> list[str]:
+    """Giờ các chuyến của 1 tuyến (thường hoặc VIP) trong ngày theo Vexere – để thấy cả chuyến sáng/trưa tăng cường.
+    [] nếu chưa bật Vexere hoặc không đọc được."""
+    if not enabled() or route not in ROUTES:
+        return []
+    try:
+        d = normalize_date(date)
+        h = normalize_hour(hour or DEFAULT_HOUR.get(route, "20:00"))
+    except VexereError:
+        return []
+    key = f"{route}|{d}"
+    hit = _trip_cache.get(key)
+    if hit and time.time() - hit[0] < 600:
+        return hit[1]
+    try:
+        out = _worker._call("trips", (route, d, h), 600)
+    except VexereError as e:
+        log.warning("Không đọc được lịch chuyến Vexere: %s", e)
+        return []
+    _trip_cache[key] = (time.time(), out)
+    return out
 
 
 _last_alert = 0.0

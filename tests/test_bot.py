@@ -2350,3 +2350,20 @@ def test_vip21_never_sold(monkeypatch):
     monkeypatch.setattr(vexere, "auto_hold_enabled", lambda: True)
     held, errs = vexere.hold_seats("Sài Gòn - Nha Trang (VIP)", "13/12/2026", "22:15", ["vip21"], "An", "0901234567")
     assert held == [] and "NOT_FOR_SALE" in errs[0]
+
+
+def test_day_trips_include_extra_morning_trip(store, monkeypatch):
+    from app import vexere
+    cands = [{"time": "21:00", "tag": "div", "cls": "header", "parent": "x", "text": "21:00 (18:30)"},
+             {"time": "11:30", "tag": "li", "cls": "trip-item", "parent": "trips", "text": "11:30 - 32 giường"},
+             {"time": "20:30", "tag": "li", "cls": "trip-item", "parent": "trips", "text": "20:30"},
+             {"time": "21:00", "tag": "li", "cls": "trip-item", "parent": "trips", "text": "21:00"},
+             {"time": "15:57", "tag": "span", "cls": "clock", "parent": "top", "text": "15:57"}]
+    assert vexere.pick_trip_times(cands) == ["11:30", "20:30", "21:00"]
+    assert vexere.pick_trip_times(cands[:1]) == []  # chỉ 1 ô => không chắc, bỏ
+    monkeypatch.setattr(vexere, "day_trips", lambda r, d, h="": ["11:30", "20:30", "21:00"] if "VIP" not in r else ["21:30"])
+    monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: ("OK", [{"code": "A1", "pos": "1_1_1", "free": True}]))
+    out = Agent(store, FakeClient([]))._trips_on_date({"direction": "Nha Trang → Sài Gòn", "travel_date": "20/12/2026"})
+    assert "11h30 xe thường 32 giường" in out and "chuyến THÊM" in out and "21h30 xe VIP" in out
+    from app.prompt import SYSTEM_PROMPT
+    assert "CHUYẾN SÁNG/TRƯA/TĂNG CƯỜNG" in SYSTEM_PROMPT

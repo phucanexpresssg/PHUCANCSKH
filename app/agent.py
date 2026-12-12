@@ -249,8 +249,11 @@ MY_TICKETS_TOOL = {
 TRIPS_DAY_TOOL = {
     "name": "check_trips_on_date",
     "description": (
-        "Xem NGÀY khách muốn đi (hoặc muốn DỜI vé sang) có những chuyến nào và mỗi chuyến còn bao nhiêu giường trống. "
-        "Gọi khi khách muốn dời vé sang ngày khác (sau khi khách nói ngày mới), hoặc hỏi ngày đó còn chuyến/chỗ không."
+        "Xem NGÀY khách muốn đi (hoặc muốn DỜI vé sang) có những chuyến nào và mỗi chuyến còn bao nhiêu giường trống, "
+        "đọc trên hệ thống bán vé, GỒM CẢ CHUYẾN SÁNG/TRƯA/TĂNG CƯỜNG chỉ có ở một số ngày. Gọi khi: khách hỏi ngày cụ "
+        "thể có những chuyến nào / mấy giờ; khách muốn đi buổi sáng, trưa hoặc giờ không có trong lịch tối cố định; "
+        "khách muốn dời vé sang ngày khác; hoặc hỏi ngày đó còn chuyến/chỗ không. KHÔNG tự nói \"không có chuyến "
+        "sáng/trưa\" khi chưa gọi công cụ này."
     ),
     "input_schema": {
         "type": "object",
@@ -972,10 +975,18 @@ class Agent:
 
     def _trips_on_date(self, args: dict) -> str:
         """Các chuyến của ngày đó (theo lịch cố định) + số giường trống đọc từ hệ thống bán vé."""
-        trips = TRIPS.get(args["direction"]) or {}
+        trips = dict(TRIPS.get(args["direction"]) or {})
+        base = args["direction"].replace(" → ", " - ")
+        extra = []
+        # chuyến tăng cường theo ngày (sáng/trưa...): đọc danh sách chuyến trên hệ thống bán vé
+        for route, kind, price in ((base, "xe thường 32 giường", "330.000đ"), (base + " (VIP)", "xe VIP phòng", "450.000đ")):
+            for t in vexere.day_trips(route, args["travel_date"]):
+                hh = t.replace(":", "h")
+                if hh not in trips:
+                    trips[hh] = (kind, price)
+                    extra.append(hh)
         if not trips:
             return "NOT_FOUND: không có chuyến cố định cho chiều này, nói khách nhân viên kiểm tra."
-        base = args["direction"].replace(" → ", " - ")
         lines = []
         for hour, (kind, price) in sorted(trips.items()):
             route = base + (" (VIP)" if "VIP" in kind else "")
@@ -991,6 +1002,8 @@ class Agent:
                 lines.append(f"- {hour} {kind} {price}: còn {free} giường trống (route hệ thống: {route})"
                              + (f" – xe đón Ninh Diêm ~{NINH_PICKUP[hour][0]}, Ninh Hòa ~{NINH_PICKUP[hour][1]}"
                                 if args["direction"].startswith("Nha Trang") and hour in NINH_PICKUP else ""))
+        if extra:
+            lines.append(f"(Chuyến {', '.join(sorted(extra))} là chuyến THÊM của riêng ngày này, đọc trên hệ thống bán vé.)")
         return (f"OK: ngày {args['travel_date']} chiều {args['direction']}:\n" + "\n".join(lines) +
                 "\nBáo khách các chuyến + số giường trống (ngắn gọn), hỏi khách chọn chuyến nào. Khách chọn xong thì gọi "
                 "check_seats chuyến đó để gửi sơ đồ và hỏi khách đổi sang giường nào. Dời vé chỉ đổi sang CÙNG LOẠI XE "
