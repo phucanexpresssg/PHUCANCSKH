@@ -2198,3 +2198,37 @@ def test_system_error_card_explains_cause(store):
     Agent(store, Boom()).reply("zalo:ERR1", "ZALO_OA", "Hi")
     s = store.list_handoffs()[0]["summary"]
     assert "Nguyên nhân" in s and "kết nối" in s
+
+
+def test_openai_model_deprecated_auto_switch(monkeypatch):
+    import httpx, openai
+    from app import agent_openai
+    ids = ["gpt-5-mini", "gpt-5.2-mini", "gpt-5.2", "gpt-5.2-mini-2026-01-01", "gpt-5.2-nano", "gpt-realtime-mini",
+           "gpt-4o-mini-tts", "o3", "text-embedding-3-small"]
+    assert agent_openai.pick_model(ids, "gpt-5-mini") == "gpt-5.2-mini"
+    monkeypatch.setattr(config, "OPENAI_MODEL", "gpt-5-mini")
+    req = httpx.Request("POST", "https://x")
+    used = []
+
+    class Comp:
+        @staticmethod
+        def create(**kw):
+            used.append(kw["model"])
+            if kw["model"] == "gpt-5-mini":
+                raise openai.NotFoundError("The model `gpt-5-mini` has been deprecated",
+                                           response=httpx.Response(404, request=req), body=None)
+            return "ok"
+
+    class Client:
+        class chat:
+            completions = Comp
+
+        class models:
+            @staticmethod
+            def list():
+                return [type("M", (), {"id": i}) for i in ids]
+
+    assert agent_openai.chat(Client(), messages=[]) == "ok"
+    assert used == ["gpt-5-mini", "gpt-5.2-mini"] and config.OPENAI_MODEL == "gpt-5.2-mini"
+    e = openai.NotFoundError("The model `gpt-5-mini` has been deprecated", response=httpx.Response(404, request=req), body=None)
+    assert "MODEL AI ĐÃ BỊ NGƯNG" in explain_error(e)

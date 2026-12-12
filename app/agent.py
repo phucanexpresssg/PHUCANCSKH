@@ -316,6 +316,9 @@ def explain_error(e: Exception) -> str:
         hint = "TÀI KHOẢN AI HẾT TIỀN: nạp thêm tiền cho khóa API (Anthropic/OpenAI)."
     elif "authentication" in low or "api key" in low or "401" in low or "permission" in low:
         hint = "KHÓA API SAI hoặc đã bị thu hồi: kiểm tra khóa trong file .env rồi khởi động lại bot."
+    elif "deprecated" in low or ("model" in low and ("not found" in low or "404" in low or "does not exist" in low)):
+        hint = ("MODEL AI ĐÃ BỊ NGƯNG: sửa tên model trong .env (PHUCAN_OPENAI_MODEL hoặc PHUCAN_MODEL) "
+                "rồi khởi động lại bot.")
     elif "overloaded" in low or "529" in low or "rate" in low or "429" in low:
         hint = "Máy chủ AI đang quá tải/giới hạn tốc độ (tạm thời); tin sau thường tự trả lời lại được."
     elif "connection" in low or "timeout" in low or "timed out" in low:

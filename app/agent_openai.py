@@ -5,6 +5,7 @@ Dùng chung toàn bộ quy tắc, kho kiến thức, chuyển điều hành vớ
 
 import json
 import logging
+import re
 
 import openai
 
@@ -36,6 +37,44 @@ def _style_kwargs(model: str) -> dict:
     return {}
 
 
+_SKIP = ("audio", "realtime", "image", "tts", "transcribe", "search", "embedding", "instruct", "codex", "oss",
+         "deep-research", "computer", "moderation", "nano")
+
+
+def pick_model(ids: list[str], old: str) -> str:
+    """Chọn model thay thế khi model đang dùng bị OpenAI ngưng: cùng dòng gpt, bản mới nhất, ưu tiên bản 'mini'."""
+    def ver(m: str):
+        nums = re.findall(r"\d+(?:\.\d+)?", m.split("gpt-", 1)[1].split("-")[0]) if m.startswith("gpt-") else []
+        return tuple(float(x) for x in nums) or (0,)
+    ok = [m for m in ids if m.startswith("gpt-") and m != old and not any(k in m for k in _SKIP)
+          and not re.search(r"\d{4}-\d{2}-\d{2}", m) and "preview" not in m]
+    if not ok:
+        return ""
+    want_mini = "mini" in old
+    return max(ok, key=lambda m: (("mini" in m) == want_mini, ver(m), -len(m)))
+
+
+def chat(client, **kw):
+    """Gọi OpenAI; model đang dùng bị ngưng (404 model) => tự chọn model mới nhất còn dùng được rồi gọi lại."""
+    model = kw.pop("model", None) or config.OPENAI_MODEL
+    try:
+        return client.chat.completions.create(model=model, **kw, **_style_kwargs(model))
+    except openai.NotFoundError as e:
+        if "model" not in str(e).lower():
+            raise
+        try:
+            new = pick_model([m.id for m in client.models.list()], model)
+        except Exception:
+            log.exception("Không lấy được danh sách model OpenAI")
+            raise e
+        if not new:
+            raise
+        log.warning("Model %s đã bị OpenAI ngưng, bot tự chuyển sang %s. Hãy sửa PHUCAN_OPENAI_MODEL=%s trong .env",
+                    model, new, new)
+        config.OPENAI_MODEL = new
+        return client.chat.completions.create(model=new, **kw, **_style_kwargs(new))
+
+
 class OpenAIAgent(Agent):
     API_ERRORS = (openai.APIError,)
     HISTORY_PREFIX = "openai|"
@@ -45,11 +84,8 @@ class OpenAIAgent(Agent):
 
     def _shorten(self, answer: str) -> str:
         try:
-            r = self.client.chat.completions.create(
-                model=config.OPENAI_MODEL,
-                messages=[{"role": "system", "content": SHORTEN_PROMPT}, {"role": "user", "content": answer}],
-                **_style_kwargs(config.OPENAI_MODEL),
-            )
+            r = chat(self.client,
+                     messages=[{"role": "system", "content": SHORTEN_PROMPT}, {"role": "user", "content": answer}])
             out = (r.choices[0].message.content or "").strip()
         except Exception:
             log.exception("Không rút gọn được câu trả lời")
@@ -57,12 +93,7 @@ class OpenAIAgent(Agent):
         return out if out and len(out) < len(answer) else ""
 
     def _create(self, messages: list):
-        return self.client.chat.completions.create(
-            model=config.OPENAI_MODEL,
-            messages=[{"role": "system", "content": SYSTEM_PROMPT}, *messages],
-            tools=OPENAI_TOOLS,
-            **_style_kwargs(config.OPENAI_MODEL),
-        )
+        return chat(self.client, messages=[{"role": "system", "content": SYSTEM_PROMPT}, *messages], tools=OPENAI_TOOLS)
 
     def _run(self, conv_key: str, channel: str, messages: list) -> tuple[str, bool]:
         handed_off = False

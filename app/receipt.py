@@ -99,8 +99,9 @@ def _ask_claude(data: bytes, mime: str) -> str:
 def _ask_openai(data: bytes, mime: str) -> str:
     import openai
     client = openai.OpenAI()
-    resp = client.chat.completions.create(
-        model=config.OPENAI_MODEL,
+    from .agent_openai import chat
+    resp = chat(
+        client,
         response_format={"type": "json_object"},
         messages=[{"role": "user", "content": [
             {"type": "text", "text": PROMPT},
