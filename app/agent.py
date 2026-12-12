@@ -401,19 +401,32 @@ class Agent:
             self._said_route[conv_key] = next((d for d in (vexere.direction(t) for t in reversed(all_texts)) if d), "")
             known = known_info(all_texts)
             known = f"[Khách ĐÃ cung cấp trong cuộc trò chuyện: {known} => KHÔNG hỏi lại]\n" if known else ""
-            if not self._said_route[conv_key] and not vexere._places(" ".join(all_texts)) \
-                    and BOOK_WORDS.search(" ".join(all_texts).lower()):
-                known += ("[Hệ thống: khách CHƯA nói chiều đi. Hỏi khách đi từ đâu đến đâu (Sài Gòn/Vũng Tàu ⇄ Nha Trang) "
-                          "trước, KHÔNG tự đoán chiều; khách hỏi giờ thì báo giờ của các chiều.]\n")
+            if not self._said_route[conv_key] and BOOK_WORDS.search(" ".join(all_texts).lower()):
+                one = vexere._places(" ".join(all_texts))
+                if one:  # khách mới nói 1 đầu (vd "đi Ninh Hòa"): chưa biết đi từ đâu
+                    known += (f"[Hệ thống: khách mới nói \"{one[-1][2]}\", CHƯA rõ đi TỪ đâu ĐẾN đâu. Hỏi khách đi từ đâu "
+                              "(vd Sài Gòn/Vũng Tàu ra, hay từ đó về Sài Gòn/Vũng Tàu) và ngày đi; KHÔNG tự đoán chiều, "
+                              "KHÔNG liệt kê giờ của 1 chiều như thể đã biết.]\n")
+                else:
+                    known += ("[Hệ thống: khách CHƯA nói chiều đi. Hỏi khách đi từ đâu đến đâu (Sài Gòn/Vũng Tàu ⇄ Nha Trang) "
+                              "trước, KHÔNG tự đoán chiều; khách hỏi giờ thì báo giờ của các chiều.]\n")
             if self.store.get_kv(f"group_invited:{conv_key}"):
                 known += "[Đã mời khách vào nhóm Zalo ưu đãi rồi => KHÔNG gửi lại link nhóm]\n"
             messages.append({"role": "user",
                              "content": f"[Kênh: {channel} | Hôm nay: {today}]\n{earlier}{known}{note or ''}{text}"})
             handed_off = False
             handoffs_before = self.store.count_handoffs(conv_key)
+            turn_start = time.time()
             try:
                 answer, handed_off = self._run(conv_key, channel, messages)
                 self._flush_hold(conv_key)
+                if not handed_off and self._false_hold(conv_key, answer, turn_start):
+                    fixed, handed_off = self._fix_false_hold(conv_key, channel, messages, answer, turn_start)
+                    if fixed:
+                        log.warning("Bot nói đã giữ vé nhưng chưa giữ, đã sửa câu trả lời cho %s", conv_key)
+                        self._replace_last_answer(messages, answer, fixed)
+                        answer = fixed
+                    self._flush_hold(conv_key)
                 if conv_key in self._tet_stop:  # chuyến khách hỏi rơi vào ngày Tết
                     self._tet_stop.discard(conv_key)
                     return self._tet_to_staff(conv_key, channel, text, messages[:-1] if messages else None)
@@ -1277,13 +1290,49 @@ class Agent:
         có bước tiếp theo."""
         if self.store.is_paused(conv_key) or self.store.count_handoffs(conv_key) != handoffs_before:
             return False
-        if self.pending_after.get(conv_key) or booking_flow.get(self.store, conv_key) or conv_key in self._holds:
-            return False  # đã giữ chỗ: hệ thống tự gửi thông tin vé/chuyển khoản
+        b = booking_flow.get(self.store, conv_key)
+        if self.pending_after.get(conv_key) or conv_key in self._holds \
+                or (b and time.time() - b.get("ts", 0) < 2 * 3600):
+            return False  # vừa giữ chỗ: hệ thống tự gửi thông tin vé/chuyển khoản
         last = (all_texts[-1] if all_texts else "").lower()
         if followup.NO_NEED.search(last):
             return False
         joined = " ".join(all_texts).lower()
         return bool(BOOK_WORDS.search(joined) or vexere._places(joined))
+
+    def _false_hold(self, conv_key: str, answer: str | None, turn_start: float) -> bool:
+        """Câu trả lời nói đã/sẽ giữ vé nhưng lượt này KHÔNG giữ được giường nào (và không có vé đã giữ trước đó
+        khớp giờ bot nói) => nói sai, phải sửa."""
+        if not answer or not any(HOLD_CLAIM.search(x) and not _HOLD_IF.search(x)
+                                 for x in re.split(r"(?<=[.!?\n])", answer) if "?" not in x):
+            return False
+        b = booking_flow.get(self.store, conv_key)
+        if b and b.get("ts", 0) >= turn_start:
+            return False  # vừa giữ thật trong lượt này
+        if b:  # vé đã giữ ở lượt trước: chỉ chấp nhận khi bot nói đúng giờ của vé đó (hoặc không nói giờ)
+            hours = {f"{int(h):02d}:{m or '00'}" for h, m in re.findall(r"(\d{1,2})\s*(?:h|giờ|:)\s*(\d{2})?", answer)}
+            return bool(hours) and (b.get("details") or {}).get("departure_time", "") not in hours
+        return True
+
+    def _fix_false_hold(self, conv_key: str, channel: str, messages: list, answer: str,
+                        turn_start: float) -> tuple[str, bool]:
+        work = list(messages) + [{"role": "user", "content": (
+            "[Hệ thống: câu trả lời vừa rồi của em nói đã/sẽ giữ vé nhưng em CHƯA giữ được giường nào trên hệ thống "
+            "(chưa gọi hold_seats thành công). TUYỆT ĐỐI KHÔNG nói đã giữ/đã đặt. Làm tiếp bước còn thiếu: chưa rõ chiều "
+            "đi/ngày đi/số người thì hỏi khách (1 câu hỏi); đủ chiều, ngày, giờ thì gọi check_seats để gửi sơ đồ giường "
+            "trống cho khách chọn; khách đã chọn giường và đủ họ tên, năm sinh, SĐT thì gọi hold_seats. Chỉ viết tin gửi "
+            "khách, kết thúc bằng câu hỏi bước tiếp theo.]")}]
+        try:
+            out, handed = self._run(conv_key, channel, work)
+        except Exception:
+            log.exception("Không sửa được câu nói sai đã giữ vé cho %s", conv_key)
+            out, handed = "", False
+        self._flush_hold(conv_key)
+        out = (out or "").strip()
+        if not out or self._false_hold(conv_key, out, turn_start):
+            out = ("Dạ để em giữ chỗ được, anh/chị cho em biết mình đi từ đâu đến đâu, ngày nào và mấy người "
+                   "giúp em nhé ạ?")
+        return out, handed
 
     def _with_next_step(self, conv_key: str, messages: list) -> str:
         """Viết lại câu trả lời, thêm 1 câu hỏi dẫn khách sang bước kế tiếp. Lỗi thì trả ""."""
@@ -1465,6 +1514,11 @@ def payment_fallback(agent, conv_key: str, b: dict) -> None:
 
 
 # Giá vé Tết Âm lịch 2027 (Mùng 1 = 06/02/2027). Chiều đi Nha Trang: 23 Chạp – Mùng 3; chiều về: Mùng 3 – Mùng 10.
+# bot khẳng định đã/sẽ giữ vé (chỉ được nói khi hold_seats giữ được thật)
+HOLD_CLAIM = re.compile(
+    r"(đã|em|vừa)\s+(giữ|đặt)\s+(vé|chỗ|giường|ghế|phòng)|giữ\s+(vé|chỗ|giường|ghế)\s+(luôn|rồi|ngay|cho)|"
+    r"(vé|chỗ|giường|ghế)[^.?!\n]{0,25}(đã|được)\s+(được\s+)?(giữ|đặt)", re.IGNORECASE)
+_HOLD_IF = re.compile(r"(?<!\w)(để em|nếu|khi nào|muốn|cần|chưa|không|ko)(?!\w)", re.IGNORECASE)
 BOOK_WORDS = re.compile(r"đặt|vé|chuyến|mấy giờ|xe 22|phòng|giường|ghế")
 SEAT_WISH = re.compile(r"liền nhau|gần nhau|cạnh nhau|kế nhau|sát nhau|tầng dưới|tầng trên|đầu xe|cuối xe|"
                        r"(sắp|xếp).{0,20}(giường|ghế|chỗ)", re.IGNORECASE)

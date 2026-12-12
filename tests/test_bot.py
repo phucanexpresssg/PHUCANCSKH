@@ -2367,3 +2367,25 @@ def test_day_trips_include_extra_morning_trip(store, monkeypatch):
     assert "11h30 xe thường 32 giường" in out and "chuyến THÊM" in out and "21h30 xe VIP" in out
     from app.prompt import SYSTEM_PROMPT
     assert "CHUYẾN SÁNG/TRƯA/TĂNG CƯỜNG" in SYSTEM_PROMPT
+
+
+def test_bot_never_claims_hold_without_holding(store):
+    """Ảnh khách: 'Có' -> bot 'xác nhận đi 22h15 là em giữ vé luôn ạ' rồi 'vé đã được giữ rồi' dù chưa giữ gì."""
+    client = FakeClient([text("Dạ anh/chị xác nhận đi chuyến 22h15 là em giữ vé luôn ạ."),
+                         text("Dạ anh/chị đi ngày nào và mấy người để em kiểm tra giường trống ạ?")])
+    out = Agent(store, client).reply("zalo:FH1", "ZALO_OA", "đặt vé sg ra ninh hoà chuyến trễ nhất, có")
+    assert "giữ vé luôn" not in out and out.endswith("?")
+    assert "CHƯA giữ được giường nào" in client.calls[1][-1]["content"]
+    client = FakeClient([text("Dạ vé của anh/chị đã được giữ rồi ạ."), text("Dạ vé của anh/chị đã được giữ rồi ạ.")])
+    out = Agent(store, client).reply("zalo:FH2", "ZALO_OA", "vé đâu")
+    assert "đã được giữ" not in out and out.endswith("?")  # vẫn nói sai => câu hỏi mặc định
+    # câu hỏi / điều kiện thì không phải nói sai
+    client = FakeClient([text("Dạ anh/chị muốn em giữ chuyến 22h15 luôn không ạ?")])
+    Agent(store, client).reply("zalo:FH3", "ZALO_OA", "sg ra nt 20/12 đặt vé 1 người")
+    assert len(client.calls) == 1
+
+
+def test_one_place_only_asks_where_from(store):
+    client = FakeClient([text("Dạ anh/chị đi từ Sài Gòn ra Ninh Hòa hay từ Ninh Hòa về ạ?")])
+    Agent(store, client).reply("zalo:NH1", "ZALO_OA", "Muốn đặt vé đi ninh hoà thì sao")
+    assert "CHƯA rõ đi TỪ đâu" in client.calls[0][-1]["content"]
