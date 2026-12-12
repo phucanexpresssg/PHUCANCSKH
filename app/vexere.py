@@ -404,7 +404,7 @@ class _Worker:
             raise VexereError(out)
         return out
 
-    def ask(self, route: str, date: str, hour: str, timeout: float = 150) -> tuple[str, list]:
+    def ask(self, route: str, date: str, hour: str, timeout: float = 240) -> tuple[str, list]:
         key = f"{route}|{date}|{hour}"
         hit = self.cache.get(key)
         if hit and time.time() - hit[0] < CACHE_SECONDS:
@@ -454,7 +454,7 @@ class _Worker:
         self.cache[key] = (time.time(), out)
         return out
 
-    def hold(self, route: str, date: str, hour: str, seat: str, info: dict, timeout: float = 180) -> str:
+    def hold(self, route: str, date: str, hour: str, seat: str, info: dict, timeout: float = 300) -> str:
         self.cache = {k: v for k, v in self.cache.items() if k.startswith("sdt|")}  # sơ đồ đổi sau khi giữ
         return self._call("hold", (route, date, hour, seat, info), timeout)
 
@@ -505,7 +505,25 @@ class _Worker:
             item[-1].put((False, msg))
 
     @staticmethod
-    def _open_trip(ctx, route: str, date: str, hour: str):
+    def _open_trip(ctx, route: str, date: str, hour: str, tries: int = 3):
+        """Mở đúng chuyến. Trang mở sai tuyến/ngày/giờ thì tự tìm lại (tối đa `tries` lượt, mỗi lượt đã thử
+        nhiều cách); chỉ khi vẫn sai mới báo WRONG_TRIP (không bao giờ tra/giữ trên chuyến sai)."""
+        for i in range(tries):
+            try:
+                return _Worker._open_trip_once(ctx, route, date, hour)
+            except VexereError as e:
+                if not str(e).startswith("WRONG_TRIP") or i == tries - 1:
+                    raise
+                log.warning("Lượt %d mở vẫn sai chuyến (%s), tìm lại từ đầu", i + 1, e)
+                page = ctx.pages[0] if ctx.pages else ctx.new_page()
+                try:
+                    page.goto("about:blank")
+                    page.wait_for_timeout(2000)
+                except Exception:
+                    pass
+
+    @staticmethod
+    def _open_trip_once(ctx, route: str, date: str, hour: str):
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         page.goto("about:blank")
         page.goto(trip_url(ROUTES[route], date, hour), wait_until="domcontentloaded", timeout=30000)
@@ -637,7 +655,7 @@ class _Worker:
                     pass
             msg = str(e).split("\n")[0][:220]
             log.warning("Giữ chỗ %s lỗi ở bước [%s]: %s", seat, self._step, msg)
-            if isinstance(e, VexereError) and re.match(r"(SEAT_TAKEN|SEAT_NOT_FOUND|NEED_LOGIN|INFO_MISSING)", msg):
+            if isinstance(e, VexereError) and re.match(r"(SEAT_TAKEN|SEAT_NOT_FOUND|NEED_LOGIN|INFO_MISSING|WRONG_TRIP|PAGE_NOT_LOADED)", msg):
                 raise
             raise VexereError(f"lỗi ở bước [{self._step}]: {msg}") from e
 
@@ -657,6 +675,19 @@ class _Worker:
             if self._adopt(page, pos, seat, info, allow_blank=False):
                 return f"OK: đã giữ giường {seat} (cập nhật vé có sẵn)."
             raise VexereError(f"SEAT_TAKEN: giường {seat} vừa có người đặt.")
+        # 0) ngay trước khi bấm B: đọc lại tiêu đề chuyến; trang đã nhảy sang chuyến khác thì tìm lại đúng chuyến
+        self._step = "kiểm tra lại chuyến trước khi bấm B"
+        if trip_problem(page.evaluate(_TRIP_JS), route, date, hour):
+            log.warning("Trước khi giữ chỗ trang không còn đúng chuyến, tìm lại %s %s %s", route, date, hour)
+            page, ok = self._open_trip(ctx, route, date, hour)
+            data = page.evaluate(_READ_JS) or {}
+            match = [s for s in data.get("seats") or [] if s["code"].upper() == seat.upper()]
+            bad = trip_problem(page.evaluate(_TRIP_JS), route, date, hour)
+            if not ok or bad or not match:
+                raise VexereError(f"WRONG_TRIP: {bad or 'không mở lại được chuyến'}. Bot KHÔNG giữ chỗ trên chuyến này.")
+            pos = match[0]["pos"]
+            if not match[0]["free"]:
+                raise VexereError(f"SEAT_TAKEN: giường {seat} vừa có người đặt.")
         # 1) bấm B giữ chỗ
         self._step = "bấm B giữ chỗ"
         li = page.locator(_seat_sel(pos)).first
