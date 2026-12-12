@@ -103,13 +103,13 @@ def test_simple_reply_and_history_saved(store):
 
 def test_kb_tool_result_is_sent_back(store):
     client = FakeClient([
-        tool("query_knowledge_base", {"category": "TICKET_BOOKING", "question": "vé tết"}),
-        text("Dạ bên em đang nhận cọc vé Tết ạ."),
+        tool("query_knowledge_base", {"category": "TICKET_BOOKING", "question": "giá vé"}),
+        text("Dạ giá vé 330.000đ ạ."),
     ])
     agent = Agent(store, client)
-    assert "cọc vé Tết" in agent.reply("fb:2", "FB_INBOX", "vé tết sao em")
+    assert "330.000đ" in agent.reply("fb:2", "FB_INBOX", "giá vé sao em")
     tool_result = client.calls[1][-1]["content"][0]
-    assert tool_result["type"] == "tool_result" and "30/12/2026" in tool_result["content"]
+    assert tool_result["type"] == "tool_result" and "330.000" in tool_result["content"]
 
 
 def test_handoff_pauses_bot(store):
@@ -1122,7 +1122,7 @@ def test_tet_callback_list_does_not_pause(store):
         text("Dạ em đã ghi anh/chị vào danh sách đặt vé Tết, bên em sẽ liên hệ lại ạ."),
     ])
     a = Agent(store, client)
-    assert "danh sách đặt vé Tết" in a.reply("zalo:T1", "zalo", "có vé tết thì gọi lại cho tôi 0901234567")
+    assert "danh sách đặt vé Tết" in a.reply("zalo:T1", "zalo", "gọi lại cho tôi 0901234567")
     assert not store.is_paused("zalo:T1")
     from app.prompt import SYSTEM_PROMPT
     assert "TET_CALLBACK" in SYSTEM_PROMPT
@@ -1130,17 +1130,24 @@ def test_tet_callback_list_does_not_pause(store):
     assert 'TET_CALLBACK: "Khách đặt vé Tết"' in html and 'key: "tet"' in html
 
 
-def test_any_tet_message_goes_to_tet_list(store):
-    a = Agent(store, FakeClient([text("Dạ vé Tết Âm lịch bên em chưa mở ạ."), text("Dạ vâng ạ."), text("Dạ có ạ.")]))
-    a.reply("zalo:T2", "zalo", "Có vé xe tết chưa")
-    a.reply("zalo:T2", "zalo", "vé TẾT đi 27/1, sđt 0901 234 567")
-    a.reply("zalo:T2", "zalo", "đi chuyến 22h15 được không")  # không có chữ tết
-    tet = [h for h in store.list_handoffs() if h["reason_code"] == "TET_CALLBACK"]
-    assert len(tet) == 1 and tet[0]["customer_phone"] == "0901234567"
-    assert "Có vé xe tết chưa" in tet[0]["summary"] and "27/1" in tet[0]["summary"]
-    assert "22h15" not in tet[0]["summary"]
-    assert not store.is_paused("zalo:T2")
-    assert [h["reason_code"] for h in store.list_handoffs()] == ["TET_CALLBACK"]  # không sinh BOT_PROMISED
+def test_any_tet_message_goes_to_staff(store):
+    from app.agent import MSG_TET
+    client = FakeClient([])
+    a = Agent(store, client)
+    assert a.reply("zalo:T2", "zalo", "Có vé xe tết chưa, sđt 0901 234 567") == MSG_TET
+    assert client.calls == []  # không hỏi AI
+    codes = sorted(h["reason_code"] for h in store.list_handoffs())
+    assert codes == ["TET_CALLBACK", "TET_QUESTION"]
+    q = [h for h in store.list_handoffs() if h["reason_code"] == "TET_QUESTION"][0]
+    assert q["priority"] == "HIGH" and q["customer_phone"] == "0901234567" and "Có vé xe tết chưa" in q["summary"]
+    assert store.is_paused("zalo:T2")  # nhân viên trả lời
+    assert a.reply("zalo:T2", "zalo", "vậy sao em") is None
+    # không có chữ Tết nhưng ngày đi rơi vào Tết => bot tra chuyến thì dừng, chuyển nhân viên
+    client = FakeClient([tool("check_seats", {"route": "Sài Gòn - Nha Trang", "travel_date": "05/02/2027",
+                                              "departure_time": "20:00"}), text("Dạ còn giường ạ.")])
+    assert Agent(store, client).reply("zalo:T3", "zalo", "đặt vé sg ra nt ngày 5/2/2027 20h") == MSG_TET
+    assert store.is_paused("zalo:T3")
+    assert any(h["conv_key"] == "zalo:T3" and h["reason_code"] == "TET_QUESTION" for h in store.list_handoffs())
 
 
 def test_tet_regex_does_not_match_other_words(store):
@@ -2006,10 +2013,10 @@ def test_tet_lunar_2027_prices_and_rules(store):
     out = kb.query("TICKET_BOOKING", "giá vé tết sài gòn nha trang")
     assert "650.000đ" in out and "920.000đ" in out and "Không hỗ trợ mang thú cưng" in out
     ag = Agent(store, FakeClient([]))
-    # giá ngày thường cho ngày Tết => bắt sửa giá
+    # ngày Tết => nhân viên trả lời, bot không tự đặt
     a = dict(HOLD_ARGS, travel_date="02/02/2027", ticket_price="330.000đ", total_amount=330000)
     r = ag._hold_seats("zalo:T1", "zalo", a)
-    assert r.startswith("WRONG_PRICE") and "650.000đ" in r
+    assert r.startswith("TET_STAFF")
     # vé Tết không dời
     m = ag._move_ticket("zalo:T1", "zalo", {"customer_phone": "0901234567", "customer_name": "A",
         "old_route": "Sài Gòn - Nha Trang", "old_date": "02/02/2027", "old_time": "20:00", "old_seat": "A1",
@@ -2022,7 +2029,7 @@ def test_no_double_room_on_tet(store):
     a = dict(HOLD_ARGS, route="Sài Gòn - Nha Trang (VIP)", travel_date="01/02/2027", seats=["VIP1"],
              double_room=True, ticket_price="920.000đ", total_amount=920000)
     r = Agent(store, FakeClient([]))._hold_seats("zalo:T2", "zalo", a)
-    assert r.startswith("NOT_SOLD") and "không bán" in r
+    assert r.startswith("TET_STAFF")
     assert "Dịp LỄ, TẾT KHÔNG BÁN phòng đôi" in kb.query("TICKET_BOOKING", "phòng đôi giá bao nhiêu")
 
 

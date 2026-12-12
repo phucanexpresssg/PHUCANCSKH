@@ -357,6 +357,7 @@ class Agent:
         self._said_hour: dict[str, str] = {}  # giờ chuyến khách nói gần nhất, vd "21:00"  # chiều khách nói gần nhất, vd "Nha Trang - Vũng Tàu"
         self._seat_fail: set[str] = set()     # tra sơ đồ giường lỗi => cho phép gửi phiếu không có giường
         self._kb_asked: set[str] = set()      # lượt này đã tra tài liệu chưa
+        self._tet_stop: set[str] = set()     # bot tra/đặt trúng ngày Tết => chuyển nhân viên trả lời
         self._staff_nudged: set[str] = set()  # đã nhắc bot tự xử lý thay vì chuyển điều hành (1 lần/lượt)
 
     def _history_key(self, conv_key: str) -> str:
@@ -374,6 +375,8 @@ class Agent:
             self._staff_nudged.discard(f"route:{conv_key}")
             if self.store.is_paused(conv_key):
                 return None
+            if tet_tracked:  # hỏi vé Tết => nhân viên trả lời (bot không tư vấn/đặt vé Tết)
+                return self._tet_to_staff(conv_key, channel, text)
             carry = self.store.get_kv(f"carry:{conv_key}")
             if carry:  # tin khách nhắn ngay trước (câu trả lời cho tin đó đã bỏ vì khách nhắn thêm) => gộp
                 self.store.set_kv(f"carry:{conv_key}", "")
@@ -408,6 +411,9 @@ class Agent:
             try:
                 answer, handed_off = self._run(conv_key, channel, messages)
                 self._flush_hold(conv_key)
+                if conv_key in self._tet_stop:  # chuyến khách hỏi rơi vào ngày Tết
+                    self._tet_stop.discard(conv_key)
+                    return self._tet_to_staff(conv_key, channel, text, messages[:-1] if messages else None)
             except (*self.API_ERRORS, _Refused) as e:
                 # Không lưu lượt dở dang vào lịch sử; chuyển người thật và tạm dừng bot với khách này.
                 log.exception("Không trả lời được: %r", e)
@@ -719,6 +725,9 @@ class Agent:
         return msg
 
     def _check_seats(self, conv_key: str, args: dict) -> str:
+        if tet_status(args.get("route", ""), args.get("travel_date", "")):
+            self._tet_stop.add(conv_key)
+            return f"TET_STAFF: ngày đi là dịp Tết, nhân viên trả lời. Nói khách: \"{MSG_TET}\""
         bad = (self._route_mismatch(conv_key, args.get("route", ""), "tra")
                or self._hour_mismatch(conv_key, args.get("route", ""), args.get("departure_time", ""), "tra"))
         if bad:
@@ -747,6 +756,9 @@ class Agent:
                 "\"Dạ em gửi sơ đồ giường, ô đỏ là đã có người. Anh/chị chọn giường nào ạ?\"")
 
     def _hold_seats(self, conv_key: str, channel: str, args: dict) -> str:
+        if tet_status(args.get("route", ""), args.get("travel_date", "")):
+            self._tet_stop.add(conv_key)
+            return f"TET_STAFF: ngày đi là dịp Tết, nhân viên trả lời. Nói khách: \"{MSG_TET}\""
         bad = (self._route_mismatch(conv_key, args.get("route", ""), "đặt")
                or self._hour_mismatch(conv_key, args.get("route", ""), args.get("departure_time", ""), "đặt"))
         if bad:
@@ -1255,6 +1267,22 @@ class Agent:
         """Ảnh cần gửi khách trước câu trả lời (sơ đồ giường)."""
         return self.pending_images.pop(conv_key, [])
 
+    def _tet_to_staff(self, conv_key: str, channel: str, text: str, messages: list | None = None) -> str:
+        """Vé Tết do nhân viên trả lời: báo khách đợi, gửi nhân viên (ưu tiên), tạm dừng bot với khách này."""
+        if messages is None:
+            messages = self.store.load_messages(self._history_key(conv_key))
+        messages = [m for m in messages if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)]
+        messages += [{"role": "user", "content": text}, {"role": "assistant", "content": MSG_TET}]
+        self.store.save_messages(self._history_key(conv_key), messages)
+        m = _PHONE_RE.search(text or "")
+        self._handoff(conv_key, channel, {
+            "reason_code": "TET_QUESTION", "priority": "HIGH",
+            "customer_phone": re.sub(r"\D", "", m.group()) if m else "",
+            "summary": f"Khách hỏi vé Tết, nhân viên trả lời giúp. Khách nhắn: {(text or '').strip()[:300]}",
+        })
+        self.store.pause(conv_key)
+        return MSG_TET
+
     def track_tet(self, conv_key: str, channel: str, text: str) -> bool:
         """Tin có chữ "tết" => đưa khách vào danh sách Khách đặt vé Tết (mỗi khách 1 mục, tin sau ghi nối thêm)."""
         if not _TET_RE.search(text or ""):
@@ -1284,6 +1312,7 @@ class Agent:
         return hid
 
 
+MSG_TET = "Dạ anh/chị đợi em xíu, nhân viên bên em sẽ trả lời anh/chị ngay ạ."
 _TET_RE = re.compile(r"(?<!\w)t[ếêe]t(?!\w)", re.IGNORECASE)
 _PHONE_RE = re.compile(r"(?<!\d)(?:\+?84|0)(?:[\s.\-]?\d){8,10}(?!\d)")
 
