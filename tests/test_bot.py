@@ -2260,3 +2260,24 @@ def test_openai_reasoning_effort_not_supported_with_tools(monkeypatch):
     assert seen == ["low", "none"]
     agent_openai.chat(Client(), model="gpt-5.4-mini", messages=[], tools=[])
     assert seen[-1] == "none" and len(seen) == 3  # lần sau gọi thẳng tham số đã chỉnh
+
+
+def test_hold_without_seat_sends_map_instead_of_asking_more(store, monkeypatch, tmp_path):
+    from app import seatmap, vexere
+    seats = [{"code": "VIP1", "pos": "1_1_1", "free": True}, {"code": "VIP2", "pos": "1_1_3", "free": False}]
+    monkeypatch.setattr(seatmap, "DIR", tmp_path / "maps")
+    monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: ("OK: còn 1/2 giường trống (VIP1).\nSƠ ĐỒ CHỮ (x):\n...", seats))
+    a = Agent(store, FakeClient([]))
+    a._people["zalo:NS1"] = 1
+    args = {"route": "Sài Gòn - Nha Trang (VIP)", "travel_date": "13/12/2026", "departure_time": "22:15", "seats": [],
+            "customer_name": "An", "customer_phone": "0901234567", "birth_year": "2005", "pickup_point": "PVOIL"}
+    out = a._hold_seats("zalo:NS1", "ZALO_OA", args)
+    assert out.startswith("NO_SEAT_CHOSEN") and "TỰ GỬI" in out and "NOT_ENOUGH" not in out
+    assert a.pending_images["zalo:NS1"]
+    # khách chưa nói chiều đi => nhắc bot hỏi chiều, không tự đoán
+    client = FakeClient([text("Dạ anh/chị đi từ đâu đến đâu ạ?")])
+    Agent(store, client).reply("zalo:NS2", "ZALO_OA", "Đặt vé xe 22 phòng ngày mai")
+    assert "CHƯA nói chiều đi" in client.calls[0][-1]["content"]
+    client = FakeClient([text("Dạ.")])
+    Agent(store, client).reply("zalo:NS3", "ZALO_OA", "đặt vé sg ra nt mai")
+    assert "CHƯA nói chiều đi" not in client.calls[0][-1]["content"]

@@ -395,6 +395,10 @@ class Agent:
             self._said_route[conv_key] = next((d for d in (vexere.direction(t) for t in reversed(all_texts)) if d), "")
             known = known_info(all_texts)
             known = f"[Khách ĐÃ cung cấp trong cuộc trò chuyện: {known} => KHÔNG hỏi lại]\n" if known else ""
+            if not self._said_route[conv_key] and not vexere._places(" ".join(all_texts)) \
+                    and BOOK_WORDS.search(" ".join(all_texts).lower()):
+                known += ("[Hệ thống: khách CHƯA nói chiều đi. Hỏi khách đi từ đâu đến đâu (Sài Gòn/Vũng Tàu ⇄ Nha Trang) "
+                          "trước, KHÔNG tự đoán chiều; khách hỏi giờ thì báo giờ của các chiều.]\n")
             if self.store.get_kv(f"group_invited:{conv_key}"):
                 known += "[Đã mời khách vào nhóm Zalo ưu đãi rồi => KHÔNG gửi lại link nhóm]\n"
             messages.append({"role": "user",
@@ -549,6 +553,11 @@ class Agent:
                     if vexere.SEAT_RE.search(args.get("rooms") or ""):
                         return ("CALL_HOLD_FIRST: đang bật tự đặt vé. KHÔNG gửi phiếu điều hành; gọi hold_seats với giường "
                                 "khách đã chọn (đủ tên, năm sinh, SĐT, điểm đón, giá) để tự đặt trên hệ thống."), True
+                    if args.get("route") and re.search(r"\d", args.get("departure_time") or "") \
+                            and re.search(r"\d{1,2}/\d{1,2}", args.get("travel_date") or ""):
+                        out = self._check_seats(conv_key, {k: args[k] for k in ("route", "travel_date", "departure_time")})
+                        return ("CALL_HOLD_FIRST: khách CHƯA chọn giường. KHÔNG gửi phiếu điều hành. Hệ thống đã tự tra "
+                                "sơ đồ: " + out + " Khách chọn xong thì gọi hold_seats."), True
                     return ("CALL_HOLD_FIRST: đang bật tự đặt vé nhưng khách CHƯA chọn giường. KHÔNG gửi phiếu điều hành; "
                             "gọi check_seats (gửi sơ đồ) và mời khách chọn giường, chọn xong thì gọi hold_seats."), True
                 if hold:  # bot đã tự đặt vé: chỉ lưu thêm thông tin, chưa báo điều hành (báo khi khách gửi ảnh CK)
@@ -751,6 +760,12 @@ class Agent:
                         "tuổi chuyển điều hành. Tính phụ thu vào ticket_price và total_amount rồi gọi lại hold_seats "
                         "(nếu đã tính đúng rồi thì gọi lại y vậy). KHÔNG hỏi khách bé có cần giường riêng.")
         seats = [s.strip().upper() for s in args.get("seats") or [] if s.strip()]
+        if not seats:
+            # khách CHƯA chọn giường (thường do bot quên gửi sơ đồ) => tự gửi sơ đồ, KHÔNG bắt khách "chọn thêm giường"
+            out = self._check_seats(conv_key, {"route": args.get("route", ""), "travel_date": args.get("travel_date", ""),
+                                               "departure_time": args.get("departure_time", "")})
+            return ("NO_SEAT_CHOSEN: khách CHƯA chọn giường nên CHƯA giữ chỗ. KHÔNG nói \"chọn thêm giường\". "
+                    "Kết quả tra sơ đồ: " + out)
         people = [p for p in args.get("passengers") or [] if (p.get("name") or "").strip()]
         double = bool(args.get("double_room"))
         if double and "(VIP)" not in args["route"]:
@@ -1322,6 +1337,7 @@ def payment_fallback(agent, conv_key: str, b: dict) -> None:
 
 
 # Giá vé Tết Âm lịch 2027 (Mùng 1 = 06/02/2027). Chiều đi Nha Trang: 23 Chạp – Mùng 3; chiều về: Mùng 3 – Mùng 10.
+BOOK_WORDS = re.compile(r"đặt|vé|chuyến|mấy giờ|xe 22|phòng|giường|ghế")
 SEAT_WISH = re.compile(r"liền nhau|gần nhau|cạnh nhau|kế nhau|sát nhau|tầng dưới|tầng trên|đầu xe|cuối xe|"
                        r"(sắp|xếp).{0,20}(giường|ghế|chỗ)", re.IGNORECASE)
 NOT_SERVED = re.compile(r"không chạy|chỉ chạy|không có tuyến|ngoài tuyến|không đi qua|không phục vụ", re.IGNORECASE)
