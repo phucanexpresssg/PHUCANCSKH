@@ -19,7 +19,7 @@ from .store import Store
 log = logging.getLogger("phucan.agent")
 
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
-MAX_TOOL_ROUNDS = 6
+MAX_TOOL_ROUNDS = 8
 SHORTEN_PROMPT = (
     "Bạn rút gọn tin nhắn của nhân viên CSKH nhà xe gửi khách qua Zalo/Messenger. "
     "Viết lại NGẮN GỌN, tối đa 2 câu (khoảng 40 chữ), mở đầu bằng \"Dạ\", xưng em gọi anh/chị. "
@@ -306,6 +306,25 @@ if vexere.auto_hold_enabled():
 
 
 
+def explain_error(e: Exception) -> str:
+    """Lý do lỗi dễ hiểu cho trang điều hành (đã che khóa API)."""
+    raw = re.sub(r"(sk-[\w-]{0,8})[\w*-]+", r"\1…", f"{type(e).__name__}: {e}")[:250]
+    low = raw.lower()
+    if isinstance(e, _Refused):
+        hint = "AI từ chối hoặc vòng xử lý quá dài; nhắn lại khách là được."
+    elif "credit" in low or "balance" in low or "quota" in low or "billing" in low:
+        hint = "TÀI KHOẢN AI HẾT TIỀN: nạp thêm tiền cho khóa API (Anthropic/OpenAI)."
+    elif "authentication" in low or "api key" in low or "401" in low or "permission" in low:
+        hint = "KHÓA API SAI hoặc đã bị thu hồi: kiểm tra khóa trong file .env rồi khởi động lại bot."
+    elif "overloaded" in low or "529" in low or "rate" in low or "429" in low:
+        hint = "Máy chủ AI đang quá tải/giới hạn tốc độ (tạm thời); tin sau thường tự trả lời lại được."
+    elif "connection" in low or "timeout" in low or "timed out" in low:
+        hint = "Mất kết nối mạng tới máy chủ AI (tạm thời); kiểm tra mạng máy chạy bot."
+    else:
+        hint = "Lỗi khác; chụp dòng lỗi trong cửa sổ bot gửi người cài bot."
+    return f"{hint} ({raw})"
+
+
 class _Refused(Exception):
     """Không ra được câu trả lời: Claude từ chối, hoặc gọi công cụ quá nhiều vòng."""
 
@@ -318,7 +337,7 @@ class Agent:
 
     def __init__(self, store: Store, client=None):
         self.store = store
-        self.client = client or anthropic.Anthropic()
+        self.client = client or anthropic.Anthropic(max_retries=4)
         self._locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
         self.pending_images: dict[str, list[str]] = defaultdict(list)  # gửi trước tin trả lời (sơ đồ giường, TK)
         self.pending_after: dict[str, list[str]] = defaultdict(list)   # gửi sau tin trả lời (ảnh thông tin vé)
@@ -388,7 +407,8 @@ class Agent:
                 self._handoff(conv_key, channel, {
                     "reason_code": "API_ERROR",
                     "priority": "HIGH",
-                    "summary": f"Bot không trả lời được. Tin nhắn cuối của khách: {text[:300]}",
+                    "summary": f"Bot không trả lời được. Tin nhắn cuối của khách: {text[:300]}\n"
+                               f"Nguyên nhân: {explain_error(e)}",
                 })
                 self.store.pause(conv_key)
                 return MSG_SYSTEM_ERROR

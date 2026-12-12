@@ -41,7 +41,7 @@ class OpenAIAgent(Agent):
     HISTORY_PREFIX = "openai|"
 
     def __init__(self, store: Store, client=None):
-        super().__init__(store, client=client or openai.OpenAI())
+        super().__init__(store, client=client or openai.OpenAI(max_retries=4))
 
     def _shorten(self, answer: str) -> str:
         try:

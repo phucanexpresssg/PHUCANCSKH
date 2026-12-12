@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 import pytest
 
 from app import config, kb
-from app.agent import MSG_SYSTEM_ERROR, Agent
+from app.agent import MAX_TOOL_ROUNDS, MSG_SYSTEM_ERROR, Agent, explain_error
 from app.channels import facebook, zalo
 from app.store import Store
 
@@ -139,7 +139,7 @@ def test_refusal_hands_off_and_does_not_save_partial_turn(store):
 
 
 def test_too_many_tool_rounds_hands_off(store):
-    loop = [tool("query_knowledge_base", {"category": "TICKET_BOOKING", "question": "x"}, f"t{i}") for i in range(6)]
+    loop = [tool("query_knowledge_base", {"category": "TICKET_BOOKING", "question": "x"}, f"t{i}") for i in range(MAX_TOOL_ROUNDS)]
     agent = Agent(store, FakeClient(loop))
     assert agent.reply("fb:4", "FB_INBOX", "x") == MSG_SYSTEM_ERROR
     assert store.load_messages("fb:4") == []
@@ -2174,3 +2174,27 @@ def test_seat_wish_adjacent_lower_floor(store, monkeypatch):
     assert "check_seats" in nudge and "còn lại những giường này thôi" in nudge
     from app.prompt import SYSTEM_PROMPT
     assert "KHÁCH XIN GIƯỜNG THEO Ý" in SYSTEM_PROMPT
+
+
+def test_system_error_card_explains_cause(store):
+    import anthropic, httpx
+    req = httpx.Request("POST", "https://x")
+    e = anthropic.AuthenticationError("invalid x-api-key", response=httpx.Response(401, request=req), body=None)
+    assert "KHÓA API SAI" in explain_error(e)
+    e = anthropic.BadRequestError("Your credit balance is too low", response=httpx.Response(400, request=req), body=None)
+    assert "HẾT TIỀN" in explain_error(e)
+    assert "sk-proj-abcdefghijk" not in explain_error(ValueError("Incorrect API key provided: sk-proj-abcdefghijk123"))
+
+    class _M:
+        @staticmethod
+        def create(**kw):
+            raise anthropic.APIConnectionError(request=req)
+
+    class Boom:
+        messages = _M
+
+        class beta:
+            messages = _M
+    Agent(store, Boom()).reply("zalo:ERR1", "ZALO_OA", "Hi")
+    s = store.list_handoffs()[0]["summary"]
+    assert "Nguyên nhân" in s and "kết nối" in s
