@@ -2389,3 +2389,25 @@ def test_one_place_only_asks_where_from(store):
     client = FakeClient([text("Dạ anh/chị đi từ Sài Gòn ra Ninh Hòa hay từ Ninh Hòa về ạ?")])
     Agent(store, client).reply("zalo:NH1", "ZALO_OA", "Muốn đặt vé đi ninh hoà thì sao")
     assert "CHƯA rõ đi TỪ đâu" in client.calls[0][-1]["content"]
+
+
+def test_second_ticket_reuses_customer_info(store):
+    from app import booking_flow
+    a = Agent(store, FakeClient([]))
+    args = {"customer_name": "Nguyễn An", "birth_year": "1990", "customer_phone": "0901234567",
+            "route": "Sài Gòn - Nha Trang", "travel_date": "20/12/2026", "departure_time": "22:30",
+            "pickup_point": "Ngã 4 Thủ Đức", "total_amount": 330000}
+    a._holds["zalo:RE1"] = {"text": "ĐÃ GIỮ A1", "args": args, "channel": "ZALO_OA",
+                            "target": {"route": "Sài Gòn - Nha Trang", "date": "20/12/2026", "hour": "22:30", "seats": ["A1"]}}
+    a._flush_hold("zalo:RE1")
+    client = FakeClient([text("Dạ anh/chị về ngày nào ạ?")])
+    Agent(store, client).reply("zalo:RE1", "ZALO_OA", "đặt thêm vé về nt ra sg")
+    note = client.calls[0][-1]["content"]
+    assert "Nguyễn An (1990), SĐT 0901234567" in note and "KHÔNG hỏi lại" in note
+    # vé thứ 2 khi vé đầu chưa gửi thanh toán => gộp tiền, vé đầu vẫn ghi lại cho nhân viên
+    args2 = {**args, "route": "Nha Trang - Sài Gòn", "travel_date": "25/12/2026", "departure_time": "20:30"}
+    a._holds["zalo:RE1"] = {"text": "ĐÃ GIỮ B2", "args": args2, "channel": "ZALO_OA",
+                            "target": {"route": "Nha Trang - Sài Gòn", "date": "25/12/2026", "hour": "20:30", "seats": ["B2"]}}
+    a._flush_hold("zalo:RE1")
+    b = booking_flow.get(store, "zalo:RE1")
+    assert b["amount"] == 660000 and "GỘP THANH TOÁN" in b["details"]["notes"] and "A1" in b["details"]["notes"]

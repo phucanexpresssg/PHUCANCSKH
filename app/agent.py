@@ -410,6 +410,7 @@ class Agent:
                 else:
                     known += ("[Hệ thống: khách CHƯA nói chiều đi. Hỏi khách đi từ đâu đến đâu (Sài Gòn/Vũng Tàu ⇄ Nha Trang) "
                               "trước, KHÔNG tự đoán chiều; khách hỏi giờ thì báo giờ của các chiều.]\n")
+            known += self._last_passenger_note(conv_key)
             if self.store.get_kv(f"group_invited:{conv_key}"):
                 known += "[Đã mời khách vào nhóm Zalo ưu đãi rồi => KHÔNG gửi lại link nhóm]\n"
             messages.append({"role": "user",
@@ -1161,7 +1162,42 @@ class Agent:
         amount = booking_flow.valid_amount(a.get("total_amount"), len(hold["target"]["seats"]))
         details["estimated_price"] = (payment.format_vnd(amount) if amount else "") + (
             f" ({a['ticket_price']})" if a.get("ticket_price") else "")
+        prev = booking_flow.get(self.store, conv_key)
+        if prev and not prev.get("pay_sent") and prev.get("details", {}).get("vexere") != hold["target"]:
+            # vé trước của khách chưa gửi thanh toán => gộp chung 1 lần chuyển khoản, không làm mất vé trước
+            pd = prev.get("details") or {}
+            details["earlier_tickets"] = [*(pd.get("earlier_tickets") or []),
+                                          {k: pd.get(k, "") for k in ("route", "travel_date", "departure_time", "rooms",
+                                                                     "vexere_hold", "estimated_price")}]
+            details["notes"] = "; ".join(x for x in (details.get("notes"), (
+                f"⚠️ GỘP THANH TOÁN với vé trước chưa thanh toán: {pd.get('route', '')} {pd.get('departure_time', '')} "
+                f"{pd.get('travel_date', '')} giường {pd.get('rooms', '')} ({pd.get('estimated_price', '')})")) if x)
+            if amount and prev.get("amount"):
+                amount += prev["amount"]
+                details["estimated_price"] = f"{payment.format_vnd(amount)} (gồm cả vé trước)"
         booking_flow.start(self.store, conv_key, hold["channel"], details, amount)
+        # nhớ thông tin người đặt để lần đặt vé sau (vé về, vé ngày khác) không hỏi lại
+        self.store.set_kv(f"lastpax:{conv_key}", json.dumps({
+            "name": a["customer_name"], "birth_year": a.get("birth_year", ""), "phone": a["customer_phone"],
+            "passengers": [f"{p['name']} ({p.get('birth_year', '')})" for p in a.get("passengers") or []],
+            "pickup": a.get("pickup_point", ""), "route": details["route"], "ts": time.time()}, ensure_ascii=False))
+
+    def _last_passenger_note(self, conv_key: str) -> str:
+        """Khách đã đặt vé trước đó (trong 60 ngày) => nhắc bot dùng lại tên, năm sinh, SĐT cho vé mới."""
+        try:
+            p = json.loads(self.store.get_kv(f"lastpax:{conv_key}") or "{}")
+        except ValueError:
+            return ""
+        if not p.get("phone") or time.time() - p.get("ts", 0) > 60 * 86400:
+            return ""
+        who = f"{p['name']}" + (f" ({p['birth_year']})" if p.get("birth_year") else "") + f", SĐT {p['phone']}"
+        others = f"; người đi cùng: {', '.join(p['passengers'])}" if p.get("passengers") else ""
+        pick = f"; điểm đón vé trước ({p.get('route', '')}): {p['pickup']}" if p.get("pickup") else ""
+        return ("[Hệ thống: THÔNG TIN KHÁCH ĐÃ DÙNG Ở VÉ BOT VỪA ĐẶT: " + who + others + pick + ". Khách đặt thêm vé "
+                "(vé về, ngày khác, chuyến khác) thì DÙNG LẠI tên, năm sinh, SĐT này, KHÔNG hỏi lại; chỉ hỏi cái mới: chiều "
+                "đi, ngày, giờ, số người, giường, điểm đón (điểm đón vé trước chỉ dùng lại khi CÙNG chiều). Khi chốt vé mới "
+                "ghi rõ \"em đặt theo tên … – SĐT … như vé trước ạ\" để khách sửa nếu người đi khác. Khách nói đi cho "
+                "người khác thì hỏi thông tin người đó.]\n")
 
     def _earlier_context(self, conv_key: str) -> str:
         """Khách quay lại sau khi hội thoại đã reset: tóm tắt lần nhắn trước + vé bot đã đặt để bot hiểu khách nói
@@ -1291,10 +1327,11 @@ class Agent:
         if self.store.is_paused(conv_key) or self.store.count_handoffs(conv_key) != handoffs_before:
             return False
         b = booking_flow.get(self.store, conv_key)
-        if self.pending_after.get(conv_key) or conv_key in self._holds \
-                or (b and time.time() - b.get("ts", 0) < 2 * 3600):
-            return False  # vừa giữ chỗ: hệ thống tự gửi thông tin vé/chuyển khoản
         last = (all_texts[-1] if all_texts else "").lower()
+        new_trip = bool(vexere._places(last) or BOOK_WORDS.search(last))  # khách hỏi/đặt thêm chuyến khác
+        if self.pending_after.get(conv_key) or conv_key in self._holds \
+                or (b and time.time() - b.get("ts", 0) < 2 * 3600 and not new_trip):
+            return False  # vừa giữ chỗ: hệ thống tự gửi thông tin vé/chuyển khoản
         if followup.NO_NEED.search(last):
             return False
         joined = " ".join(all_texts).lower()
