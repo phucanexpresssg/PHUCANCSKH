@@ -2288,3 +2288,37 @@ def test_hold_without_seat_sends_map_instead_of_asking_more(store, monkeypatch, 
     client = FakeClient([text("Dạ.")])
     Agent(store, client).reply("zalo:NS3", "ZALO_OA", "đặt vé sg ra nt mai")
     assert "CHƯA nói chiều đi" not in client.calls[0][-1]["content"]
+
+
+def test_followup_when_booking_unfinished(store, monkeypatch):
+    import time as _t
+    from app import followup
+    real_quiet = followup.quiet
+    monkeypatch.setattr(followup, "quiet", lambda now=None: False)
+    client = FakeClient([text("Dạ anh/chị đi ngày nào ạ?"), text("Dạ anh/chị chốt đi ngày nào để em giữ chỗ ạ?")])
+    a = Agent(store, client)
+    a.reply("zalo:F1", "ZALO_OA", "đặt vé sg ra nt")
+    assert followup.due(store) == []                      # chưa tới 10 phút
+    later = _t.time() + 11 * 60
+    assert followup.due(store, later) == [("zalo:F1", "ZALO_OA", 1)]
+    msg = a.followup("zalo:F1", 1)
+    assert msg.startswith("Dạ") and "KHÁCH CHƯA TRẢ LỜI" in client.calls[1][-1]["content"]
+    followup.mark(store, "zalo:F1", 1)
+    assert followup.due(store, _t.time() + 60) == []      # lần 2 phải đợi 3 tiếng
+    assert followup.due(store, _t.time() + 3 * 3600 + 5) == [("zalo:F1", "ZALO_OA", 2)]
+    followup.mark(store, "zalo:F1", 2)
+    assert followup.due(store, _t.time() + 9 * 3600) == []  # tối đa 2 lần
+    # khách nói không đặt nữa => không nhắc
+    a = Agent(store, FakeClient([text("Dạ anh/chị đi ngày nào ạ?"), text("Dạ vâng ạ.")]))
+    a.reply("zalo:F2", "ZALO_OA", "đặt vé sg ra nt")
+    a.reply("zalo:F2", "ZALO_OA", "thôi để sau nha em")
+    assert a.followup("zalo:F2", 1) is None
+    # chào hỏi không phải đặt vé, bot không hỏi gì => không nhắc
+    a = Agent(store, FakeClient([text("Dạ em chào anh/chị ạ.")]))
+    a.reply("zalo:F3", "ZALO_OA", "hi")
+    assert a.followup("zalo:F3", 1) is None
+    # nhân viên đang xử lý (bot tạm dừng) => không nhắc
+    store.pause("zalo:F1")
+    assert a.followup("zalo:F1", 1) is None
+    assert real_quiet(_t.mktime((2026, 12, 12, 16, 0, 0, 0, 0, 0)) - _t.timezone)  # 23h VN
+    assert not real_quiet(_t.mktime((2026, 12, 12, 5, 0, 0, 0, 0, 0)) - _t.timezone)  # 12h trưa VN

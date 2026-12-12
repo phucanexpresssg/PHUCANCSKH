@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import anthropic
 
-from . import booking_flow, config, customer_history, kb, payment, receipt, seatmap, vexere
+from . import booking_flow, config, customer_history, followup, kb, payment, receipt, seatmap, vexere
 from .notify import format_handoff, notify_staff
 from .prompt import SYSTEM_PROMPT
 from .store import Store
@@ -452,6 +452,10 @@ class Agent:
                     "customer_phone": next(iter(sorted(self._linked_phones(conv_key))), ""),
                     "summary": f"Khách: {text[:250]} | Bot đã trả lời: {answer[:250]}",
                 })
+            if answer and not self.store.is_paused(conv_key):
+                followup.touch(self.store, conv_key, channel)
+            else:
+                followup.stop(self.store, conv_key)
             return answer
 
     # ------------------------------------------------------------------
@@ -1247,6 +1251,52 @@ class Agent:
         self._payment_text[conv_key] = payment.build_message(b["amount"])
         return ("SENT: hệ thống ĐÃ TỰ GỬI khách ảnh tài khoản và tin hướng dẫn chuyển khoản. "
                 "Em không cần viết gì thêm (không lặp lại số tài khoản/số tiền).")
+
+    def followup(self, conv_key: str, n: int) -> str | None:
+        """Khách im lâu khi CHƯA đặt xong vé => 1 tin nhắc nhẹ đúng bước đang dở. None = không cần nhắc."""
+        with self._locks[conv_key]:
+            if self.store.is_paused(conv_key):
+                return None
+            messages = self.store.load_messages(self._history_key(conv_key))
+            texts = _user_texts(messages)
+            if not texts or followup.NO_NEED.search(texts[-1].lower()):
+                return None
+            def _txt(c):
+                if isinstance(c, list):
+                    c = " ".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text")
+                return (c or "").strip() if isinstance(c, str) else ""
+            last_bot = next((t for t in (_txt(m.get("content")) for m in reversed(messages)
+                                         if m.get("role") == "assistant") if t), "")
+            booking = booking_flow.get(self.store, conv_key)
+            joined = " ".join(texts).lower()
+            booking_talk = bool(BOOK_WORDS.search(joined) or vexere._places(joined))
+            if not booking and not (booking_talk and "?" in last_bot):
+                return None  # không phải đang dở việc đặt vé (hoặc bot không chờ khách trả lời)
+            stage = ("khách đã được giữ chỗ và nhận thông tin chuyển khoản nhưng CHƯA gửi ảnh chuyển khoản: nhắc nhẹ khách "
+                     "chuyển khoản theo thông tin em đã gửi ở trên rồi gửi ảnh để em xác nhận vé (KHÔNG viết số tài khoản)"
+                     if booking and booking.get("pay_sent") else
+                     "khách đang đặt vé dở: nhắc lại đúng câu hỏi/bước đang chờ khách (vd chọn giờ, chọn giường, gửi họ "
+                     "tên/năm sinh/SĐT) để khách dễ trả lời tiếp")
+            work = list(messages) + [{"role": "user", "content": (
+                f"[Hệ thống: KHÁCH CHƯA TRẢ LỜI (nhắc lần {n}). Đây KHÔNG phải tin của khách. {stage}. Viết ĐÚNG 1 tin "
+                "ngắn (1–2 câu), mở đầu bằng \"Dạ\", thân thiện, KHÔNG gây áp lực, KHÔNG gọi công cụ, KHÔNG nhắc lại "
+                "nguyên văn tin trước" + (", cuối tin có thể nói nếu anh/chị cần đổi giờ/ngày thì em hỗ trợ" if n > 1 else "")
+                + ". Nếu khách đã nói không đặt nữa/để sau thì chỉ trả lời đúng chữ SKIP.]")}]
+            try:
+                answer, _ = self._run(conv_key, "FOLLOWUP", work)
+            except Exception:
+                log.exception("Không soạn được tin nhắc khách %s", conv_key)
+                answer = ""
+            answer = (answer or "").strip()
+            if not answer:
+                answer = ("Dạ anh/chị chuyển khoản xong gửi giúp em ảnh để em xác nhận vé nha ạ."
+                          if booking and booking.get("pay_sent") else
+                          "Dạ anh/chị còn cần em hỗ trợ đặt vé không ạ?")
+            if "SKIP" in answer.upper():
+                return None
+            messages.append({"role": "assistant", "content": answer})
+            self.store.save_messages(self._history_key(conv_key), messages)
+            return answer
 
     def note_sent(self, conv_key: str, text: str) -> None:
         """Tin hệ thống tự gửi ngoài lượt trả lời (thanh toán) => báo cho bot biết ở lượt sau."""

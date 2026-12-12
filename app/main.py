@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import booking_flow, config, confirm, customer_history, customer_images, payment, receipt, seatmap, vexere
+from . import booking_flow, config, confirm, customer_history, customer_images, followup, payment, receipt, seatmap, vexere
 from .agent import Agent, booking_summary, create_agent, payment_fallback
 from .notify import format_handoff, notify_staff
 from .channels import facebook, zalo
@@ -401,6 +401,7 @@ def deliver_payment(conv_key: str, why: str) -> bool:
         log.exception("Không gửi được ảnh tài khoản cho %s", conv_key)
     send_txt(text)
     get_agent().note_sent(conv_key, text)
+    followup.touch(store, conv_key, conv_key.split(":", 1)[0])
     log.info("Đã tự gửi thông tin chuyển khoản %s cho %s (%s)", payment.format_vnd(b["amount"]), conv_key, why)
     return True
 
@@ -414,6 +415,31 @@ def _payment_timer() -> None:
                 deliver_payment(conv, "khách chưa phản hồi 5 phút")
         except Exception:
             log.exception("Lỗi hẹn giờ gửi thanh toán")
+        try:
+            for conv, _ch, n in followup.due(store):
+                send_followup(conv, n)
+        except Exception:
+            log.exception("Lỗi hẹn giờ nhắc khách")
+
+
+def send_followup(conv_key: str, n: int) -> bool:
+    """Khách im lâu khi chưa đặt xong vé => nhắn nhắc nhẹ (tối đa 2 lần)."""
+    followup.mark(store, conv_key, n)
+    senders = _send_to(conv_key)
+    if not senders:
+        followup.stop(store, conv_key)
+        return False
+    text = get_agent().followup(conv_key, n)
+    if not text:
+        followup.stop(store, conv_key)
+        return False
+    try:
+        senders[1](text)
+    except Exception:
+        log.exception("Không gửi được tin nhắc khách %s", conv_key)
+        return False
+    log.info("Đã nhắc khách %s (lần %d)", conv_key, n)
+    return True
 
 
 threading.Thread(target=_payment_timer, daemon=True, name="payment-timer").start()
