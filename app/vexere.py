@@ -525,7 +525,20 @@ class _Worker:
     @staticmethod
     def _open_trip_once(ctx, route: str, date: str, hour: str):
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
-        page.goto("about:blank")
+        # PHÒNG TRƯỚC: ghi sẵn mã tuyến cần mở vào chỗ trang Vexere tự nhớ, để trang mở đúng tuyến ngay lần đầu
+        # (trình duyệt vừa bật, chưa ở trang Vexere => vào trang chủ Vexere trước để ghi được)
+        if "vexere.com" not in (page.url or ""):
+            try:
+                page.goto(BASE_URL, wait_until="domcontentloaded", timeout=30000)
+                page.wait_for_selector("#bms-header", timeout=15000)
+            except Exception:
+                pass
+        if _set_remembered_route(page, route):
+            log.info("Đã đặt sẵn tuyến %s cho trang Vexere trước khi mở", route)
+        try:
+            page.goto("about:blank")
+        except Exception:  # trang trước đang tự chuyển hướng dở => đợi chút rồi đi tiếp
+            page.wait_for_timeout(1000)
         page.goto(trip_url(ROUTES[route], date, hour), wait_until="domcontentloaded", timeout=30000)
         try:
             page.wait_for_selector(".vbooking-sheet li.seat, .vbooking-sheet [data-position], .vbooking-sheet .seat-code",
@@ -1358,6 +1371,25 @@ def parse_ticket_cards(cards: list[str], today: dt.date | None = None) -> dict:
             "cards": [re.sub(r"\s*\n\s*", " | ", c)[:300] for c in cards[:12]]}
 
 
+def _set_remembered_route(page, route: str) -> int:
+    """Trang Vexere nhớ "tuyến đang xem" trong bộ nhớ trình duyệt và bỏ qua mã tuyến trên địa chỉ => ghi mã tuyến
+    cần mở vào đó. Trả về số mục đã đổi (0 nếu trang chưa ở Vexere hoặc không có gì để đổi)."""
+    if "vexere.com" not in (page.url or ""):
+        return 0
+    try:
+        return page.evaluate("""([want, ids]) => { let n = 0;
+            for (const st of [localStorage, sessionStorage]) {
+              for (let i = 0; i < st.length; i++) { const k = st.key(i); const v = st.getItem(k) || '';
+                if (v.length > 20000) continue;
+                let nv = v;
+                for (const id of ids) if (id !== want) nv = nv.replace(new RegExp('(^|[^0-9])' + id + '(?![0-9])', 'g'), '$1' + want);
+                if (nv !== v) { st.setItem(k, nv); n++; } } }
+            return n; }""", [str(ROUTES[route]), [str(v) for v in ROUTES.values()]]) or 0
+    except Exception:
+        log.exception("Không đổi được tuyến đang nhớ của trang Vexere")
+        return 0
+
+
 def _retry_trip(page, how: str, route: str, date: str, hour: str) -> str:
     """Mở lại đúng chuyến. Trả về lỗi còn lại ('' = đã đúng chuyến)."""
     url = trip_url(ROUTES[route], date, hour)
@@ -1368,14 +1400,7 @@ def _retry_trip(page, how: str, route: str, date: str, hour: str) -> str:
         elif how == "storage":
             # trang nhớ "tuyến đang xem" trong bộ nhớ trình duyệt và bỏ qua tuyến trên địa chỉ => đổi mã tuyến cũ
             # trong bộ nhớ sang tuyến cần mở rồi tải lại trang
-            n = page.evaluate("""([want, ids]) => { let n = 0;
-                for (const st of [localStorage, sessionStorage]) {
-                  for (let i = 0; i < st.length; i++) { const k = st.key(i); const v = st.getItem(k) || '';
-                    if (v.length > 20000) continue;
-                    let nv = v;
-                    for (const id of ids) if (id !== want) nv = nv.replace(new RegExp('(^|[^0-9])' + id + '(?![0-9])', 'g'), '$1' + want);
-                    if (nv !== v) { st.setItem(k, nv); n++; } } }
-                return n; }""", [str(ROUTES[route]), [str(v) for v in ROUTES.values()]])
+            n = _set_remembered_route(page, route)
             log.info("Đổi tuyến đang nhớ trong %s mục bộ nhớ trang Vexere", n)
             page.goto("about:blank")
             page.goto(url, wait_until="domcontentloaded", timeout=30000)
