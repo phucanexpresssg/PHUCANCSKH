@@ -416,7 +416,7 @@ def _payment_timer() -> None:
         except Exception:
             log.exception("Lỗi hẹn giờ gửi thanh toán")
         try:
-            for conv, _ch, n in followup.due(store):
+            for conv, _ch, n in (followup.due(store) if config.FOLLOWUP_ENABLED else []):
                 send_followup(conv, n)
         except Exception:
             log.exception("Lỗi hẹn giờ nhắc khách")

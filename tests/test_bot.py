@@ -379,12 +379,13 @@ def test_openai_agent_kb_and_handoff(store):
     client = FakeOpenAI([
         oa_tool("query_knowledge_base", {"category": "TICKET_BOOKING", "question": "giá vé"}),
         oa_text("Dạ xe 32 giường 330.000đ ạ."),
+        oa_text("Dạ xe 32 giường 330.000đ ạ.\n\nAnh/chị đi ngày nào ạ?"),  # hệ thống bắt thêm bước tiếp theo
         oa_tool("handoff_to_human", {"reason_code": "CUSTOMER_REQUEST", "priority": "NORMAL",
                                      "customer_phone": "0901234567", "booking_code": "", "summary": "Đặt 1 vé"}),
         oa_text("Dạ em đã chuyển điều hành ạ."),
     ])
     agent = OpenAIAgent(store, client)
-    assert agent.reply("zalo:O1", "ZALO_OA", "giá vé?") == "Dạ xe 32 giường 330.000đ ạ."
+    assert agent.reply("zalo:O1", "ZALO_OA", "giá vé?") == "Dạ xe 32 giường 330.000đ ạ.\n\nAnh/chị đi ngày nào ạ?"
     sent = client.calls[1]
     assert sent[0]["role"] == "system"
     assert sent[-2]["tool_calls"][0]["function"]["name"] == "query_knowledge_base"
@@ -2322,3 +2323,19 @@ def test_followup_when_booking_unfinished(store, monkeypatch):
     assert a.followup("zalo:F1", 1) is None
     assert real_quiet(_t.mktime((2026, 12, 12, 16, 0, 0, 0, 0, 0)) - _t.timezone)  # 23h VN
     assert not real_quiet(_t.mktime((2026, 12, 12, 5, 0, 0, 0, 0, 0)) - _t.timezone)  # 12h trưa VN
+
+
+def test_reply_always_has_next_step_while_booking(store):
+    from app.prompt import SYSTEM_PROMPT
+    assert "LUÔN CÓ BƯỚC TIẾP THEO" in SYSTEM_PROMPT
+    client = FakeClient([text("Dạ xe VIP 450.000đ/phòng 1 người ạ."),
+                         text("Dạ xe VIP 450.000đ/phòng 1 người ạ. Anh/chị đi ngày nào để em kiểm tra chỗ ạ?")])
+    out = Agent(store, client).reply("zalo:NX1", "ZALO_OA", "xe 22 phòng sg ra nt giá sao")
+    assert out.endswith("kiểm tra chỗ ạ?") and "BƯỚC TIẾP THEO" in client.calls[1][-1]["content"]
+    # khách nói thôi / chỉ chào hỏi => không ép thêm câu hỏi
+    client = FakeClient([text("Dạ vâng ạ, khi nào cần anh/chị nhắn em nha.")])
+    Agent(store, client).reply("zalo:NX2", "ZALO_OA", "thôi để sau đặt vé nha em")
+    assert len(client.calls) == 1
+    client = FakeClient([text("Dạ em chào anh/chị ạ.")])
+    Agent(store, client).reply("zalo:NX3", "ZALO_OA", "hi")
+    assert len(client.calls) == 1

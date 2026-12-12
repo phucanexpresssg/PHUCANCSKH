@@ -440,6 +440,13 @@ class Agent:
                     log.info("Rút gọn câu trả lời %d -> %d ký tự", len(answer), len(short))
                     self._replace_last_answer(messages, answer, short)
                     answer = short
+            if (answer and not pay_text and not handed_off and "?" not in answer and not promises_staff(answer)
+                    and self._needs_next_step(conv_key, all_texts, handoffs_before)):
+                better = self._with_next_step(conv_key, messages)
+                if better:
+                    log.info("Thêm bước tiếp theo vào câu trả lời cho %s", conv_key)
+                    self._replace_last_answer(messages, answer, better)
+                    answer = better
             self.store.save_messages(self._history_key(conv_key), messages)
             if handed_off:
                 self.store.pause(conv_key)
@@ -1251,6 +1258,35 @@ class Agent:
         self._payment_text[conv_key] = payment.build_message(b["amount"])
         return ("SENT: hệ thống ĐÃ TỰ GỬI khách ảnh tài khoản và tin hướng dẫn chuyển khoản. "
                 "Em không cần viết gì thêm (không lặp lại số tài khoản/số tiền).")
+
+    def _needs_next_step(self, conv_key: str, all_texts: list[str], handoffs_before: int) -> bool:
+        """Khách đang đặt vé dở (chưa giữ chỗ xong, chưa chuyển nhân viên, khách chưa nói thôi) => câu trả lời phải
+        có bước tiếp theo."""
+        if self.store.is_paused(conv_key) or self.store.count_handoffs(conv_key) != handoffs_before:
+            return False
+        if self.pending_after.get(conv_key) or booking_flow.get(self.store, conv_key) or conv_key in self._holds:
+            return False  # đã giữ chỗ: hệ thống tự gửi thông tin vé/chuyển khoản
+        last = (all_texts[-1] if all_texts else "").lower()
+        if followup.NO_NEED.search(last):
+            return False
+        joined = " ".join(all_texts).lower()
+        return bool(BOOK_WORDS.search(joined) or vexere._places(joined))
+
+    def _with_next_step(self, conv_key: str, messages: list) -> str:
+        """Viết lại câu trả lời, thêm 1 câu hỏi dẫn khách sang bước kế tiếp. Lỗi thì trả ""."""
+        work = list(messages) + [{"role": "user", "content": (
+            "[Hệ thống: câu trả lời vừa rồi của em CHƯA có BƯỚC TIẾP THEO nên khách dễ bỏ dở. Viết lại câu trả lời đó "
+            "để gửi khách: giữ nguyên nội dung, thêm ở CUỐI 1 câu hỏi ngắn dẫn khách sang bước kế tiếp của việc đặt vé "
+            "(thông tin còn thiếu tiếp theo theo thứ tự: chiều đi → ngày đi → số người → giờ/loại xe → điểm đón → chọn "
+            "giường → họ tên, năm sinh, SĐT). Thông tin khách đã nói thì KHÔNG hỏi lại. Đúng 1 câu hỏi. KHÔNG gọi công "
+            "cụ. Chỉ viết tin gửi khách.]")}]
+        try:
+            out, _ = self._run(conv_key, "NEXT_STEP", work)
+        except Exception:
+            log.exception("Không thêm được bước tiếp theo cho %s", conv_key)
+            return ""
+        out = (out or "").strip()
+        return out if "?" in out and len(out) <= config.MAX_REPLY_CHARS * 2 else ""
 
     def followup(self, conv_key: str, n: int) -> str | None:
         """Khách im lâu khi CHƯA đặt xong vé => 1 tin nhắc nhẹ đúng bước đang dở. None = không cần nhắc."""
