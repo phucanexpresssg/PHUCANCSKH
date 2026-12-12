@@ -30,11 +30,41 @@ OPENAI_TOOLS = [
 ]
 
 
+_STYLE_FIX: dict[str, dict] = {}  # model -> tham số đã chỉnh sau khi OpenAI báo không hỗ trợ
+
+
 def _style_kwargs(model: str) -> dict:
     """Model gpt-5 trở lên: trả lời ngắn (verbosity low), suy nghĩ ít cho nhanh."""
+    if model in _STYLE_FIX:
+        return dict(_STYLE_FIX[model])
     if model.startswith("gpt-5"):
         return {"verbosity": "low", "reasoning_effort": "low"}
     return {}
+
+
+def _create_fixing(client, model: str, kw: dict):
+    """Gọi model; OpenAI báo tham số (reasoning_effort/verbosity) không hợp với model này => chỉnh rồi gọi lại."""
+    style = _style_kwargs(model)
+    for _ in range(4):
+        try:
+            out = client.chat.completions.create(model=model, **kw, **style)
+        except openai.BadRequestError as e:
+            msg = str(e).lower()
+            if "reasoning_effort" in msg and "reasoning_effort" in style:
+                if "'none'" in msg and style["reasoning_effort"] != "none":
+                    style["reasoning_effort"] = "none"
+                else:
+                    style.pop("reasoning_effort")
+            elif "verbosity" in msg and "verbosity" in style:
+                style.pop("verbosity")
+            else:
+                raise
+            log.warning("Model %s không hỗ trợ tham số cũ, gọi lại với %s", model, style)
+            continue
+        if style != _style_kwargs(model):
+            _STYLE_FIX[model] = dict(style)
+        return out
+    return client.chat.completions.create(model=model, **kw, **style)
 
 
 _SKIP = ("audio", "realtime", "image", "tts", "transcribe", "search", "embedding", "instruct", "codex", "oss",
@@ -58,7 +88,7 @@ def chat(client, **kw):
     """Gọi OpenAI; model đang dùng bị ngưng (404 model) => tự chọn model mới nhất còn dùng được rồi gọi lại."""
     model = kw.pop("model", None) or config.OPENAI_MODEL
     try:
-        return client.chat.completions.create(model=model, **kw, **_style_kwargs(model))
+        return _create_fixing(client, model, kw)
     except openai.NotFoundError as e:
         if "model" not in str(e).lower():
             raise
@@ -72,7 +102,7 @@ def chat(client, **kw):
         log.warning("Model %s đã bị OpenAI ngưng, bot tự chuyển sang %s. Hãy sửa PHUCAN_OPENAI_MODEL=%s trong .env",
                     model, new, new)
         config.OPENAI_MODEL = new
-        return client.chat.completions.create(model=new, **kw, **_style_kwargs(new))
+        return _create_fixing(client, new, kw)
 
 
 class OpenAIAgent(Agent):

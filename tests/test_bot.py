@@ -2232,3 +2232,31 @@ def test_openai_model_deprecated_auto_switch(monkeypatch):
     assert used == ["gpt-5-mini", "gpt-5.2-mini"] and config.OPENAI_MODEL == "gpt-5.2-mini"
     e = openai.NotFoundError("The model `gpt-5-mini` has been deprecated", response=httpx.Response(404, request=req), body=None)
     assert "MODEL AI ĐÃ BỊ NGƯNG" in explain_error(e)
+
+
+def test_openai_reasoning_effort_not_supported_with_tools(monkeypatch):
+    import httpx, openai
+    from app import agent_openai
+    req = httpx.Request("POST", "https://x")
+    seen = []
+
+    class Comp:
+        @staticmethod
+        def create(**kw):
+            seen.append(kw.get("reasoning_effort"))
+            if kw.get("reasoning_effort") not in (None, "none"):
+                raise openai.BadRequestError(
+                    "Function tools with reasoning_effort are not supported for gpt-5.4-mini in /v1/chat/completions. "
+                    "To use function tools, use /v1/responses or set reasoning_effort to 'none'.",
+                    response=httpx.Response(400, request=req), body=None)
+            return "ok"
+
+    class Client:
+        class chat:
+            completions = Comp
+
+    agent_openai._STYLE_FIX.pop("gpt-5.4-mini", None)
+    assert agent_openai.chat(Client(), model="gpt-5.4-mini", messages=[], tools=[]) == "ok"
+    assert seen == ["low", "none"]
+    agent_openai.chat(Client(), model="gpt-5.4-mini", messages=[], tools=[])
+    assert seen[-1] == "none" and len(seen) == 3  # lần sau gọi thẳng tham số đã chỉnh
