@@ -535,7 +535,44 @@ class _Worker:
             return page, True
         data = page.evaluate(_READ_JS) or {}
         if not data.get("loggedIn"):
-            raise VexereError("NEED_LOGIN: phiên đăng nhập Vexere đã hết, nhân viên chạy xem_vexere.bat để đăng nhập lại.")
+            # trang chậm: chờ thêm cho chắc là đã đăng nhập (thanh trên cùng) hay đang ở trang đăng nhập
+            try:
+                page.wait_for_selector("#bms-header, input[type=password]", timeout=15000)
+            except Exception:
+                pass
+            login_form = page.locator("input[type=password]").count() > 0 or re.search(r"login|dang-?nhap|signin",
+                                                                                         page.url, re.I)
+            if login_form:
+                try:
+                    page.screenshot(path=str(config.ROOT / "data" / "vexere_can_dang_nhap.png"))
+                except Exception:
+                    pass
+                raise VexereError("NEED_LOGIN: phiên đăng nhập Vexere đã hết, nhân viên chạy xem_vexere.bat để đăng "
+                                  "nhập lại.")
+            if not page.locator("#bms-header").count():
+                _dump_page(page, "trang_chua_tai_xong")
+                try:
+                    page.screenshot(path=str(config.ROOT / "data" / "vexere_trang_chua_tai_xong.png"), full_page=True)
+                except Exception:
+                    pass
+                raise VexereError(f"PAGE_NOT_LOADED: trang Vexere chưa tải xong (không thấy trang đăng nhập, cũng không "
+                                  f"thấy sơ đồ) – {page.url[:120]}. Ảnh: data\\vexere_trang_chua_tai_xong.png")
+            try:  # đã đăng nhập, trang vừa tải xong => chờ sơ đồ thêm 1 lần
+                page.wait_for_selector(".vbooking-sheet li.seat, .vbooking-sheet [data-position], "
+                                       ".vbooking-sheet .seat-code", timeout=15000)
+                page.wait_for_timeout(1500)
+                bad = trip_problem(page.evaluate(_TRIP_JS), route, date, hour)
+                for how in ("hash", "reload"):
+                    if not bad:
+                        break
+                    bad = _retry_trip(page, how, route, date, hour)
+                if bad:
+                    raise VexereError(f"WRONG_TRIP: {bad}. Bot KHÔNG tra/giữ chỗ trên chuyến này.")
+                return page, True
+            except VexereError:
+                raise
+            except Exception:
+                pass
         # đăng nhập rồi mà không thấy sơ đồ => lưu trang + ảnh để xem vì sao (hay gặp ở xe VIP)
         tag = "vip" if "VIP" in route else "thuong"
         _dump_page(page, f"khong_thay_so_do_{tag}")
