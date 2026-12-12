@@ -76,6 +76,19 @@ class Store:
             return []  # im lặng lâu: bắt đầu hội thoại mới
         return json.loads(row["messages"])
 
+    def load_previous(self, conv_key: str, max_days: float = 14) -> list:
+        """Lịch sử lần nhắn trước dù đã quá hạn reset (để hiểu khách nói vé nào); quá max_days thì bỏ."""
+        with self._lock:
+            row = self._db.execute(
+                "SELECT messages, updated_at FROM conversations WHERE conv_key=?", (conv_key,)
+            ).fetchone()
+        if row is None or time.time() - row["updated_at"] > max_days * 86400:
+            return []
+        try:
+            return json.loads(row["messages"])
+        except ValueError:
+            return []
+
     def save_messages(self, conv_key: str, messages: list) -> None:
         with self._lock:
             self._db.execute(

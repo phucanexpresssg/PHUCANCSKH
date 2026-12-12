@@ -2121,3 +2121,27 @@ def test_on_route_trip_never_handed_off_as_not_served(store):
     Agent(store, client).reply("zalo:R2", "ZALO_OA", "bà rịa đi cam ranh có xe không")
     assert store.list_handoffs() == [] and "ON_ROUTE" in client.calls[1][-1]["content"][0]["content"]
     assert "DỌC QUỐC LỘ 1A" in kb.query("TICKET_BOOKING", "sài gòn đi phan rang có xe không")
+
+
+def test_returning_customer_gets_earlier_context(store):
+    import json as _json
+    from app import booking_flow
+    conv = "zalo:BACK1"
+    a = Agent(store, FakeClient([text("Dạ em đã giữ giường A5 cho anh/chị ạ.")]))
+    a.reply(conv, "ZALO_OA", "đặt cho c 1 vé sg ra nt 20h ngày 15/12")
+    booking_flow.start(store, conv, "ZALO_OA", {"route": "Sài Gòn - Nha Trang", "departure_time": "20:00",
+                       "travel_date": "15/12/2026", "rooms": "A5", "customer_name": "Lan",
+                       "customer_phone": "0901234567"}, 330000)
+    # 2 ngày sau khách quay lại: hội thoại đã reset nhưng bot vẫn biết vé + SĐT
+    store._db.execute("UPDATE conversations SET updated_at=updated_at-172800")
+    raw = _json.loads(store.get_kv(booking_flow.PREFIX + conv)); raw["ts"] -= 172800
+    store.set_kv(booking_flow.PREFIX + conv, _json.dumps(raw))
+    client = FakeClient([text("Dạ được ạ.")])
+    Agent(store, client).reply(conv, "ZALO_OA", "mai c ck dc k?")
+    sent = client.calls[0][-1]["content"]
+    assert "NGỮ CẢNH LẦN NHẮN TRƯỚC" in sent and "0901234567" in sent and "A5" in sent and "15/12/2026" in sent
+    assert "sg ra nt 20h" in sent and "KHÔNG hỏi lại SĐT" in sent
+    # khách mới hoàn toàn: không có ngữ cảnh cũ
+    client = FakeClient([text("Dạ.")])
+    Agent(store, client).reply("zalo:NEW9", "ZALO_OA", "chào")
+    assert "NGỮ CẢNH" not in client.calls[0][-1]["content"]

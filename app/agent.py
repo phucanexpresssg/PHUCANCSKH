@@ -357,6 +357,7 @@ class Agent:
                 self.store.set_kv(f"carry:{conv_key}", "")
                 text = carry + text
             messages = self.store.load_messages(self._history_key(conv_key))
+            earlier = "" if messages else self._earlier_context(conv_key)
             today = dt.datetime.now(VN_TZ).strftime("%Y-%m-%d")
             note = self.store.get_kv(f"botnote:{conv_key}")
             if note:
@@ -375,7 +376,7 @@ class Agent:
             if self.store.get_kv(f"group_invited:{conv_key}"):
                 known += "[Đã mời khách vào nhóm Zalo ưu đãi rồi => KHÔNG gửi lại link nhóm]\n"
             messages.append({"role": "user",
-                             "content": f"[Kênh: {channel} | Hôm nay: {today}]\n{known}{note or ''}{text}"})
+                             "content": f"[Kênh: {channel} | Hôm nay: {today}]\n{earlier}{known}{note or ''}{text}"})
             handed_off = False
             handoffs_before = self.store.count_handoffs(conv_key)
             try:
@@ -415,6 +416,7 @@ class Agent:
                 self._handoff(conv_key, channel, {
                     "reason_code": "BOT_PROMISED",
                     "priority": "NORMAL",
+                    "customer_phone": next(iter(sorted(self._linked_phones(conv_key))), ""),
                     "summary": f"Khách: {text[:250]} | Bot đã trả lời: {answer[:250]}",
                 })
             return answer
@@ -1065,6 +1067,50 @@ class Agent:
         details["estimated_price"] = (payment.format_vnd(amount) if amount else "") + (
             f" ({a['ticket_price']})" if a.get("ticket_price") else "")
         booking_flow.start(self.store, conv_key, hold["channel"], details, amount)
+
+    def _earlier_context(self, conv_key: str) -> str:
+        """Khách quay lại sau khi hội thoại đã reset: tóm tắt lần nhắn trước + vé bot đã đặt để bot hiểu khách nói
+        vé nào (vd "mai c ck được k?") mà KHÔNG hỏi lại SĐT/vé."""
+        prev = self.store.load_previous(self._history_key(conv_key))
+        lines = []
+        for m in prev:
+            c = m.get("content")
+            if not isinstance(c, str) or not c.strip():
+                if isinstance(c, list):  # lượt trả lời có gọi công cụ: lấy phần chữ
+                    c = " ".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text")
+                else:
+                    continue
+            c = _HEADER_RE.sub("", c).split(receipt.OLD_TICKET_SEP)[0].strip()
+            if c:
+                who = "Khách" if m.get("role") == "user" else "Bot"
+                lines.append(f"{who}: {' '.join(c.split())[:200]}")
+        lines = lines[-8:]
+        raw = self.store.get_kv(booking_flow.PREFIX + conv_key)
+        ticket = ""
+        if raw:
+            try:
+                b = json.loads(raw)
+            except ValueError:
+                b = None
+            if b and time.time() - b.get("ts", 0) <= 14 * 86400:
+                d = b.get("details") or {}
+                ticket = (f"Vé bot đã đặt cho khách: {d.get('route', '')} {d.get('departure_time', '')} ngày "
+                          f"{d.get('travel_date', '')}, giường {d.get('rooms', '')}, tên {d.get('customer_name', '')}, "
+                          f"SĐT {d.get('customer_phone', '')}"
+                          + (f", tiền {payment.format_vnd(b['amount'])}" if b.get("amount") else "")
+                          + (", ĐÃ gửi thông tin chuyển khoản" if b.get("pay_sent") else "") + ".")
+        phones = ", ".join(sorted(self._linked_phones(conv_key)))
+        if not (lines or ticket or phones):
+            return ""
+        body = " | ".join(lines)
+        out = ("[Hệ thống: NGỮ CẢNH LẦN NHẮN TRƯỚC của chính khách này (hội thoại cũ đã qua hơn "
+               f"{config.CONVERSATION_RESET_HOURS:g} giờ). Khách nói \"vé\", \"chuyến đó\", \"mai ck\", \"đổi giờ\"... "
+               "mà không nói rõ thì là nói về chuyện dưới đây: TỰ hiểu và trả lời luôn, KHÔNG hỏi lại SĐT hay vé nào. "
+               + (ticket + " " if ticket else "")
+               + (f"SĐT khách đã dùng: {phones} (cần xem vé thì gọi lookup_my_tickets với SĐT này, không hỏi khách). "
+                  if phones else "")
+               + (f"Tin gần nhất: {body}" if body else ""))
+        return out.replace("]", ")") + "]\n"
 
     def _linked_phones(self, conv_key: str) -> set[str]:
         """SĐT đã gắn với cuộc trò chuyện này (bot đặt vé / phiếu điều hành trước đó của chính khách này)."""
