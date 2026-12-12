@@ -2103,3 +2103,21 @@ def test_wrong_trip_on_page_is_refused():
     out = vexere.summarize("Nha Trang - Vũng Tàu (VIP)", "11/12/2026", "21:00",
                            {"seats": [{"code": "A1", "pos": "1_1_1", "free": True}], "trip": trip})
     assert out.startswith("NOT_FOUND")
+
+
+def test_on_route_trip_never_handed_off_as_not_served(store):
+    # bot định chuyển điều hành vì tưởng nhà xe "chỉ chạy SG⇄Ninh Hòa" => chặn, nhắc tuyến có chạy
+    h = {"reason_code": "OUT_OF_SCOPE", "priority": "NORMAL", "customer_phone": "", "booking_code": "",
+         "summary": "Khách yêu cầu đặt vé Sài Gòn → Nha Trang ngày mai. Nhà xe chỉ chạy SG⇄Ninh Hòa và VT⇄Ninh Hòa."}
+    client = FakeClient([tool("query_knowledge_base", {"category": "TICKET_BOOKING", "query": "tuyến"}),
+                         tool("handoff_to_human", h), text("Dạ có chuyến 20h00, 22h30 ạ.")])
+    Agent(store, client).reply("zalo:R1", "ZALO_OA", "mai đi sài gòn ra nha trang")
+    assert store.list_handoffs() == []
+    out = client.calls[2][-1]["content"][0]["content"]
+    assert "ON_ROUTE" in out and "Quốc lộ 1A" in out and "Quốc lộ 51" in out
+    # chặng giữa Vũng Tàu → Cam Ranh cũng là tuyến có chạy
+    h2 = dict(h, summary="Khách hỏi Bà Rịa đi Cam Ranh, nhà xe không có tuyến này")
+    client = FakeClient([tool("handoff_to_human", h2), text("Dạ có ạ.")])
+    Agent(store, client).reply("zalo:R2", "ZALO_OA", "bà rịa đi cam ranh có xe không")
+    assert store.list_handoffs() == [] and "ON_ROUTE" in client.calls[1][-1]["content"][0]["content"]
+    assert "DỌC QUỐC LỘ 1A" in kb.query("TICKET_BOOKING", "sài gòn đi phan rang có xe không")

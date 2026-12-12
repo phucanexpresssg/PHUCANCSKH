@@ -349,6 +349,7 @@ class Agent:
             self._hold_nudged.discard(conv_key)
             self._kb_asked.discard(conv_key)
             self._staff_nudged.discard(conv_key)
+            self._staff_nudged.discard(f"route:{conv_key}")
             if self.store.is_paused(conv_key):
                 return None
             carry = self.store.get_kv(f"carry:{conv_key}")
@@ -650,9 +651,16 @@ class Agent:
 
     def _handoff_nudge(self, conv_key: str, args: dict) -> str:
         """Việc bot tự làm được thì nhắc bot tự làm thay vì chuyển điều hành (mỗi lượt nhắc 1 lần)."""
+        code = args.get("reason_code")
+        summary = args.get("summary") or ""
+        route = vexere.main_route(summary)[0] or self._said_route.get(conv_key, "")
+        if route and (code == "OUT_OF_SCOPE" or NOT_SERVED.search(summary)) and f"route:{conv_key}" not in self._staff_nudged:
+            self._staff_nudged.add(f"route:{conv_key}")
+            return (f"ON_ROUTE: chuyến khách hỏi THUỘC tuyến chính {route.replace(' - ', ' → ')} (nhà xe CÓ chạy). "
+                   + ROUTE_COVERAGE + " KHÔNG nói nhà xe không chạy, KHÔNG chuyển điều hành: tự báo giờ, giá, "
+                   "tra sơ đồ/đặt vé cho khách như bình thường.")
         if conv_key in self._staff_nudged:
             return ""
-        code = args.get("reason_code")
         msg = ""
         if code == "BOOKING_REQUEST" and conv_key not in self._holds \
                 and not (self.store.get_kv(f"vexere_hold:{conv_key}") or "").strip("[] "):
@@ -1237,6 +1245,10 @@ def payment_fallback(agent, conv_key: str, b: dict) -> None:
 
 
 # Giá vé Tết Âm lịch 2027 (Mùng 1 = 06/02/2027). Chiều đi Nha Trang: 23 Chạp – Mùng 3; chiều về: Mùng 3 – Mùng 10.
+NOT_SERVED = re.compile(r"không chạy|chỉ chạy|không có tuyến|ngoài tuyến|không đi qua|không phục vụ", re.IGNORECASE)
+ROUTE_COVERAGE = ("Tuyến Sài Gòn ⇄ Nha Trang gồm mọi điểm dọc Quốc lộ 1A và cao tốc: Đồng Nai, Bình Thuận, Phan Rang, "
+                  "Cam Ranh, Diên Khánh, Nha Trang, Ninh Hòa, Ninh Diêm. Tuyến Vũng Tàu ⇄ Nha Trang đón ở Vũng Tàu, "
+                  "Bà Rịa, Phú Mỹ (dọc đường 2/9 và Quốc lộ 51) rồi cũng chạy tới Nha Trang – Ninh Hòa – Ninh Diêm.")
 TET_TO_NT = (dt.date(2027, 1, 30), dt.date(2027, 2, 8))
 TET_FROM_NT = (dt.date(2027, 2, 8), dt.date(2027, 2, 15))
 TET_PRICE = {"thường": 650000, "VIP": 920000}

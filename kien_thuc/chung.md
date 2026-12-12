@@ -3,6 +3,9 @@
 - Nhà xe chạy 2 hành trình (cả chiều đi và chiều về):
   - Sài Gòn → Đồng Nai → Bình Thuận → Phan Rang → Cam Ranh → Diên Khánh → NHA TRANG → Ninh Hòa – Ninh Diêm
   - Vũng Tàu → Bà Rịa – Phú Mỹ → Đồng Nai → Bình Thuận → Phan Rang → Cam Ranh → Diên Khánh → NHA TRANG → Ninh Hòa – Ninh Diêm
+- PHẠM VI TUYẾN (nhà xe CÓ chạy, bot tự trả lời và đặt vé, KHÔNG chuyển điều hành):
+  - Tuyến Sài Gòn ⇄ Nha Trang bao gồm Sài Gòn – Phan Rang, Cam Ranh, Diên Khánh, Nha Trang, Ninh Hòa, Ninh Diêm: miễn là nằm DỌC QUỐC LỘ 1A hoặc CAO TỐC là đi được. Chuyến 20h00 từ Sài Gòn đón được dọc Quốc lộ 1A. Trả khách dọc theo Quốc lộ 1A.
+  - Tuyến Vũng Tàu ⇄ Nha Trang: đón được ở Vũng Tàu, Bà Rịa, Phú Mỹ và các điểm đón trong danh sách, miễn là nằm trên đường 2/9 và Quốc lộ 51; xe chạy tới Nha Trang – Ninh Hòa – Ninh Diêm.
 - Khách đi giữa 2 điểm BẤT KỲ trên cùng một hành trình đều được, ví dụ (cả chiều ngược lại):
   - TẤT CẢ các chuyến (cả tuyến Sài Gòn và Vũng Tàu, mọi giờ, xe thường và VIP) đều chạy tới NINH DIÊM – ĐIỂM CUỐI. Chiều về cũng xuất phát từ Ninh Diêm.
   - Sài Gòn ⇄ Nha Trang (tuyến chính), Sài Gòn ⇄ Ninh Diêm, Sài Gòn ⇄ Cam Ranh, Sài Gòn ⇄ Ninh Hòa, Sài Gòn ⇄ Phan Rang, Sài Gòn ⇄ Diên Khánh
