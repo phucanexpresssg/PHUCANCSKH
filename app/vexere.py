@@ -453,27 +453,21 @@ class _Worker:
             pass
         else:
             bad = trip_problem(page.evaluate(_TRIP_JS), route, date, hour)
+            # Vexere hay mở tuyến cũ/mặc định (vd Sài Gòn - Nha Trang 20:00) thay vì tuyến trên địa chỉ
+            # => thử lần lượt: đổi lại địa chỉ (#), rồi tải lại hẳn trang với đúng địa chỉ
+            for how in ("hash", "reload", "reload"):
+                if not bad:
+                    break
+                log.warning("Vexere mở sai chuyến (%s), thử lại kiểu %s", bad, how)
+                bad = _retry_trip(page, how, route, date, hour)
             if bad:
-                # Vexere hay mở tuyến cũ/mặc định thay vì tuyến trên địa chỉ => đổi lại địa chỉ để trang chuyển chuyến
-                log.warning("Vexere mở sai chuyến (%s), chuyển lại", bad)
-                want = trip_url(ROUTES[route], date, hour).split("#", 1)[1]
-                page.evaluate("h => { location.hash = ''; setTimeout(() => { location.hash = h; }, 300); }", want)
+                _dump_page(page, "mo_sai_chuyen")
+                _dump_storage(page, "mo_sai_chuyen")
                 try:
-                    page.wait_for_function(
-                        "([r, d, h]) => { const t = document.body.innerText || ''; "
-                        "return t.includes('• ' + r + ' •') && t.includes(d) && t.includes(h); }",
-                        arg=[route, date, hour], timeout=15000)
-                    page.wait_for_timeout(1500)
+                    page.screenshot(path=str(config.ROOT / "data" / "vexere_mo_sai_chuyen.png"))
                 except Exception:
                     pass
-                bad = trip_problem(page.evaluate(_TRIP_JS), route, date, hour)
-                if bad:
-                    _dump_page(page, "mo_sai_chuyen")
-                    try:
-                        page.screenshot(path=str(config.ROOT / "data" / "vexere_mo_sai_chuyen.png"))
-                    except Exception:
-                        pass
-                    raise VexereError(f"WRONG_TRIP: {bad}. Bot KHÔNG tra/giữ chỗ trên chuyến này.")
+                raise VexereError(f"WRONG_TRIP: {bad}. Bot KHÔNG tra/giữ chỗ trên chuyến này.")
             return page, True
         data = page.evaluate(_READ_JS) or {}
         if not data.get("loggedIn"):
@@ -1227,6 +1221,52 @@ def parse_ticket_cards(cards: list[str], today: dt.date | None = None) -> dict:
             upcoming += 1
     return {"trips": trips, "cancels": cancels, "upcoming": upcoming, "source": "Vexere",
             "cards": [re.sub(r"\s*\n\s*", " | ", c)[:300] for c in cards[:12]]}
+
+
+def _retry_trip(page, how: str, route: str, date: str, hour: str) -> str:
+    """Mở lại đúng chuyến. Trả về lỗi còn lại ('' = đã đúng chuyến)."""
+    url = trip_url(ROUTES[route], date, hour)
+    want = url.split("#", 1)[1]
+    try:
+        if how == "hash":
+            page.evaluate("h => { location.hash = ''; setTimeout(() => { location.hash = h; }, 300); }", want)
+        else:
+            page.goto("about:blank")
+            page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            try:  # trang tự đổi về tuyến mặc định khi vừa tải => đặt lại địa chỉ sau khi trang tải xong
+                page.wait_for_selector(".vbooking-sheet li.seat, .vbooking-sheet [data-position], "
+                                       ".vbooking-sheet .seat-code", timeout=20000)
+            except Exception:
+                pass
+            if want not in page.url:
+                page.evaluate("h => { location.hash = h; }", want)
+        page.wait_for_function(
+            "([r, d, h]) => { const t = document.body.innerText || ''; "
+            "return t.includes('• ' + r + ' •') && t.includes(d) && t.includes(h); }",
+            arg=[route, date, hour], timeout=15000)
+        page.wait_for_timeout(1500)
+    except Exception:
+        pass
+    try:
+        return trip_problem(page.evaluate(_TRIP_JS), route, date, hour)
+    except Exception as e:
+        return f"không đọc được chuyến trên trang ({e})"
+
+
+def _dump_storage(page, why: str) -> None:
+    """Ghi TÊN các mục trang Vexere tự nhớ (localStorage/sessionStorage) có chứa mã tuyến, để tìm vì sao trang tự
+    mở tuyến mặc định. Không ghi nội dung (có thể chứa phiên đăng nhập)."""
+    try:
+        info = page.evaluate("""ids => { const out = [];
+            for (const [name, st] of [['local', localStorage], ['session', sessionStorage]]) {
+              for (let i = 0; i < st.length; i++) { const k = st.key(i); const v = st.getItem(k) || '';
+                const hit = ids.filter(id => v.includes(id));
+                out.push(name + ': ' + k + ' (' + v.length + ' ký tự)' + (hit.length ? ' CÓ mã tuyến ' + hit.join(',') : '')); } }
+            return out; }""", [str(v) for v in ROUTES.values()])
+        (config.ROOT / "data" / f"vexere_bo_nho_{why}.txt").write_text(
+            f"url: {page.url}\n" + "\n".join(info or []), encoding="utf-8")
+    except Exception:
+        log.exception("Không lưu được bộ nhớ trang Vexere")
 
 
 def _dump_page(page, why: str) -> None:

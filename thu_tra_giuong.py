@@ -2,6 +2,7 @@
 
 import datetime as dt
 import sys
+from pathlib import Path
 
 from app import vexere
 
@@ -43,4 +44,8 @@ if __name__ == "__main__":
                 print(f"{k}: {v}")
         except Exception as e:
             print("Không chẩn đoán được:", e)
+        f = Path(__file__).parent / "data" / "vexere_bo_nho_mo_sai_chuyen.txt"
+        if "WRONG_TRIP" in text and f.exists():
+            print("\n--- TRANG VEXERE TỰ MỞ TUYẾN KHÁC (gửi thêm phần này + ảnh data\\vexere_mo_sai_chuyen.png) ---")
+            print(f.read_text(encoding="utf-8"))
     vexere.shutdown()
