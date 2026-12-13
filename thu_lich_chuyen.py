@@ -15,7 +15,7 @@ if __name__ == "__main__":
     tomorrow = (dt.date.today() + dt.timedelta(days=1)).strftime("%d/%m/%Y")
     date = input(f"Ngày đi (dd/mm/yyyy) [{tomorrow}]: ").strip() or tomorrow
     print(f"\nĐang đọc các chuyến {route} ngày {date} (mất khoảng 10–60 giây)...\n")
-    times = vexere.day_trips(route, date)
+    times = vexere.day_trips(route, date) or []
     print("CÁC CHUYẾN BOT ĐỌC ĐƯỢC:", ", ".join(times) if times else "(không đọc được)")
     f = Path(__file__).parent / "data" / "vexere_lich_chuyen.txt"
     if f.exists():

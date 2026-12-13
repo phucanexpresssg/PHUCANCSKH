@@ -1661,16 +1661,16 @@ DEFAULT_HOUR = {"Sài Gòn - Nha Trang": "20:00", "Sài Gòn - Nha Trang (VIP)":
                 "Nha Trang - Vũng Tàu (VIP)": "21:00"}
 
 
-def day_trips(route: str, date: str, hour: str = "") -> list[str]:
+def day_trips(route: str, date: str, hour: str = "") -> list[str] | None:
     """Giờ các chuyến của 1 tuyến (thường hoặc VIP) trong ngày theo Vexere – để thấy cả chuyến sáng/trưa tăng cường.
-    [] nếu chưa bật Vexere hoặc không đọc được."""
+    None nếu chưa bật Vexere hoặc KHÔNG đọc được (không biết ngày đó có chuyến sáng/trưa hay không)."""
     if not enabled() or route not in ROUTES:
-        return []
+        return None
     try:
         d = normalize_date(date)
         h = normalize_hour(hour or DEFAULT_HOUR.get(route, "20:00"))
     except VexereError:
-        return []
+        return None
     key = f"{route}|{d}"
     hit = _trip_cache.get(key)
     if hit and time.time() - hit[0] < 600:
@@ -1679,7 +1679,9 @@ def day_trips(route: str, date: str, hour: str = "") -> list[str]:
         out = _worker._call("trips", (route, d, h), 600)
     except VexereError as e:
         log.warning("Không đọc được lịch chuyến Vexere: %s", e)
-        return []
+        return None
+    if not out:
+        return None  # trang không hiện danh sách giờ rõ ràng => không chắc
     _trip_cache[key] = (time.time(), out)
     return out
 

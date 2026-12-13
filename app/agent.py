@@ -360,6 +360,7 @@ class Agent:
         self._dong_nai: dict[str, bool] = {}
         self._said_date: dict[str, str] = {}
         self._said_text: dict[str, str] = {}
+        self._used: dict[str, set] = defaultdict(set)  # công cụ đã gọi trong lượt này
         self._last_text: dict[str, str] = {}  # tin khách mới nhất  # toàn bộ tin khách nhắn (để kiểm tra SĐT/tên bot ghi lên vé)  # ngày đi khách nói gần nhất dd/mm/yyyy  # khách nói về/xuống Đồng Nai
         self._said_hour: dict[str, str] = {}  # giờ chuyến khách nói gần nhất, vd "21:00"  # chiều khách nói gần nhất, vd "Nha Trang - Vũng Tàu"
         self._seat_fail: set[str] = set()     # tra sơ đồ giường lỗi => cho phép gửi phiếu không có giường
@@ -439,9 +440,23 @@ class Agent:
             handed_off = False
             handoffs_before = self.store.count_handoffs(conv_key)
             turn_start = time.time()
+            self._used[conv_key] = set()
             try:
                 answer, handed_off = self._run(conv_key, channel, messages)
                 self._flush_hold(conv_key)
+                if (not handed_off and DAY_TRIP_ASK.search((all_texts[-1] if all_texts else "").lower())
+                        and "check_trips_on_date" not in self._used[conv_key] and _says_day_trip(answer)):
+                    # khách hỏi chuyến sáng/trưa mà bot nói "có" khi CHƯA tra lịch ngày đó => bắt tra rồi trả lời lại
+                    log.warning("Bot nói có chuyến sáng/trưa mà chưa tra lịch, bắt tra lại cho %s", conv_key)
+                    work = list(messages) + [{"role": "user", "content": (
+                        "[Hệ thống: khách hỏi chuyến SÁNG/TRƯA nhưng em CHƯA tra lịch ngày đó. Chuyến sáng/trưa TÙY NGÀY, "
+                        "không phải ngày nào cũng có. Gọi check_trips_on_date đúng chiều và ngày khách hỏi (chưa rõ chiều/"
+                        "ngày thì hỏi khách), rồi trả lời ĐÚNG theo kết quả. Chỉ viết tin gửi khách.]")}]
+                    fixed, handed_off = self._run(conv_key, channel, work)
+                    self._flush_hold(conv_key)
+                    if fixed:
+                        self._replace_last_answer(messages, answer, fixed)
+                        answer = fixed
                 if not handed_off and self._false_hold(conv_key, answer, turn_start):
                     fixed, handed_off = self._fix_false_hold(conv_key, channel, messages, answer, turn_start)
                     if fixed:
@@ -598,6 +613,7 @@ class Agent:
         return name == "handoff_to_human" and args.get("reason_code") not in NO_PAUSE_REASONS
 
     def _execute(self, conv_key: str, channel: str, name: str, args: dict) -> tuple[str, bool]:
+        self._used[conv_key].add(name)
         try:
             if name == "submit_booking_request":
                 hold = self._holds.get(conv_key)
@@ -814,6 +830,22 @@ class Agent:
             self._staff_nudged.add(conv_key)
         return msg
 
+    @staticmethod
+    def _no_day_trip(route: str, date: str, hour: str) -> str:
+        """Chuyến sáng/trưa (trước 17h) chỉ có vài ngày: hệ thống đọc được lịch ngày đó mà KHÔNG có giờ này => chặn."""
+        try:
+            h = vexere.normalize_hour(hour)
+        except Exception:
+            return ""
+        if not h or h >= "17:00":
+            return ""
+        times = vexere.day_trips(route.strip(), date)
+        if times is None or h in times:
+            return ""
+        return (f"NO_TRIP: ngày {date} KHÔNG có chuyến {h} (lịch trên hệ thống ngày đó: {', '.join(times)}). Nói khách: "
+                f"\"Dạ ngày này bên em không có chuyến {h.replace(':', 'h')} ạ\" rồi mời chuyến khác (gọi "
+                "check_trips_on_date để báo các chuyến của ngày đó). KHÔNG nói có chuyến này.")
+
     def _dong_nai_block(self, conv_key: str, route: str, hour: str) -> str:
         """Khách từ Nha Trang về Đồng Nai: chỉ đi chuyến xe thường 20:30 Nha Trang → Sài Gòn."""
         if not self._dong_nai.get(conv_key) or not route.strip().startswith("Nha Trang"):
@@ -832,7 +864,8 @@ class Agent:
         if tet_status(args.get("route", ""), args.get("travel_date", "")):
             self._tet_stop.add(conv_key)
             return f"TET_STAFF: ngày đi là dịp Tết, nhân viên trả lời. Nói khách: \"{MSG_TET}\""
-        bad = (self._dong_nai_block(conv_key, args.get("route", ""), args.get("departure_time", ""))
+        bad = (self._no_day_trip(args.get("route", ""), args.get("travel_date", ""), args.get("departure_time", ""))
+               or self._dong_nai_block(conv_key, args.get("route", ""), args.get("departure_time", ""))
                or self._route_mismatch(conv_key, args.get("route", ""), "tra")
                or self._date_mismatch(conv_key, args.get("travel_date", ""), "tra")
                or self._hour_mismatch(conv_key, args.get("route", ""), args.get("departure_time", ""), "tra"))
@@ -865,7 +898,8 @@ class Agent:
         if tet_status(args.get("route", ""), args.get("travel_date", "")):
             self._tet_stop.add(conv_key)
             return f"TET_STAFF: ngày đi là dịp Tết, nhân viên trả lời. Nói khách: \"{MSG_TET}\""
-        bad = (self._dong_nai_block(conv_key, args.get("route", ""), args.get("departure_time", ""))
+        bad = (self._no_day_trip(args.get("route", ""), args.get("travel_date", ""), args.get("departure_time", ""))
+               or self._dong_nai_block(conv_key, args.get("route", ""), args.get("departure_time", ""))
                or self._route_mismatch(conv_key, args.get("route", ""), "đặt")
                or self._date_mismatch(conv_key, args.get("travel_date", ""), "đặt")
                or self._hour_mismatch(conv_key, args.get("route", ""), args.get("departure_time", ""), "đặt"))
@@ -1089,10 +1123,16 @@ class Agent:
         """Các chuyến của ngày đó (theo lịch cố định) + số giường trống đọc từ hệ thống bán vé."""
         trips = dict(TRIPS.get(args["direction"]) or {})
         base = args["direction"].replace(" → ", " - ")
-        extra = []
+        extra, read_ok = [], True
         # chuyến tăng cường theo ngày (sáng/trưa...): đọc danh sách chuyến trên hệ thống bán vé
         for route, kind, price in ((base, "xe thường 32 giường", "330.000đ"), (base + " (VIP)", "xe VIP phòng", "450.000đ")):
-            for t in vexere.day_trips(route, args["travel_date"]):
+            if route not in vexere.ROUTES:
+                continue
+            got = vexere.day_trips(route, args["travel_date"])
+            if got is None:
+                read_ok = False
+                continue
+            for t in got:
                 hh = t.replace(":", "h")
                 if hh not in trips:
                     trips[hh] = (kind, price)
@@ -1106,6 +1146,11 @@ class Agent:
                 route = base + " (VIP)"
             text, seats = vexere.check_seats(route, args["travel_date"], hour.replace("h", ":"))
             free = sum(1 for x in seats if x["free"]) if seats else None
+            if hour in extra and not seats:
+                # chuyến thêm mà KHÔNG mở được sơ đồ => không chắc có thật, không báo khách
+                log.warning("Bỏ chuyến %s %s %s: không mở được trên hệ thống (%s)", route, args["travel_date"], hour, text[:80])
+                extra.remove(hour)
+                continue
             if text.startswith("NOT_FOUND") and seats == []:
                 lines.append(f"- {hour} {kind} {price}: không có chuyến/chưa mở bán")
             elif free is None:
@@ -1116,6 +1161,15 @@ class Agent:
                                 if args["direction"].startswith("Nha Trang") and hour in NINH_PICKUP else ""))
         if extra:
             lines.append(f"(Chuyến {', '.join(sorted(extra))} là chuyến THÊM của riêng ngày này, đọc trên hệ thống bán vé.)")
+        day = [h for h in extra if h < "17h"]
+        if not day and read_ok:
+            lines.append(f"NGÀY {args['travel_date']} KHÔNG CÓ CHUYẾN SÁNG/TRƯA (đã xem trên hệ thống). Khách hỏi sáng/trưa "
+                         "thì nói RÕ: \"Dạ ngày này bên em không có chuyến sáng/trưa ạ\", rồi mời các chuyến tối ở trên. "
+                         "TUYỆT ĐỐI không nói có chuyến sáng/trưa.")
+        elif not day:
+            lines.append("CHƯA đọc được lịch chuyến sáng/trưa ngày này trên hệ thống. Khách hỏi sáng/trưa thì KHÔNG nói có; "
+                         "nói \"Dạ em kiểm tra lại chuyến sáng/trưa ngày này rồi báo anh/chị ngay ạ\" và gọi handoff_to_human "
+                         "để nhân viên kiểm tra.")
         return (f"OK: ngày {args['travel_date']} chiều {args['direction']}:\n" + "\n".join(lines) +
                 "\nBáo khách các chuyến + số giường trống (ngắn gọn), hỏi khách chọn chuyến nào. Khách chọn xong thì gọi "
                 "check_seats chuyến đó để gửi sơ đồ và hỏi khách đổi sang giường nào. Dời vé chỉ đổi sang CÙNG LOẠI XE "
@@ -1733,6 +1787,17 @@ _HEADER_RE = re.compile(r"^\[(Kênh|Khách ĐÃ|Hệ thống)[^\]]*\]\n?", re.MU
 _DAY_RE = re.compile(r"(?<!\w)(hôm nay|tối nay|ngày mai|tối mai|sáng mai|trưa mai|mai đi|đi mai|ngày mốt|ngày kia|mốt"
                      r"|thứ (?:hai|ba|tư|năm|sáu|bảy|2|3|4|5|6|7)|chủ nhật|\d{1,2}/\d{1,2}(?:/\d{2,4})?)(?!\w)")
 _CHANGE_RE = re.compile(r"đổi|dời|chuyển (qua|sang)|thay vì|không đi .{0,20}nữa|hủy|huỷ|lùi|lên ngày|qua ngày", re.IGNORECASE)
+DAY_TRIP_ASK = re.compile(r"(?<!\w)(sáng|trưa|ban ngày|buổi sáng|chuyến sớm|9h45|12h15|9h|10h sáng|11h|12h)(?!\w)")
+
+
+def _says_day_trip(answer: str | None) -> bool:
+    """Câu trả lời khẳng định có chuyến sáng/trưa (không phải nói không có / chỉ hỏi lại)."""
+    low = (answer or "").lower()
+    if not low or re.search(r"không có chuyến|ko có chuyến|hết chuyến|không chạy|tùy ngày|tuỳ ngày", low):
+        return False
+    return bool(re.search(r"9h45|12h15|(?<!không )(?<!ko )\b(có|còn) (chuyến|xe)", low))
+
+
 _ADD_RE = re.compile(r"thêm|vé về|chiều về|khứ hồi|2 chiều|hai chiều|cả đi cả về|đi và về|cho người|đặt tiếp", re.IGNORECASE)
 _FIX_RE = re.compile(r"nhầm|lộn|không phải|ko phải|k phải|chứ không|chứ k\b|đổi lại|sửa lại|sửa thành|đổi thành|"
                      r"lấy lại|ghi lại|viết lại|thay bằng|à không|ủa không|xin lỗi", re.IGNORECASE)

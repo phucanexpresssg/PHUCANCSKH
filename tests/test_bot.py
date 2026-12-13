@@ -1082,7 +1082,7 @@ def test_expressway_trip_pickups():
 
 def test_confirmed_answers_round3():
     from app.prompt import SYSTEM_PROMPT
-    assert "Dạ chuyến trưa 12h15 tùy ngày mới có ạ." in SYSTEM_PROMPT
+    assert "CHỈ nói có khi công cụ liệt kê" in SYSTEM_PROMPT
     assert "Vạn Giã – Vạn Ninh (đã ngưng tuyến" in kb.query("TICKET_BOOKING", "vạn giã")
     assert "tính cả bé đúng 5 tuổi" in kb.query("TICKET_BOOKING", "bé 5 tuổi")
 
@@ -2655,3 +2655,37 @@ def test_changed_trip_not_charged_twice(store):
     a._last_text["zalo:CH2"] = "đặt thêm vé về 25/12"
     a._flush_hold("zalo:CH2")
     assert booking_flow.get(store, "zalo:CH2")["amount"] == 660000
+
+
+def test_no_morning_trip_bot_must_not_say_yes(store, monkeypatch):
+    """Khách hỏi sáng mai có chuyến không, ngày đó không có => công cụ nói rõ KHÔNG CÓ, chặn tra/giữ giờ sáng."""
+    from app import vexere
+    monkeypatch.setattr(vexere, "day_trips", lambda r, d, h="": ["20:00", "22:30"] if "VIP" not in r else ["22:15"])
+    monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: ("OK", [{"code": "A1", "pos": "1_1_1", "free": True}]))
+    a = Agent(store, FakeClient([]))
+    out = a._trips_on_date({"direction": "Sài Gòn → Nha Trang", "travel_date": "20/12/2026"})
+    assert "KHÔNG CÓ CHUYẾN SÁNG/TRƯA" in out and "9h45" not in out and "12h15" not in out
+    blocked = a._check_seats("zalo:MT1", {"route": "Sài Gòn - Nha Trang (VIP)", "travel_date": "20/12/2026",
+                                          "departure_time": "12:15"})
+    assert blocked.startswith("NO_TRIP")
+    # chuyến thêm đọc được nhưng KHÔNG mở được sơ đồ => không báo khách
+    monkeypatch.setattr(vexere, "day_trips", lambda r, d, h="": ["09:45", "20:00", "22:30"] if "VIP" not in r else ["22:15"])
+    monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: ("WRONG_TRIP", []) if h == "09:45" else
+                        ("OK", [{"code": "A1", "pos": "1_1_1", "free": True}]))
+    out = a._trips_on_date({"direction": "Sài Gòn → Nha Trang", "travel_date": "21/12/2026"})
+    assert "09h45" not in out and "KHÔNG CÓ CHUYẾN SÁNG/TRƯA" in out
+    # không đọc được lịch => không được nói có
+    monkeypatch.setattr(vexere, "day_trips", lambda r, d, h="": None)
+    out = a._trips_on_date({"direction": "Sài Gòn → Nha Trang", "travel_date": "22/12/2026"})
+    assert "KHÔNG nói có" in out
+
+
+def test_bot_says_morning_trip_without_checking_is_redone(store, monkeypatch):
+    from app import vexere
+    monkeypatch.setattr(vexere, "day_trips", lambda r, d, h="": ["20:00", "22:30"] if "VIP" not in r else ["22:15"])
+    monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: ("OK", [{"code": "A1", "pos": "1_1_1", "free": True}]))
+    client = FakeClient([text("Dạ sáng mai bên em có chuyến 9h45 ạ."),
+                         tool("check_trips_on_date", {"direction": "Sài Gòn → Nha Trang", "travel_date": _day(1)}),
+                         text("Dạ ngày mai bên em không có chuyến sáng/trưa ạ. Anh/chị đi chuyến tối 20h00, 22h15 hay 22h30 ạ?")])
+    out = Agent(store, client).reply("zalo:MS1", "ZALO_OA", "sg ra nt sáng mai có chuyến không")
+    assert "không có chuyến sáng" in out and "CHƯA tra lịch" in client.calls[1][-1]["content"]
