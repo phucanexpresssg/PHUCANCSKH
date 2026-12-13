@@ -2530,3 +2530,14 @@ def test_said_date_kept_from_message_time_across_midnight(store, monkeypatch):
     assert a._said_date["zalo:MN1"] == "14/12/2026"  # không lệch sang 15/12
     a.reply("zalo:MN1", "ZALO_OA", "à đổi qua thứ 2 tuần sau")
     assert a._said_date["zalo:MN1"] == ""  # không chắc => không chặn
+
+
+def test_after_midnight_sang_mai_is_asked_not_guessed():
+    import datetime as dt
+    from app.agent import midnight_note, said_date, VN_TZ
+    now = dt.datetime(2026, 12, 14, 0, 12, tzinfo=VN_TZ)
+    note = midnight_note("sáng mai có chuyến không", now)
+    assert "SÁNG NAY 14/12" in note and "sáng 15/12" in note and "hỏi lại khách" in note
+    assert said_date(["sáng mai có chuyến không"], now) == ""  # không chắc => không chặn theo ngày đoán
+    assert midnight_note("sáng mai có chuyến không", dt.datetime(2026, 12, 14, 9, 0, tzinfo=VN_TZ)) == ""
+    assert midnight_note("đón ở mai chí thọ", now) == ""

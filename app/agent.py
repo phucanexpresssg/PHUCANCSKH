@@ -429,6 +429,7 @@ class Agent:
                     and not self._said_route[conv_key].startswith("Vũng Tàu"):
                 known += ("[Hệ thống: khách nhắc ĐỒNG NAI. Khách từ Nha Trang (Ninh Hòa, Cam Ranh...) về Đồng Nai thì CHỈ "
                           "đặt chuyến XE THƯỜNG 20:30 Nha Trang → Sài Gòn; KHÔNG mời chuyến khác, KHÔNG mời xe VIP.]\n")
+            known += midnight_note(all_texts[-1])
             if self.store.get_kv(f"group_invited:{conv_key}"):
                 known += "[Đã mời khách vào nhóm Zalo ưu đãi rồi => KHÔNG gửi lại link nhóm]\n"
             messages.append({"role": "user",
@@ -1776,6 +1777,25 @@ _NOT_DAY_RE = re.compile(r"(công viên|cv|đường|đ\.|ngã \d|vòng xoay|b�
                          r"mai chí thọ|mai linh|(chị|anh|em|cô|bạn|tên|bà|ông|tuyết|xuân|thanh|ngọc|hoa) mai(?!\w)")
 
 
+_REL_DAY_RE = re.compile(r"(?<!\w)(mai|hôm nay|tối nay|đêm nay|sáng nay|trưa nay|chiều nay|bây giờ|giờ này)(?!\w)")
+
+
+def midnight_note(text: str, now: dt.datetime | None = None) -> str:
+    """Khách nhắn sau 0h (trước 5h) mà nói "mai", "sáng mai", "tối nay"... => dễ lệch 1 ngày: bot phải hỏi lại, nêu rõ
+    ngày tháng."""
+    now = now or dt.datetime.now(VN_TZ)
+    low = _NOT_DAY_RE.sub(" ", (text or "").lower())
+    if now.hour >= 5 or not _REL_DAY_RE.search(low):
+        return ""
+    today, tomorrow = now.date(), now.date() + dt.timedelta(days=1)
+    f = lambda d: d.strftime("%d/%m")
+    return (f"[Hệ thống: bây giờ là {now:%H:%M}, ĐÃ QUA NỬA ĐÊM nên hôm nay là {f(today)}. Khách nói \"mai/sáng mai/"
+            f"tối nay...\" có thể đang tính theo ngày hôm qua: \"sáng mai\" thường là SÁNG NAY {f(today)} (vài tiếng nữa), "
+            f"\"tối mai\" có thể là tối nay {f(today)} hoặc tối {f(tomorrow)}. KHÔNG tự chọn ngày: hỏi lại khách 1 câu, "
+            f"nêu rõ ngày tháng, vd \"Dạ anh/chị đi sáng nay {f(today)} hay sáng {f(tomorrow)} ạ?\". Khách nói rõ rồi "
+            "mới tra chuyến/giữ chỗ.]\n")
+
+
 def said_date(texts: list[str], now: dt.datetime | None = None) -> str:
     """Ngày đi khách nói gần nhất, dạng dd/mm/yyyy ('' nếu chưa nói hoặc không chắc)."""
     now = now or dt.datetime.now(VN_TZ)
@@ -1801,8 +1821,8 @@ def said_date(texts: list[str], now: dt.datetime | None = None) -> str:
                 day = day.replace(year=year + 1)
             return day.strftime("%d/%m/%Y")
         w = m.group(4)
-        if now.hour < 4 and w in ("mai", "ngày mai", "sáng mai", "trưa mai", "chiều mai", "tối mai", "đêm mai"):
-            return ""  # nhắn lúc nửa đêm: "mai" có thể là hôm nay => không chắc
+        if now.hour < 5 and ("mai" in w or w.endswith("nay")):
+            return ""  # nhắn sau nửa đêm: "mai"/"tối nay" có thể tính theo hôm qua => không chắc (bot hỏi lại khách)
         if w.endswith("nay"):
             return today.strftime("%d/%m/%Y")
         if "mai" in w:
