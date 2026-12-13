@@ -37,6 +37,9 @@ Trả về DUY NHẤT một đối tượng JSON, không thêm chữ nào khác:
  "departure_time": "giờ chuyến",
  "seats": "mã giường/phòng",
  "pickup": "điểm đón trên vé"}
+Ảnh VÉ XE / phiếu vé / thông tin đặt chỗ (kể cả có ghi "đã thanh toán", giá vé, mã vé) KHÔNG phải chuyển khoản:
+is_receipt=false, is_ticket=true. Chỉ is_receipt=true khi là màn hình GIAO DỊCH NGÂN HÀNG/VÍ (có người nhận/số tài khoản
+nhận hoặc ngân hàng, mã giao dịch).
 Chỉ chép đúng những gì nhìn thấy trên ảnh, không đoán."""
 
 
@@ -160,6 +163,12 @@ def read_receipt(url: str) -> dict | None:
     while len(_parsed) > 20:
         _parsed.pop(next(iter(_parsed)))
     if not info.get("is_receipt"):
+        return None
+    if info.get("is_ticket") and not any(str(info.get(k) or "").strip()
+                                         for k in ("receiver", "receiver_account", "receiver_bank", "bank")):
+        # ảnh VÉ CŨ (có "đã thanh toán", giá vé) bị nhận nhầm là chuyển khoản => coi là vé, không phải biên lai
+        info["is_receipt"] = False
+        _parsed[url] = info
         return None
     keys = ("amount", "time", "date", "content", "receiver", "receiver_account", "receiver_bank", "bank")
     info = {k: str(info.get(k) or "").strip() for k in keys}

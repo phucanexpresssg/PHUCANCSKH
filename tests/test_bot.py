@@ -2425,3 +2425,19 @@ def test_dong_nai_only_2030_regular_from_nha_trang(store, monkeypatch):
     client = FakeClient([text("Dạ ạ?")])
     Agent(store, client).reply("zalo:DN2", "ZALO_OA", "về trảng bom đặt vé")
     assert "XE THƯỜNG 20:30" in client.calls[0][-1]["content"]
+
+
+def test_old_ticket_with_paid_label_not_taken_as_transfer(store, monkeypatch):
+    """Ảnh vé cũ ghi 'đã thanh toán 330.000đ' bị AI đọc nhầm là chuyển khoản => không được báo đã nhận CK."""
+    from app import main, receipt, booking_flow
+    url = "https://img/oldticket.jpg"
+    monkeypatch.setattr(receipt, "download", lambda u: (b"x", "image/jpeg"))
+    raw = ('{"is_receipt": true, "amount": "330.000đ", "is_ticket": true, "phone": "0912412451", '
+           '"passengers": [{"name": "Nguyễn Văn Thông", "birth_year": "1992"}], "route": "Sài Gòn - Nha Trang"}')
+    monkeypatch.setattr(receipt, "_ask_openai", lambda *a: raw)
+    monkeypatch.setattr(receipt, "_ask_claude", lambda *a: raw)
+    booking_flow.start(store, "zalo:OT1", "ZALO_OA", {"route": "Sài Gòn - Nha Trang"}, 330000)
+    sent = []
+    assert main.handle_receipt("zalo:OT1", "ZALO_OA", url, sent.append) is False and not sent
+    assert booking_flow.get(store, "zalo:OT1")  # đơn đang chờ CK vẫn còn
+    assert "Nguyễn Văn Thông (1992)" in main.image_mark(url)
