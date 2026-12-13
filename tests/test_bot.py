@@ -2664,7 +2664,8 @@ def test_no_morning_trip_bot_must_not_say_yes(store, monkeypatch):
     monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: ("OK", [{"code": "A1", "pos": "1_1_1", "free": True}]))
     a = Agent(store, FakeClient([]))
     out = a._trips_on_date({"direction": "Sài Gòn → Nha Trang", "travel_date": "20/12/2026"})
-    assert "KHÔNG CÓ CHUYẾN SÁNG/TRƯA" in out and "9h45" not in out and "12h15" not in out
+    assert "không có chuyến sáng/trưa" in out and "9h45" not in out and "12h15" not in out
+    assert "- 22h15 xe VIP phòng 450.000đ" in out and "- 20h00 xe thường" in out and "- 22h30" in out
     blocked = a._check_seats("zalo:MT1", {"route": "Sài Gòn - Nha Trang (VIP)", "travel_date": "20/12/2026",
                                           "departure_time": "12:15"})
     assert blocked.startswith("NO_TRIP")
@@ -2673,11 +2674,11 @@ def test_no_morning_trip_bot_must_not_say_yes(store, monkeypatch):
     monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: ("WRONG_TRIP", []) if h == "09:45" else
                         ("OK", [{"code": "A1", "pos": "1_1_1", "free": True}]))
     out = a._trips_on_date({"direction": "Sài Gòn → Nha Trang", "travel_date": "21/12/2026"})
-    assert "09h45" not in out and "KHÔNG CÓ CHUYẾN SÁNG/TRƯA" in out
+    assert "09h45" not in out and "không có chuyến sáng/trưa" in out
     # không đọc được lịch => không được nói có
     monkeypatch.setattr(vexere, "day_trips", lambda r, d, h="": None)
     out = a._trips_on_date({"direction": "Sài Gòn → Nha Trang", "travel_date": "22/12/2026"})
-    assert "KHÔNG nói có" in out
+    assert "chưa thấy chuyến sáng/trưa" in out and "22h15" in out
 
 
 def test_bot_says_morning_trip_without_checking_is_redone(store, monkeypatch):
@@ -2689,3 +2690,11 @@ def test_bot_says_morning_trip_without_checking_is_redone(store, monkeypatch):
                          text("Dạ ngày mai bên em không có chuyến sáng/trưa ạ. Anh/chị đi chuyến tối 20h00, 22h15 hay 22h30 ạ?")])
     out = Agent(store, client).reply("zalo:MS1", "ZALO_OA", "sg ra nt sáng mai có chuyến không")
     assert "không có chuyến sáng" in out and "CHƯA tra lịch" in client.calls[1][-1]["content"]
+
+
+def test_route_from_split_messages(store):
+    client = FakeClient([text("Dạ ạ?"), text("Dạ ạ?")])
+    a = Agent(store, client)
+    for t in ("SG về", "Cam Ranh"):
+        a.reply("zalo:SP1", "ZALO_OA", t)
+    assert a._said_route["zalo:SP1"] == "Sài Gòn - Nha Trang"

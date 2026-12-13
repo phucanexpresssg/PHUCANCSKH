@@ -414,7 +414,8 @@ class Agent:
             self._said_date[conv_key] = now_date or self.store.get_kv(f"said_date:{conv_key}") or ""
             self._said_text[conv_key] = " ".join(all_texts)
             self._last_text[conv_key] = all_texts[-1] if all_texts else ""
-            self._said_route[conv_key] = next((d for d in (vexere.direction(t) for t in reversed(all_texts)) if d), "")
+            self._said_route[conv_key] = next((d for d in (vexere.direction(t) for t in reversed(all_texts)) if d), "") \
+                or vexere.direction("\n".join(all_texts[-3:]))  # khách nói từng phần: "SG về" ... "Cam Ranh"
             self._dong_nai[conv_key] = bool(DONG_NAI.search(" ".join(all_texts)))
             known = known_info(all_texts)
             known = f"[Khách ĐÃ cung cấp trong cuộc trò chuyện: {known} => KHÔNG hỏi lại]\n" if known else ""
@@ -1139,7 +1140,7 @@ class Agent:
                     extra.append(hh)
         if not trips:
             return "NOT_FOUND: không có chuyến cố định cho chiều này, nói khách nhân viên kiểm tra."
-        lines = []
+        lines, offer = [], []
         for hour, (kind, price) in sorted(trips.items()):
             route = base + (" (VIP)" if "VIP" in kind else "")
             if route not in vexere.ROUTES and base + " (VIP)" in vexere.ROUTES and "VIP" in kind:
@@ -1151,10 +1152,12 @@ class Agent:
                 log.warning("Bỏ chuyến %s %s %s: không mở được trên hệ thống (%s)", route, args["travel_date"], hour, text[:80])
                 extra.remove(hour)
                 continue
+            if not (text.startswith("NOT_FOUND") and seats == []) and free != 0:
+                offer.append(f"- {hour} {kind} {price}")
             if text.startswith("NOT_FOUND") and seats == []:
                 lines.append(f"- {hour} {kind} {price}: không có chuyến/chưa mở bán")
             elif free is None:
-                lines.append(f"- {hour} {kind} {price}: chưa tra được chỗ")
+                lines.append(f"- {hour} {kind} {price}: chưa tra được chỗ (VẪN báo khách chuyến này, KHÔNG chuyển nhân viên)")
             else:
                 lines.append(f"- {hour} {kind} {price}: còn {free} giường trống (route hệ thống: {route})"
                              + (f" – xe đón Ninh Diêm ~{NINH_PICKUP[hour][0]}, Ninh Hòa ~{NINH_PICKUP[hour][1]}"
@@ -1162,14 +1165,18 @@ class Agent:
         if extra:
             lines.append(f"(Chuyến {', '.join(sorted(extra))} là chuyến THÊM của riêng ngày này, đọc trên hệ thống bán vé.)")
         day = [h for h in extra if h < "17h"]
-        if not day and read_ok:
-            lines.append(f"NGÀY {args['travel_date']} KHÔNG CÓ CHUYẾN SÁNG/TRƯA (đã xem trên hệ thống). Khách hỏi sáng/trưa "
-                         "thì nói RÕ: \"Dạ ngày này bên em không có chuyến sáng/trưa ạ\", rồi mời các chuyến tối ở trên. "
-                         "TUYỆT ĐỐI không nói có chuyến sáng/trưa.")
-        elif not day:
-            lines.append("CHƯA đọc được lịch chuyến sáng/trưa ngày này trên hệ thống. Khách hỏi sáng/trưa thì KHÔNG nói có; "
-                         "nói \"Dạ em kiểm tra lại chuyến sáng/trưa ngày này rồi báo anh/chị ngay ạ\" và gọi handoff_to_human "
-                         "để nhân viên kiểm tra.")
+        if day:
+            head = f"Dạ ngày {args['travel_date'][:5]} chiều {args['direction']} bên em có các chuyến:"
+        elif read_ok:
+            head = (f"Dạ ngày {args['travel_date'][:5]} bên em không có chuyến sáng/trưa ạ, chỉ có các chuyến tối "
+                    f"{args['direction']}:")
+        else:  # không đọc được lịch ngày đó: không khẳng định có/không chuyến sáng, KHÔNG chuyển nhân viên
+            head = (f"Dạ ngày {args['travel_date'][:5]} hiện em chưa thấy chuyến sáng/trưa mở bán ạ, bên em có các chuyến tối "
+                    f"{args['direction']}:")
+        lines.append("\nTIN GỬI KHÁCH (khách hỏi các chuyến/chuyến sáng/trưa thì gửi NGUYÊN VĂN, ĐỦ TẤT CẢ các dòng, cả xe "
+                     "VIP lẫn xe thường; KHÔNG bỏ chuyến nào, KHÔNG nói \"sáng mai có\" rồi liệt kê chuyến tối, KHÔNG chuyển "
+                     "nhân viên):\n" + head + "\n\n" + "\n".join(offer or ["- (hết chỗ các chuyến)"]) +
+                     "\n\nAnh/chị chọn chuyến nào ạ?")
         return (f"OK: ngày {args['travel_date']} chiều {args['direction']}:\n" + "\n".join(lines) +
                 "\nBáo khách các chuyến + số giường trống (ngắn gọn), hỏi khách chọn chuyến nào. Khách chọn xong thì gọi "
                 "check_seats chuyến đó để gửi sơ đồ và hỏi khách đổi sang giường nào. Dời vé chỉ đổi sang CÙNG LOẠI XE "
