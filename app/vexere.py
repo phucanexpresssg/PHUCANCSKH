@@ -413,18 +413,70 @@ def summarize(route: str, date: str, hour: str, data: dict) -> str:
             "SƠ ĐỒ CHỮ (chỉ dùng khi không gửi được ảnh):\n" + render_map(seats))
 
 
+def worker_count() -> int:
+    """Số trình duyệt Vexere chạy song song (VEXERE_WORKERS trong .env, mặc định 2, tối đa 4)."""
+    try:
+        return max(1, min(4, int(config._get("VEXERE_WORKERS", "2"))))
+    except ValueError:
+        return 2
+
+
+def _profile(idx: int):
+    return PROFILE if idx == 0 else PROFILE.parent / f"vexere_profile_{idx + 1}"
+
+
+_SKIP_COPY = ("Singleton*", "*.lock", "lockfile", "LOCK", "Cache", "Code Cache", "GPUCache", "DawnCache",
+              "GrShaderCache", "ShaderCache", "GraphiteDawnCache", "Crashpad", "Service Worker", "component_crx_cache")
+
+
+def _copy_profiles(n: int) -> None:
+    """Trình duyệt phụ dùng BẢN SAO phiên đăng nhập của trình duyệt chính (chép lại mỗi lần bot bật, trước khi mở
+    trình duyệt nào) => đăng nhập lại ở trình duyệt chính là đủ."""
+    import shutil
+    if not PROFILE.exists():
+        return
+    for i in range(1, n):
+        dst = _profile(i)
+        shutil.rmtree(dst, ignore_errors=True)
+        try:
+            shutil.copytree(PROFILE, dst, ignore=shutil.ignore_patterns(*_SKIP_COPY), dirs_exist_ok=True)
+        except shutil.Error as e:  # vài tệp đang bị khóa: bỏ qua, phần còn lại vẫn dùng được
+            log.warning("Chép phiên đăng nhập Vexere cho trình duyệt %d thiếu %d tệp", i + 1, len(e.args[0]))
+        except OSError:
+            log.exception("Không chép được phiên đăng nhập Vexere cho trình duyệt %d", i + 1)
+
+
 class _Worker:
-    """1 luồng riêng giữ trình duyệt (Playwright không chạy chung nhiều luồng)."""
+    """Mỗi trình duyệt chạy trong 1 luồng riêng (Playwright không chạy chung nhiều luồng). Có nhiều trình duyệt (mỗi
+    cái 1 hồ sơ riêng, không đụng nhau chỗ nhớ tuyến) cùng lấy việc từ 1 hàng đợi => nhiều khách được tra/giữ chỗ
+    cùng lúc."""
 
     def __init__(self):
         self.q: queue.Queue = queue.Queue()
-        self.thread: threading.Thread | None = None
+        self.thread: threading.Thread | None = None  # trình duyệt chính (giữ tên cũ cho công cụ chạy thử)
+        self.threads: list[threading.Thread | None] = []
+        self.disabled: set[int] = set()  # trình duyệt phụ hết phiên đăng nhập => không dùng nữa
+        self.started = False
+        self._start_lock = threading.Lock()
         self.cache: dict[str, tuple[float, tuple]] = {}
 
+    def _ensure_threads(self) -> None:
+        with self._start_lock:
+            if not self.started:
+                n = worker_count()
+                _copy_profiles(n)
+                self.threads = [None] * n
+                self.started = True
+            for i, t in enumerate(self.threads):
+                if i in self.disabled or (t and t.is_alive()):
+                    continue
+                t = threading.Thread(target=self._loop, args=(i,), daemon=True, name=f"vexere{i + 1}")
+                self.threads[i] = t
+                t.start()
+            self.thread = self.threads[0]
+
     def _call(self, kind: str, args: tuple, timeout: float):
-        if not self.thread or not self.thread.is_alive():
-            self.thread = threading.Thread(target=self._loop, daemon=True, name="vexere")
-            self.thread.start()
+        self._ensure_threads()
         box: queue.Queue = queue.Queue()
         self.q.put((kind, args, box))
         try:
@@ -493,7 +545,7 @@ class _Worker:
         self.cache = {k: v for k, v in self.cache.items() if k.startswith("sdt|")}
         return self._call("move", (old, new, phone), timeout)
 
-    def _loop(self):
+    def _loop(self, idx: int = 0):
         try:
             from playwright.sync_api import sync_playwright
         except ImportError:
@@ -513,11 +565,21 @@ class _Worker:
                 try:
                     if ctx is None:
                         ctx = p.chromium.launch_persistent_context(
-                            str(PROFILE), headless=config._get("VEXERE_HEADLESS", "1") != "0")
+                            str(_profile(idx)), headless=config._get("VEXERE_HEADLESS", "1") != "0")
                     fn = {"read": self._read, "hold": self._hold, "note": self._note, "lookup": self._lookup,
                           "move": self._move, "diag": self._diag, "trips": self._trips}[kind]
                     box.put((True, fn(ctx, *args)))
                 except VexereError as e:
+                    if idx > 0 and str(e).startswith("NEED_LOGIN"):
+                        # bản sao phiên đăng nhập hết hạn => trả việc cho trình duyệt khác, tắt trình duyệt phụ này
+                        log.warning("Trình duyệt Vexere %d chưa đăng nhập => tắt, dùng trình duyệt chính", idx + 1)
+                        self.disabled.add(idx)
+                        self.q.put(item)
+                        try:
+                            ctx and ctx.close()
+                        except Exception:
+                            pass
+                        return
                     box.put((False, str(e)))
                 except Exception as e:  # trình duyệt chết => mở lại ở lần sau
                     log.exception("Lỗi Vexere (%s)", kind)
@@ -1552,9 +1614,11 @@ def move_ticket(old: dict, new: dict, phone: str) -> tuple[str, str]:
 
 def shutdown() -> None:
     """Đóng trình duyệt (dùng cho công cụ chạy thử)."""
-    if _worker.thread and _worker.thread.is_alive():
+    alive = [t for t in _worker.threads if t and t.is_alive()]
+    for _ in alive:
         _worker.q.put(None)
-        _worker.thread.join(timeout=10)
+    for t in alive:
+        t.join(timeout=10)
 
 
 def diagnose(route: str, date: str, hour: str) -> dict:

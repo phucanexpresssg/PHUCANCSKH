@@ -2560,3 +2560,57 @@ def test_voice_message_asks_customer_to_type(store, monkeypatch):
     fb = facebook.parse_events({"object": "page", "entry": [{"id": "P", "messaging": [
         {"sender": {"id": "F1"}, "message": {"mid": "m1", "attachments": [{"type": "audio", "payload": {"url": "u"}}]}}]}]})
     assert fb[0]["media"] == "audio"
+
+
+def test_vexere_two_browsers_work_in_parallel(tmp_path, monkeypatch):
+    """2 khách cùng tra chỗ => 2 trình duyệt làm cùng lúc (không phải chờ nhau)."""
+    import threading, time as _t
+    from app import vexere
+    monkeypatch.setattr(vexere, "PROFILE", tmp_path / "vexere_profile")
+    (tmp_path / "vexere_profile").mkdir()
+    (tmp_path / "vexere_profile" / "Cookies").write_text("x")
+    monkeypatch.setattr(vexere, "worker_count", lambda: 2)
+    import contextlib, types
+    import playwright.sync_api as psa
+    fake_p = types.SimpleNamespace(chromium=types.SimpleNamespace(
+        launch_persistent_context=lambda *a, **k: types.SimpleNamespace(close=lambda: None, pages=[])))
+    monkeypatch.setattr(psa, "sync_playwright", lambda: contextlib.nullcontext(fake_p))
+    w = vexere._Worker()
+    who = []
+
+    def slow(ctx, route, date, hour):
+        who.append(threading.current_thread().name)
+        _t.sleep(1.5)
+        return ("OK", [])
+    monkeypatch.setattr(w, "_read", slow)
+    start = _t.time()
+    ts = [threading.Thread(target=w.ask, args=("Sài Gòn - Nha Trang", f"2{i}/12/2026", "22:30")) for i in range(2)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    took = _t.time() - start
+    for _ in w.threads:
+        w.q.put(None)
+    assert sorted(who) == ["vexere1", "vexere2"] and took < 2.9  # chạy song song
+    assert (tmp_path / "vexere_profile_2" / "Cookies").exists()  # trình duyệt phụ có bản sao đăng nhập
+
+
+def test_second_browser_not_logged_in_hands_work_back(tmp_path, monkeypatch):
+    import contextlib, threading, types
+    import playwright.sync_api as psa
+    from app import vexere
+    monkeypatch.setattr(vexere, "PROFILE", tmp_path / "vexere_profile")
+    monkeypatch.setattr(vexere, "worker_count", lambda: 2)
+    fake_p = types.SimpleNamespace(chromium=types.SimpleNamespace(
+        launch_persistent_context=lambda path, **k: types.SimpleNamespace(close=lambda: None, pages=[], path=path)))
+    monkeypatch.setattr(psa, "sync_playwright", lambda: contextlib.nullcontext(fake_p))
+    w = vexere._Worker()
+
+    def read(ctx, route, date, hour):
+        if ctx.path.endswith("_2"):
+            raise vexere.VexereError("NEED_LOGIN: chưa đăng nhập")
+        return ("OK", [threading.current_thread().name])
+    monkeypatch.setattr(w, "_read", read)
+    outs = [w.ask("Sài Gòn - Nha Trang", f"2{i}/12/2026", "22:30") for i in range(3)]
+    for _ in w.threads:
+        w.q.put(None)
+    assert all(o[1] == ["vexere1"] for o in outs) and w.disabled == {1}
