@@ -23,6 +23,11 @@ echo === Bot Phuc An dang chay tai http://localhost:8000 (dong cua so nay de tat
 :chay
 py -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 echo.
+netstat -ano | findstr /R /C:"127.0.0.1:8000 .*LISTENING" >nul && (
+  echo Da co 1 bot khac dang chay ^(vd ban moi sau khi cap nhat^). Cua so nay tu dong sau 10 giay.
+  timeout /t 10 >nul
+  exit
+)
 echo Bot bi dung. Tu khoi dong lai sau 15 giay... (dong cua so nay de tat han)
 timeout /t 15 /nobreak >nul
 goto chay

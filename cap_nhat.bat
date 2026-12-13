@@ -30,7 +30,10 @@ git reset -q --hard origin/main
 echo Da lay ban moi. File .env, du lieu va ngrok/cloudflared duoc giu nguyen.
 py -m pip install -q -r requirements.txt
 echo Dang khoi dong lai bot...
+rem tat ca cua so bot cu (ca vong tu khoi dong lai) roi moi chay ban moi
+taskkill /FI "WINDOWTITLE eq Bot Phuc An*" /T /F >nul 2>nul
 for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":8000 " ^| findstr LISTENING') do taskkill /pid %%p /f >nul 2>nul
+timeout /t 2 /nobreak >nul
 start "Bot Phuc An" /min chay_bot.bat
 echo === XONG. Bot da chay ban moi nhat. ===
 timeout /t 5 >nul
