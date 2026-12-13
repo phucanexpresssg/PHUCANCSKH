@@ -2509,3 +2509,24 @@ def test_remaining_wrong_booking_cases(store, monkeypatch):
     b.reply("zalo:NM1", "ZALO_OA", "sg ra nt 20h 08/12 1 người, Nguyễn Văn An 1990 0901234567")
     base = dict(HOLD_ARGS, seats=["A7"], ticket_price="330.000đ", total_amount=330000)
     assert "KHÁCH CHƯA NHẮN" in b._hold_seats("zalo:NM1", "ZALO_OA", dict(base, customer_name="Trần Văn An"))
+
+
+def test_said_date_kept_from_message_time_across_midnight(store, monkeypatch):
+    """Khách nhắn 'mai đi' lúc 21h, qua 0h30 mới gửi tên/SĐT => ngày đi vẫn là ngày khách nói lúc 21h."""
+    import datetime as dt
+    from app import agent as agent_mod
+    calls = {"n": 0}
+    real = agent_mod.said_date
+
+    def fake(texts, now=None):
+        calls["n"] += 1
+        return real(texts, dt.datetime(2026, 12, 13, 21, 0, tzinfo=agent_mod.VN_TZ) if calls["n"] == 1
+                    else dt.datetime(2026, 12, 14, 0, 30, tzinfo=agent_mod.VN_TZ))
+    monkeypatch.setattr(agent_mod, "said_date", fake)
+    a = Agent(store, FakeClient([text("Dạ ạ?"), text("Dạ ạ?"), text("Dạ ạ?")]))
+    a.reply("zalo:MN1", "ZALO_OA", "mai sg ra nt 22h30")
+    assert a._said_date["zalo:MN1"] == "14/12/2026"
+    a.reply("zalo:MN1", "ZALO_OA", "An 1990 0901234567")
+    assert a._said_date["zalo:MN1"] == "14/12/2026"  # không lệch sang 15/12
+    a.reply("zalo:MN1", "ZALO_OA", "à đổi qua thứ 2 tuần sau")
+    assert a._said_date["zalo:MN1"] == ""  # không chắc => không chặn

@@ -401,7 +401,15 @@ class Agent:
             self._kids[conv_key] = bool(_KID_RE.search(" ".join(all_texts).lower()))
             # chiều khách nói gần nhất (để chặn tra/đặt nhầm tuyến)
             self._said_hour[conv_key] = said_hour(all_texts)
-            self._said_date[conv_key] = said_date(all_texts)
+            # "mai", "tối nay"... tính theo lúc khách NHẮN tin đó (qua nửa đêm không bị lệch 1 ngày) => chỉ đọc tin mới,
+            # ngày đọc được từ các tin trước đã lưu lại
+            now_date = said_date(all_texts[-1:])
+            if now_date:
+                self.store.set_kv(f"said_date:{conv_key}", now_date)
+            elif not messages or _DATE_WORD_RE.search(_NOT_DAY_RE.sub(" ", all_texts[-1].lower())) \
+                    or re.search(r"tuần (sau|tới|kia)", all_texts[-1].lower()):
+                self.store.set_kv(f"said_date:{conv_key}", "")  # khách nói ngày mà không chắc => bỏ ngày cũ, không chặn
+            self._said_date[conv_key] = now_date or self.store.get_kv(f"said_date:{conv_key}") or ""
             self._said_text[conv_key] = " ".join(all_texts)
             self._said_route[conv_key] = next((d for d in (vexere.direction(t) for t in reversed(all_texts)) if d), "")
             self._dong_nai[conv_key] = bool(DONG_NAI.search(" ".join(all_texts)))
