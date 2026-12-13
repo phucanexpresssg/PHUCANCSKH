@@ -357,7 +357,9 @@ class Agent:
         self._payment_text: dict[str, str] = {}
         self._pay_after: set[str] = set()
         self._said_route: dict[str, str] = {}
-        self._dong_nai: dict[str, bool] = {}  # khách nói về/xuống Đồng Nai
+        self._dong_nai: dict[str, bool] = {}
+        self._said_date: dict[str, str] = {}
+        self._said_text: dict[str, str] = {}  # toàn bộ tin khách nhắn (để kiểm tra SĐT/tên bot ghi lên vé)  # ngày đi khách nói gần nhất dd/mm/yyyy  # khách nói về/xuống Đồng Nai
         self._said_hour: dict[str, str] = {}  # giờ chuyến khách nói gần nhất, vd "21:00"  # chiều khách nói gần nhất, vd "Nha Trang - Vũng Tàu"
         self._seat_fail: set[str] = set()     # tra sơ đồ giường lỗi => cho phép gửi phiếu không có giường
         self._kb_asked: set[str] = set()      # lượt này đã tra tài liệu chưa
@@ -399,6 +401,8 @@ class Agent:
             self._kids[conv_key] = bool(_KID_RE.search(" ".join(all_texts).lower()))
             # chiều khách nói gần nhất (để chặn tra/đặt nhầm tuyến)
             self._said_hour[conv_key] = said_hour(all_texts)
+            self._said_date[conv_key] = said_date(all_texts)
+            self._said_text[conv_key] = " ".join(all_texts)
             self._said_route[conv_key] = next((d for d in (vexere.direction(t) for t in reversed(all_texts)) if d), "")
             self._dong_nai[conv_key] = bool(DONG_NAI.search(" ".join(all_texts)))
             known = known_info(all_texts)
@@ -677,6 +681,47 @@ class Agent:
                 f"({'tuyến Vũng Tàu chỉ có xe VIP' if 'Vũng Tàu' in said else 'giờ chạy theo chiều này'}) rồi gọi lại. "
                 "Nếu khách vừa ĐỔI ý sang tuyến khác thì hỏi lại khách 1 câu cho chắc.")
 
+    def _invented_info(self, conv_key: str, args: dict) -> str:
+        """SĐT/họ tên bot ghi lên vé phải do khách nhắn (hoặc từ vé bot đã đặt trước cho khách này) => không tự bịa."""
+        if conv_key not in self._said_text:
+            return ""  # không qua reply() (công cụ chạy thử) => bỏ qua
+        said = self._said_text[conv_key]
+        try:
+            prev = json.loads(self.store.get_kv(f"lastpax:{conv_key}") or "{}")
+        except ValueError:
+            prev = {}
+        known = said + " " + " ".join(str(prev.get(k) or "") for k in ("name", "phone", "passengers"))
+        known += " " + " ".join(self._linked_phones(conv_key))
+        digits = re.sub(r"\D", "", known)
+        phone = re.sub(r"\D", "", args.get("customer_phone") or "")
+        if phone and phone not in digits:
+            return (f"NEED_INFO: SĐT {phone} KHÁCH CHƯA NHẮN trong cuộc trò chuyện. KHÔNG tự điền SĐT. Hỏi khách: "
+                    "\"Dạ anh/chị cho em xin số điện thoại để em ghi lên vé ạ?\"")
+        flat = vexere._unaccent(known)
+        names = [args.get("customer_name") or ""] + [p.get("name") or "" for p in args.get("passengers") or []]
+        for n in names:
+            words = [w for w in re.findall(r"\w+", vexere._unaccent(n)) if len(w) > 1]
+            if words and not any(re.search(r"(?<![a-z])" + re.escape(w) + r"(?![a-z])", flat) for w in words):
+                return (f"NEED_INFO: họ tên \"{n}\" KHÁCH CHƯA NHẮN. KHÔNG tự đặt tên. Xin khách họ tên, năm sinh của "
+                        "người đi rồi gọi lại hold_seats.")
+        return ""
+
+    def _date_mismatch(self, conv_key: str, date: str, what: str) -> str:
+        """Ngày AI định tra/đặt khác ngày khách nói => chặn 1 lần (gọi lại y vậy thì cho qua)."""
+        want = self._said_date.get(conv_key, "")
+        try:
+            got = vexere.normalize_date(date) if date else ""
+        except Exception:
+            return ""
+        if not want or not got or got == want:
+            return ""
+        key, sig = f"date_ok:{conv_key}", f"{want}|{got}"
+        if self.store.get_kv(key) == sig:
+            return ""
+        self.store.set_kv(key, sig)
+        return (f"DATE_MISMATCH: theo tin khách, ngày đi là {want} nhưng em đang {what} ngày {got}. KHÔNG làm tiếp; gọi "
+                f"lại với travel_date=\"{want}\". Chỉ khi khách nói rõ ngày {got} thì gọi lại y vậy.")
+
     def _hour_mismatch(self, conv_key: str, route: str, hour: str, what: str) -> str:
         """Giờ AI định tra/đặt khác giờ khách chọn => chặn 1 lần (gọi lại y vậy thì cho qua)."""
         said = self._said_hour.get(conv_key, "")
@@ -778,6 +823,7 @@ class Agent:
             return f"TET_STAFF: ngày đi là dịp Tết, nhân viên trả lời. Nói khách: \"{MSG_TET}\""
         bad = (self._dong_nai_block(conv_key, args.get("route", ""), args.get("departure_time", ""))
                or self._route_mismatch(conv_key, args.get("route", ""), "tra")
+               or self._date_mismatch(conv_key, args.get("travel_date", ""), "tra")
                or self._hour_mismatch(conv_key, args.get("route", ""), args.get("departure_time", ""), "tra"))
         if bad:
             return bad
@@ -810,6 +856,7 @@ class Agent:
             return f"TET_STAFF: ngày đi là dịp Tết, nhân viên trả lời. Nói khách: \"{MSG_TET}\""
         bad = (self._dong_nai_block(conv_key, args.get("route", ""), args.get("departure_time", ""))
                or self._route_mismatch(conv_key, args.get("route", ""), "đặt")
+               or self._date_mismatch(conv_key, args.get("travel_date", ""), "đặt")
                or self._hour_mismatch(conv_key, args.get("route", ""), args.get("departure_time", ""), "đặt"))
         if bad:
             return bad
@@ -871,6 +918,9 @@ class Agent:
             return ("NEED_INFO: chưa có SỐ ĐIỆN THOẠI hợp lệ (10 số, bắt đầu bằng 0) để ghi lên vé. "
                     "Hỏi khách: \"Dạ anh/chị cho em xin số điện thoại để em ghi lên vé ạ?\" rồi gọi lại hold_seats. "
                     "KHÔNG gửi phiếu cho nhân viên.")
+        bad = self._invented_info(conv_key, args)
+        if bad:
+            return bad
         if not (args.get("customer_name") or "").strip():
             return "NEED_INFO: chưa có họ tên khách. Xin họ tên rồi gọi lại hold_seats. KHÔNG gửi phiếu cho nhân viên."
         if any(not (p.get("birth_year") or "").strip() for p in people):
@@ -1579,9 +1629,19 @@ HOLD_CLAIM = re.compile(
     r"(vé|chỗ|giường|ghế)[^.?!\n]{0,25}(đã|được)\s+(được\s+)?(giữ|đặt)", re.IGNORECASE)
 _HOLD_IF = re.compile(r"(?<!\w)(để em|nếu|khi nào|muốn|cần|chưa|không|ko)(?!\w)", re.IGNORECASE)
 # khu vực Đồng Nai (khách từ Nha Trang về đây chỉ đi chuyến xe thường 20:30)
-DONG_NAI = re.compile(r"đồng nai|dong nai|biên h[òo]a|bien hoa|trảng bom|trang bom|dầu gi[âa]y|long khánh|long khanh|"
-                      r"xuân lộc|xuan loc|long thành|long thanh|hố nai|ho nai|amata|tam hiệp|tân vạn|cây xoài|trị an|"
-                      r"bàu cá|gia kiệm|nhơn trạch|thống nhất|định quán|công viên 30/4", re.IGNORECASE)
+_DONG_NAI_RE = re.compile(r"(?<![a-z])(dong nai|bien hoa|trang bom|dau giay|long khanh|xuan loc|long thanh|ho nai|"
+                         r"amata|tam hiep|tan van|cay xoai|tri an|bau ca|gia kiem|nhon trach|dinh quan|"
+                         r"cong vien 30/4)(?![a-z])")
+
+
+class _DongNai:
+    """Khu vực Đồng Nai (khách từ Nha Trang về đây chỉ đi chuyến xe thường 20:30); khớp cả có dấu/không dấu."""
+    @staticmethod
+    def search(text: str):
+        return _DONG_NAI_RE.search(vexere._unaccent(text or ""))
+
+
+DONG_NAI = _DongNai()
 BOOK_WORDS = re.compile(r"đặt|vé|chuyến|mấy giờ|xe 22|phòng|giường|ghế")
 SEAT_WISH = re.compile(r"liền nhau|gần nhau|cạnh nhau|kế nhau|sát nhau|tầng dưới|tầng trên|đầu xe|cuối xe|"
                        r"(sắp|xếp).{0,20}(giường|ghế|chỗ)", re.IGNORECASE)
@@ -1689,6 +1749,57 @@ def pick_trip(low: str) -> str:
         return (f"chuyến {hh} {route} = {kind} {price}/{'phòng' if 'VIP' in kind else 'giường'} "
                 "(khách chọn giờ = ĐÃ CHỌN loại xe và giá này, KHÔNG hỏi lại loại xe)")
     return f"giờ {hh}"
+
+
+_WEEKDAY = {"thứ hai": 0, "thứ 2": 0, "thứ ba": 1, "thứ 3": 1, "thứ tư": 2, "thứ 4": 2, "thứ năm": 3, "thứ 5": 3,
+            "thứ sáu": 4, "thứ 6": 4, "thứ bảy": 5, "thứ 7": 5, "chủ nhật": 6, "cn": 6}
+_DATE_WORD_RE = re.compile(
+    r"(?<![\w/.,])(\d{1,2})\s*[/\-]\s*(\d{1,2})(?:\s*[/\-]\s*(\d{2,4}))?(?![\w/.,])|"
+    r"(?<!\w)(hôm nay|tối nay|đêm nay|chiều nay|sáng nay|trưa nay|ngày mai|sáng mai|trưa mai|chiều mai|tối mai|đêm mai|"
+    r"mai|ngày mốt|ngày kia|mốt|thứ hai|thứ ba|thứ tư|thứ năm|thứ sáu|thứ bảy|thứ [2-7]|chủ nhật|cn)(?!\w)")
+_NOT_DAY_RE = re.compile(r"(công viên|cv|đường|đ\.|ngã \d|vòng xoay|bến xe|chợ|số)\s*\d{1,2}/\d{1,2}|"
+                         r"mai chí thọ|mai linh|(chị|anh|em|cô|bạn|tên|bà|ông|tuyết|xuân|thanh|ngọc|hoa) mai(?!\w)")
+
+
+def said_date(texts: list[str], now: dt.datetime | None = None) -> str:
+    """Ngày đi khách nói gần nhất, dạng dd/mm/yyyy ('' nếu chưa nói hoặc không chắc)."""
+    now = now or dt.datetime.now(VN_TZ)
+    today = now.date()
+    for t in reversed(texts):
+        low = _NOT_DAY_RE.sub(" ", (t or "").lower())
+        if re.search(r"tuần (sau|tới|kia)", low):
+            return ""  # "thứ 2 tuần sau": không chắc ngày nào
+        found = list(_DATE_WORD_RE.finditer(low))
+        if not found:
+            continue
+        m = found[-1]
+        if m.group(1):
+            d, mo, y = int(m.group(1)), int(m.group(2)), m.group(3)
+            if not (1 <= d <= 31 and 1 <= mo <= 12):
+                continue
+            year = (2000 + int(y) if y and len(y) == 2 else int(y)) if y else today.year
+            try:
+                day = dt.date(year, mo, d)
+            except ValueError:
+                continue
+            if not y and day < today - dt.timedelta(days=30):
+                day = day.replace(year=year + 1)
+            return day.strftime("%d/%m/%Y")
+        w = m.group(4)
+        if now.hour < 4 and w in ("mai", "ngày mai", "sáng mai", "trưa mai", "chiều mai", "tối mai", "đêm mai"):
+            return ""  # nhắn lúc nửa đêm: "mai" có thể là hôm nay => không chắc
+        if w.endswith("nay"):
+            return today.strftime("%d/%m/%Y")
+        if "mai" in w:
+            return (today + dt.timedelta(days=1)).strftime("%d/%m/%Y")
+        if w in ("ngày mốt", "ngày kia", "mốt"):
+            return (today + dt.timedelta(days=2)).strftime("%d/%m/%Y")
+        wd = _WEEKDAY.get(w)
+        if wd is None:
+            return ""
+        ahead = (wd - today.weekday()) % 7
+        return "" if ahead == 0 else (today + dt.timedelta(days=ahead)).strftime("%d/%m/%Y")  # trùng thứ hôm nay: không chắc
+    return ""
 
 
 def said_hour(texts: list[str]) -> str:

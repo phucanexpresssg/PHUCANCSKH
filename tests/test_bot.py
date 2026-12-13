@@ -54,6 +54,14 @@ class FakeClient:
         self.beta = _Beta()
 
 
+
+def _day(n: int) -> str:
+    """Ngày hôm nay + n (giờ Việt Nam), dạng dd/mm/yyyy."""
+    import datetime as _dt
+    from zoneinfo import ZoneInfo
+    return (_dt.datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")) + _dt.timedelta(days=n)).strftime("%d/%m/%Y")
+
+
 def text(t):
     return Resp([Block("text", text=t)], "end_turn")
 
@@ -1215,7 +1223,7 @@ def test_check_seats_disabled_or_unknown_route(monkeypatch):
 def test_agent_runs_check_seats_tool(store, monkeypatch):
     from app import vexere
     monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: ("OK: còn 2 giường\n🟢A1", []))
-    client = FakeClient([tool("check_seats", {"route": "Sài Gòn - Nha Trang", "travel_date": "07/12/2026",
+    client = FakeClient([tool("check_seats", {"route": "Sài Gòn - Nha Trang", "travel_date": _day(0),
                                               "departure_time": "20:00"}), text("Dạ còn giường ạ.")])
     Agent(store, client).reply("zalo:V1", "zalo", "còn giường 20h tối nay không")
     assert "🟢A1" in json.dumps(client.calls[1], ensure_ascii=False)
@@ -1232,7 +1240,7 @@ def test_seat_image_is_sent_before_answer(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "PUBLIC_BASE_URL", "https://bot.example")
     monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: ("OK: còn 2/4 giường trống (A1, C2).\nSƠ ĐỒ CHỮ (x):\n...", seats))
     monkeypatch.setattr(main, "store", Store(str(tmp_path / "s.db")))
-    client = FakeClient([tool("check_seats", {"route": "Sài Gòn - Nha Trang", "travel_date": "08/12/2026",
+    client = FakeClient([tool("check_seats", {"route": "Sài Gòn - Nha Trang", "travel_date": _day(1),
                                               "departure_time": "20:00"}),
                          text("Dạ em gửi sơ đồ giường, ô đỏ là đã có người. Anh/chị chọn giường nào ạ?")])
     monkeypatch.setattr(main, "_agent", Agent(main.store, client))
@@ -1604,7 +1612,7 @@ def test_submit_redirected_to_hold_when_auto_booking_on(store, monkeypatch):
     from app import seatmap
     monkeypatch.setattr(seatmap, "DIR", Path(tempfile.mkdtemp()))
     agent = Agent(store, client)
-    out = agent.reply("zalo:N1", "zalo", "Thủ đức")
+    out = agent.reply("zalo:N1", "zalo", "Thủ đức, tên An 0901234567")
     assert "CALL_HOLD_FIRST" in json.dumps(client.calls[1], ensure_ascii=False)
     assert "Cây xăng PVOIL số 6" in out and not store.list_handoffs() and not store.is_paused("zalo:N1")
     assert len(agent.pop_after_images("zalo:N1")) == 1
@@ -1650,7 +1658,7 @@ def test_not_held_reason_goes_on_staff_card(store, monkeypatch):
                "adults": "1", "children": "", "pickup_point": "Cây xăng PVOIL số 6"}
     client = FakeClient([tool("hold_seats", dict(HOLD_ARGS, seats=["A2"]), "h"), tool("submit_booking_request", booking, "s"),
                          text("Dạ em đã báo điều hành giữ chỗ ạ.")])
-    Agent(store, client).reply("zalo:E1", "zalo", "ok")
+    Agent(store, client).reply("zalo:E1", "zalo", "ok An 0901234567")
     card = store.list_handoffs()[0]
     assert "Không mở được chuyến 20:00" in card["summary"] and card["details"]["vexere_hold"].startswith("⚠️")
 
@@ -2441,3 +2449,41 @@ def test_old_ticket_with_paid_label_not_taken_as_transfer(store, monkeypatch):
     assert main.handle_receipt("zalo:OT1", "ZALO_OA", url, sent.append) is False and not sent
     assert booking_flow.get(store, "zalo:OT1")  # đơn đang chờ CK vẫn còn
     assert "Nguyễn Văn Thông (1992)" in main.image_mark(url)
+
+
+def test_said_date_and_date_guard(store, monkeypatch):
+    import datetime as dt
+    from app import vexere
+    from app.agent import said_date, VN_TZ, DONG_NAI
+    now = dt.datetime(2026, 12, 13, 15, 0, tzinfo=VN_TZ)  # Chủ nhật
+    cases = {"mai đi sg": "14/12/2026", "tối nay còn chỗ k": "13/12/2026", "20/12": "20/12/2026",
+             "đi thứ 7": "19/12/2026", "mốt về": "15/12/2026", "5/1": "05/01/2027", "1.5 tiếng": "",
+             "đón công viên 30/4": "", "đường 2/9 vũng tàu": "", "thứ 2 tuần sau": "", "đón ở mai chí thọ": "",
+             "chị Mai đặt vé": "", "ngày 21/12 đón cv 30/4": "21/12/2026", "giá 330.000": ""}
+    for t, want in cases.items():
+        assert said_date([t], now) == want, t
+    assert said_date(["mai đi"], dt.datetime(2026, 12, 13, 1, 0, tzinfo=VN_TZ)) == ""  # nửa đêm: không chắc
+    assert all(DONG_NAI.search(t) for t in ("về biên hoà", "BIÊN HÒA", "long thanh"))
+    assert not DONG_NAI.search("thống nhất giá nhé")
+    # AI tra nhầm ngày (mốt thay vì mai) => bị chặn 1 lần, phải tra lại đúng ngày
+    if dt.datetime.now(VN_TZ).hour < 4:
+        return  # nửa đêm "mai" không chắc => không chặn
+    monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: ("OK", []))
+    a = Agent(store, FakeClient([text("Dạ ạ?")]))
+    a.reply("zalo:DT1", "ZALO_OA", "mai sg ra nt chuyến 22h30 2 người")
+    out = a._check_seats("zalo:DT1", {"route": "Sài Gòn - Nha Trang", "travel_date": _day(2), "departure_time": "22:30"})
+    assert out.startswith("DATE_MISMATCH") and _day(1) in out
+    assert not a._check_seats("zalo:DT1", {"route": "Sài Gòn - Nha Trang", "travel_date": _day(1),
+                                            "departure_time": "22:30"}).startswith("DATE_MISMATCH")
+
+
+def test_hold_refuses_phone_or_name_customer_never_sent(store, monkeypatch):
+    from app import vexere
+    monkeypatch.setattr(vexere, "auto_hold_enabled", lambda: True)
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a: (["A7"], []))
+    a = Agent(store, FakeClient([text("Dạ ạ?")]))
+    a.reply("zalo:IV1", "ZALO_OA", "sg ra nt 20h 08/12 1 người, tên nguyen van an 1990 sdt 0901 234 567")
+    base = dict(HOLD_ARGS, seats=["A7"], ticket_price="330.000đ", total_amount=330000)
+    assert "KHÁCH CHƯA NHẮN" in a._hold_seats("zalo:IV1", "ZALO_OA", dict(base, customer_phone="0909999999"))
+    assert "KHÁCH CHƯA NHẮN" in a._hold_seats("zalo:IV1", "ZALO_OA", dict(base, customer_name="Trần Thị Bích"))
+    assert "KHÁCH CHƯA NHẮN" not in a._hold_seats("zalo:IV1", "ZALO_OA", dict(base, customer_name="Nguyễn Văn An"))
