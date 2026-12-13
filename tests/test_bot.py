@@ -2411,3 +2411,17 @@ def test_second_ticket_reuses_customer_info(store):
     a._flush_hold("zalo:RE1")
     b = booking_flow.get(store, "zalo:RE1")
     assert b["amount"] == 660000 and "GỘP THANH TOÁN" in b["details"]["notes"] and "A1" in b["details"]["notes"]
+
+
+def test_dong_nai_only_2030_regular_from_nha_trang(store, monkeypatch):
+    from app import vexere
+    monkeypatch.setattr(vexere, "check_seats", lambda r, d, h: ("OK", []))
+    a = Agent(store, FakeClient([text("Dạ ạ?")]))
+    a.reply("zalo:DN1", "ZALO_OA", "mai từ nha trang về biên hòa có chuyến nào")
+    for route, hour in (("Nha Trang - Sài Gòn", "21:00"), ("Nha Trang - Sài Gòn (VIP)", "21:30")):
+        assert a._check_seats("zalo:DN1", {"route": route, "travel_date": "20/12/2026", "departure_time": hour}).startswith("DONG_NAI_2030")
+    assert a._dong_nai_block("zalo:DN1", "Nha Trang - Sài Gòn", "20:30") == ""
+    assert a._dong_nai_block("zalo:DN1", "Sài Gòn - Nha Trang", "22:30") == ""  # chiều đi Nha Trang không giới hạn
+    client = FakeClient([text("Dạ ạ?")])
+    Agent(store, client).reply("zalo:DN2", "ZALO_OA", "về trảng bom đặt vé")
+    assert "XE THƯỜNG 20:30" in client.calls[0][-1]["content"]

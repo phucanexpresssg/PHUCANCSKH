@@ -357,6 +357,7 @@ class Agent:
         self._payment_text: dict[str, str] = {}
         self._pay_after: set[str] = set()
         self._said_route: dict[str, str] = {}
+        self._dong_nai: dict[str, bool] = {}  # khách nói về/xuống Đồng Nai
         self._said_hour: dict[str, str] = {}  # giờ chuyến khách nói gần nhất, vd "21:00"  # chiều khách nói gần nhất, vd "Nha Trang - Vũng Tàu"
         self._seat_fail: set[str] = set()     # tra sơ đồ giường lỗi => cho phép gửi phiếu không có giường
         self._kb_asked: set[str] = set()      # lượt này đã tra tài liệu chưa
@@ -399,6 +400,7 @@ class Agent:
             # chiều khách nói gần nhất (để chặn tra/đặt nhầm tuyến)
             self._said_hour[conv_key] = said_hour(all_texts)
             self._said_route[conv_key] = next((d for d in (vexere.direction(t) for t in reversed(all_texts)) if d), "")
+            self._dong_nai[conv_key] = bool(DONG_NAI.search(" ".join(all_texts)))
             known = known_info(all_texts)
             known = f"[Khách ĐÃ cung cấp trong cuộc trò chuyện: {known} => KHÔNG hỏi lại]\n" if known else ""
             if not self._said_route[conv_key] and BOOK_WORDS.search(" ".join(all_texts).lower()):
@@ -411,6 +413,10 @@ class Agent:
                     known += ("[Hệ thống: khách CHƯA nói chiều đi. Hỏi khách đi từ đâu đến đâu (Sài Gòn/Vũng Tàu ⇄ Nha Trang) "
                               "trước, KHÔNG tự đoán chiều; khách hỏi giờ thì báo giờ của các chiều.]\n")
             known += self._last_passenger_note(conv_key)
+            if self._dong_nai[conv_key] and not self._said_route[conv_key].startswith("Sài Gòn") \
+                    and not self._said_route[conv_key].startswith("Vũng Tàu"):
+                known += ("[Hệ thống: khách nhắc ĐỒNG NAI. Khách từ Nha Trang (Ninh Hòa, Cam Ranh...) về Đồng Nai thì CHỈ "
+                          "đặt chuyến XE THƯỜNG 20:30 Nha Trang → Sài Gòn; KHÔNG mời chuyến khác, KHÔNG mời xe VIP.]\n")
             if self.store.get_kv(f"group_invited:{conv_key}"):
                 known += "[Đã mời khách vào nhóm Zalo ưu đãi rồi => KHÔNG gửi lại link nhóm]\n"
             messages.append({"role": "user",
@@ -752,11 +758,26 @@ class Agent:
             self._staff_nudged.add(conv_key)
         return msg
 
+    def _dong_nai_block(self, conv_key: str, route: str, hour: str) -> str:
+        """Khách từ Nha Trang về Đồng Nai: chỉ đi chuyến xe thường 20:30 Nha Trang → Sài Gòn."""
+        if not self._dong_nai.get(conv_key) or not route.strip().startswith("Nha Trang"):
+            return ""
+        try:
+            hour = vexere.normalize_hour(hour) if hour else ""
+        except vexere.VexereError:
+            pass
+        if route.strip() == "Nha Trang - Sài Gòn" and hour in ("", "20:30"):
+            return ""
+        return ("DONG_NAI_2030: khách về ĐỒNG NAI thì CHỈ đặt chuyến XE THƯỜNG 20:30 Nha Trang → Sài Gòn (route "
+                "\"Nha Trang - Sài Gòn\", departure_time \"20:30\"). Báo khách: \"Dạ về Đồng Nai anh/chị đi chuyến xe "
+                "giường 20h30 bên em nha ạ.\" rồi gọi lại với chuyến 20:30.")
+
     def _check_seats(self, conv_key: str, args: dict) -> str:
         if tet_status(args.get("route", ""), args.get("travel_date", "")):
             self._tet_stop.add(conv_key)
             return f"TET_STAFF: ngày đi là dịp Tết, nhân viên trả lời. Nói khách: \"{MSG_TET}\""
-        bad = (self._route_mismatch(conv_key, args.get("route", ""), "tra")
+        bad = (self._dong_nai_block(conv_key, args.get("route", ""), args.get("departure_time", ""))
+               or self._route_mismatch(conv_key, args.get("route", ""), "tra")
                or self._hour_mismatch(conv_key, args.get("route", ""), args.get("departure_time", ""), "tra"))
         if bad:
             return bad
@@ -787,7 +808,8 @@ class Agent:
         if tet_status(args.get("route", ""), args.get("travel_date", "")):
             self._tet_stop.add(conv_key)
             return f"TET_STAFF: ngày đi là dịp Tết, nhân viên trả lời. Nói khách: \"{MSG_TET}\""
-        bad = (self._route_mismatch(conv_key, args.get("route", ""), "đặt")
+        bad = (self._dong_nai_block(conv_key, args.get("route", ""), args.get("departure_time", ""))
+               or self._route_mismatch(conv_key, args.get("route", ""), "đặt")
                or self._hour_mismatch(conv_key, args.get("route", ""), args.get("departure_time", ""), "đặt"))
         if bad:
             return bad
@@ -1556,6 +1578,10 @@ HOLD_CLAIM = re.compile(
     r"(đã|em|vừa)\s+(giữ|đặt)\s+(vé|chỗ|giường|ghế|phòng)|giữ\s+(vé|chỗ|giường|ghế)\s+(luôn|rồi|ngay|cho)|"
     r"(vé|chỗ|giường|ghế)[^.?!\n]{0,25}(đã|được)\s+(được\s+)?(giữ|đặt)", re.IGNORECASE)
 _HOLD_IF = re.compile(r"(?<!\w)(để em|nếu|khi nào|muốn|cần|chưa|không|ko)(?!\w)", re.IGNORECASE)
+# khu vực Đồng Nai (khách từ Nha Trang về đây chỉ đi chuyến xe thường 20:30)
+DONG_NAI = re.compile(r"đồng nai|dong nai|biên h[òo]a|bien hoa|trảng bom|trang bom|dầu gi[âa]y|long khánh|long khanh|"
+                      r"xuân lộc|xuan loc|long thành|long thanh|hố nai|ho nai|amata|tam hiệp|tân vạn|cây xoài|trị an|"
+                      r"bàu cá|gia kiệm|nhơn trạch|thống nhất|định quán|công viên 30/4", re.IGNORECASE)
 BOOK_WORDS = re.compile(r"đặt|vé|chuyến|mấy giờ|xe 22|phòng|giường|ghế")
 SEAT_WISH = re.compile(r"liền nhau|gần nhau|cạnh nhau|kế nhau|sát nhau|tầng dưới|tầng trên|đầu xe|cuối xe|"
                        r"(sắp|xếp).{0,20}(giường|ghế|chỗ)", re.IGNORECASE)
