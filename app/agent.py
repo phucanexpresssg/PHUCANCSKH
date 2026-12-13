@@ -359,7 +359,8 @@ class Agent:
         self._said_route: dict[str, str] = {}
         self._dong_nai: dict[str, bool] = {}
         self._said_date: dict[str, str] = {}
-        self._said_text: dict[str, str] = {}  # toàn bộ tin khách nhắn (để kiểm tra SĐT/tên bot ghi lên vé)  # ngày đi khách nói gần nhất dd/mm/yyyy  # khách nói về/xuống Đồng Nai
+        self._said_text: dict[str, str] = {}
+        self._last_text: dict[str, str] = {}  # tin khách mới nhất  # toàn bộ tin khách nhắn (để kiểm tra SĐT/tên bot ghi lên vé)  # ngày đi khách nói gần nhất dd/mm/yyyy  # khách nói về/xuống Đồng Nai
         self._said_hour: dict[str, str] = {}  # giờ chuyến khách nói gần nhất, vd "21:00"  # chiều khách nói gần nhất, vd "Nha Trang - Vũng Tàu"
         self._seat_fail: set[str] = set()     # tra sơ đồ giường lỗi => cho phép gửi phiếu không có giường
         self._kb_asked: set[str] = set()      # lượt này đã tra tài liệu chưa
@@ -411,6 +412,7 @@ class Agent:
                 self.store.set_kv(f"said_date:{conv_key}", "")  # khách nói ngày mà không chắc => bỏ ngày cũ, không chặn
             self._said_date[conv_key] = now_date or self.store.get_kv(f"said_date:{conv_key}") or ""
             self._said_text[conv_key] = " ".join(all_texts)
+            self._last_text[conv_key] = all_texts[-1] if all_texts else ""
             self._said_route[conv_key] = next((d for d in (vexere.direction(t) for t in reversed(all_texts)) if d), "")
             self._dong_nai[conv_key] = bool(DONG_NAI.search(" ".join(all_texts)))
             known = known_info(all_texts)
@@ -963,6 +965,21 @@ class Agent:
                 return (f"WRONG_PRICE: ngày {args['travel_date']} là dịp TẾT: giá {unit:,}đ/{'phòng' if unit == 920000 else 'giường'}"
                         .replace(",", ".") + f" x {len(seats)} = {want:,}đ".replace(",", ".") +
                         f". Gọi lại hold_seats với ticket_price và total_amount={want} đúng giá Tết.")
+        elif not self._kids.get(conv_key):
+            # ngày thường: giá niêm yết (xe thường 330.000đ/giường, VIP 450.000đ/phòng 1 người, 700.000đ/phòng đôi)
+            vip = "(VIP)" in args["route"]
+            unit = NORMAL_PRICE["VIP_DOUBLE" if vip and double else "VIP" if vip else "thường"]
+            want = unit * len(seats)
+            total = args.get("total_amount")
+            try:
+                total = int(re.sub(r"\D", "", str(total))) if total not in (None, "") else 0
+            except ValueError:
+                total = 0
+            if total and total != want:
+                kind = "phòng đôi VIP" if vip and double else "phòng VIP 1 người" if vip else "giường xe thường"
+                return (f"WRONG_PRICE: giá {kind} ngày thường là {unit:,}đ x {len(seats)} = {want:,}đ".replace(",", ".")
+                        + f", em đang ghi {total:,}đ".replace(",", ".") + f". Gọi lại hold_seats với total_amount={want} "
+                        "và ticket_price đúng giá. KHÔNG tự giảm/tăng giá; khách xin giảm giá thì chuyển điều hành.")
         # giường đã giữ ở lượt trước (lúc 1 giường bị người khác đặt mất) => không giữ lại
         pkey = f"partial_hold:{conv_key}"
         try:
@@ -1244,9 +1261,20 @@ class Agent:
         details["estimated_price"] = (payment.format_vnd(amount) if amount else "") + (
             f" ({a['ticket_price']})" if a.get("ticket_price") else "")
         prev = booking_flow.get(self.store, conv_key)
-        if prev and not prev.get("pay_sent") and prev.get("details", {}).get("vexere") != hold["target"]:
+        pd = (prev or {}).get("details") or {}
+        if prev and pd.get("vexere") != hold["target"] and self._is_change(conv_key, pd, hold["target"]):
+            # khách ĐỔI chuyến (không phải mua thêm vé) => KHÔNG gộp tiền; báo nhân viên hủy giữ chỗ cũ trên Vexere
+            old = f"{pd.get('route', '')} {pd.get('departure_time', '')} {pd.get('travel_date', '')} giường {pd.get('rooms', '')}"
+            details["notes"] = "; ".join(x for x in (details.get("notes"), f"⚠️ KHÁCH ĐỔI từ vé cũ: {old} – HỦY giữ chỗ cũ") if x)
+            self._handoff(conv_key, hold["channel"], {
+                "reason_code": "CHANGE_TRIP", "priority": "HIGH",
+                "customer_phone": a["customer_phone"],
+                "summary": (f"Khách ĐỔI chuyến. Bot đã giữ chỗ MỚI: {hold['text']}. Nhân viên HỦY giữ chỗ CŨ trên Vexere: "
+                            f"{old}" + (" (vé cũ ĐÃ gửi thông tin chuyển khoản – kiểm tra khách đã CK chưa để trừ/hoàn)"
+                                        if prev.get("pay_sent") else " (vé cũ chưa thanh toán)") + "."),
+            })
+        elif prev and not prev.get("pay_sent") and pd.get("vexere") != hold["target"]:
             # vé trước của khách chưa gửi thanh toán => gộp chung 1 lần chuyển khoản, không làm mất vé trước
-            pd = prev.get("details") or {}
             details["earlier_tickets"] = [*(pd.get("earlier_tickets") or []),
                                           {k: pd.get(k, "") for k in ("route", "travel_date", "departure_time", "rooms",
                                                                      "vexere_hold", "estimated_price")}]
@@ -1262,6 +1290,16 @@ class Agent:
             "name": a["customer_name"], "birth_year": a.get("birth_year", ""), "phone": a["customer_phone"],
             "passengers": [f"{p['name']} ({p.get('birth_year', '')})" for p in a.get("passengers") or []],
             "pickup": a.get("pickup_point", ""), "route": details["route"], "ts": time.time()}, ensure_ascii=False))
+
+    def _is_change(self, conv_key: str, prev: dict, new: dict) -> bool:
+        """Vé mới là khách ĐỔI vé cũ (cùng chiều, khách nói đổi/dời...) hay MUA THÊM (vé về, thêm người...)."""
+        last = (self._last_text.get(conv_key) or "").lower()
+        if _ADD_RE.search(last):
+            return False
+        if _CHANGE_RE.search(last) or _FIX_RE.search(last):
+            return True
+        same_dir = (prev.get("vexere") or {}).get("route", "").replace(" (VIP)", "") == new["route"].replace(" (VIP)", "")
+        return same_dir  # cùng chiều mà không nói "thêm" => coi là đổi (an toàn hơn: không thu tiền 2 vé)
 
     def _last_passenger_note(self, conv_key: str) -> str:
         """Khách đã đặt vé trước đó (trong 60 ngày) => nhắc bot dùng lại tên, năm sinh, SĐT cho vé mới."""
@@ -1664,6 +1702,7 @@ TET_FROM_NT = (dt.date(2027, 2, 8), dt.date(2027, 2, 15))
 TET_DL_TO_NT = (dt.date(2026, 12, 30), dt.date(2027, 1, 1))
 TET_DL_FROM_NT = (dt.date(2027, 1, 3), dt.date(2027, 1, 5))
 TET_PRICE = {"thường": 650000, "VIP": 920000}
+NORMAL_PRICE = {"thường": 330000, "VIP": 450000, "VIP_DOUBLE": 700000}  # ngày thường (theo kien_thuc)
 TET_NOTES = ("⚠️ Lưu ý quan trọng:\n📌 Không hỗ trợ đổi, hủy vé\n📌 Không hỗ trợ mang thú cưng lên xe.\n"
              "📌 Miễn phí hành lý đi kèm bao gồm: 1 vali <10kg và 1 balo nhỏ.\n"
              "📑 Nếu anh/chị cần xuất vé điện tử vui lòng thông báo trước hoặc trong ngày khởi hành. Sau ngày khởi hành, "
@@ -1693,6 +1732,8 @@ _HEADER_RE = re.compile(r"^\[(Kênh|Khách ĐÃ|Hệ thống)[^\]]*\]\n?", re.MU
 
 _DAY_RE = re.compile(r"(?<!\w)(hôm nay|tối nay|ngày mai|tối mai|sáng mai|trưa mai|mai đi|đi mai|ngày mốt|ngày kia|mốt"
                      r"|thứ (?:hai|ba|tư|năm|sáu|bảy|2|3|4|5|6|7)|chủ nhật|\d{1,2}/\d{1,2}(?:/\d{2,4})?)(?!\w)")
+_CHANGE_RE = re.compile(r"đổi|dời|chuyển (qua|sang)|thay vì|không đi .{0,20}nữa|hủy|huỷ|lùi|lên ngày|qua ngày", re.IGNORECASE)
+_ADD_RE = re.compile(r"thêm|vé về|chiều về|khứ hồi|2 chiều|hai chiều|cả đi cả về|đi và về|cho người|đặt tiếp", re.IGNORECASE)
 _FIX_RE = re.compile(r"nhầm|lộn|không phải|ko phải|k phải|chứ không|chứ k\b|đổi lại|sửa lại|sửa thành|đổi thành|"
                      r"lấy lại|ghi lại|viết lại|thay bằng|à không|ủa không|xin lỗi", re.IGNORECASE)
 _KID_RE = re.compile(r"(?<!\w)(bé|em bé|con nhỏ|trẻ em|trẻ nhỏ|em nhỏ|\d+\s*tuổi|\d+\s*th\b)", re.IGNORECASE)

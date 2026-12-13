@@ -1656,7 +1656,7 @@ def test_not_held_reason_goes_on_staff_card(store, monkeypatch):
     booking = {"customer_name": "An", "birth_year": "2005", "customer_phone": "0901234567", "route": "Sài Gòn → Nha Trang",
                "travel_date": "08/12/2026", "departure_time": "20h00", "vehicle_type": "Xe 32 giường", "rooms": "A2",
                "adults": "1", "children": "", "pickup_point": "Cây xăng PVOIL số 6"}
-    client = FakeClient([tool("hold_seats", dict(HOLD_ARGS, seats=["A2"]), "h"), tool("submit_booking_request", booking, "s"),
+    client = FakeClient([tool("hold_seats", dict(HOLD_ARGS, seats=["A2"], total_amount=330000), "h"), tool("submit_booking_request", booking, "s"),
                          text("Dạ em đã báo điều hành giữ chỗ ạ.")])
     Agent(store, client).reply("zalo:E1", "zalo", "ok An 0901234567")
     card = store.list_handoffs()[0]
@@ -1876,7 +1876,7 @@ def test_more_seats_than_people_asks_customer(store, monkeypatch):
     monkeypatch.setattr(agent_mod, "notify_staff", lambda t: None)
     agent = Agent(store, FakeClient([]))
     agent._people["zalo:S4"] = 2  # khách nói "đặt 2 vé"
-    four = dict(HOLD_ARGS, seats=["A1", "A2", "B1", "B2"])
+    four = dict(HOLD_ARGS, seats=["A1", "A2", "B1", "B2"], total_amount=1320000)
     out = agent._hold_seats("zalo:S4", "zalo", four)
     assert out.startswith("NEED_INFO") and "đi 2 người mà chọn 4 giường" in out and not calls
     # khách chọn lại đúng 2 giường => đặt bình thường
@@ -2614,3 +2614,44 @@ def test_second_browser_not_logged_in_hands_work_back(tmp_path, monkeypatch):
     for _ in w.threads:
         w.q.put(None)
     assert all(o[1] == ["vexere1"] for o in outs) and w.disabled == {1}
+
+
+def test_normal_day_price_checked(store, monkeypatch):
+    from app import vexere
+    monkeypatch.setattr(vexere, "auto_hold_enabled", lambda: True)
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a, **k: (list(a[3]), []))
+    a = Agent(store, FakeClient([]))
+    vip = dict(HOLD_ARGS, route="Sài Gòn - Nha Trang (VIP)", departure_time="22:15", seats=["VIP3"],
+               ticket_price="330.000đ", total_amount=330000)
+    out = a._hold_seats("zalo:PR1", "zalo", vip)
+    assert out.startswith("WRONG_PRICE") and "450.000đ" in out
+    assert not a._hold_seats("zalo:PR1", "zalo", dict(vip, total_amount=450000)).startswith("WRONG_PRICE")
+    dbl = dict(vip, seats=["VIP5"], double_room=True, total_amount=900000)
+    assert "700.000đ" in a._hold_seats("zalo:PR2", "zalo", dbl)
+
+
+def test_changed_trip_not_charged_twice(store):
+    from app import booking_flow
+    a = Agent(store, FakeClient([]))
+    args = {"customer_name": "An", "birth_year": "1990", "customer_phone": "0901234567", "route": "Sài Gòn - Nha Trang",
+            "travel_date": "20/12/2026", "departure_time": "22:30", "pickup_point": "Ngã 4 Thủ Đức", "total_amount": 330000}
+
+    def hold(conv, date, seat, last):
+        a._last_text[conv] = last
+        a._holds[conv] = {"text": f"ĐÃ GIỮ {seat}", "args": dict(args, travel_date=date), "channel": "ZALO_OA",
+                          "target": {"route": "Sài Gòn - Nha Trang", "date": date, "hour": "22:30", "seats": [seat]}}
+        a._flush_hold(conv)
+    hold("zalo:CH1", "20/12/2026", "A1", "đặt A1")
+    hold("zalo:CH1", "21/12/2026", "A3", "à đổi qua ngày 21 nha")
+    b = booking_flow.get(store, "zalo:CH1")
+    assert b["amount"] == 330000 and "HỦY giữ chỗ cũ" in b["details"]["notes"]
+    card = store.list_handoffs()[0]
+    assert card["reason_code"] == "CHANGE_TRIP" and "A1" in card["summary"] and not store.is_paused("zalo:CH1")
+    # mua thêm vé về => gộp tiền
+    hold("zalo:CH2", "20/12/2026", "A1", "đặt A1")
+    a._holds["zalo:CH2"] = {"text": "ĐÃ GIỮ B2", "args": dict(args, route="Nha Trang - Sài Gòn", travel_date="25/12/2026"),
+                            "channel": "ZALO_OA", "target": {"route": "Nha Trang - Sài Gòn", "date": "25/12/2026",
+                                                             "hour": "20:30", "seats": ["B2"]}}
+    a._last_text["zalo:CH2"] = "đặt thêm vé về 25/12"
+    a._flush_hold("zalo:CH2")
+    assert booking_flow.get(store, "zalo:CH2")["amount"] == 660000
