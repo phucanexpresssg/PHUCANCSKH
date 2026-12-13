@@ -2720,3 +2720,34 @@ def test_prompt_reduces_handoff():
     from app.prompt import SYSTEM_PROMPT as P
     assert "HẠN CHẾ TỐI ĐA chuyển nhân viên" in P and "TỰ gọi lookup_my_tickets" in P
     assert "em TỰ làm: gọi check_seats chuyến mới" in P
+
+
+def test_bot_learns_from_staff_after_approval(tmp_path):
+    from app import lessons
+    store = Store(str(tmp_path / "l.db"))
+    conv = "zalo:L1"
+    # nhân viên nhắn mà không có tin khách trước đó => không học
+    assert lessons.record_staff(store, conv, "Dạ xe bên em có chỗ để xe máy ạ") is None
+    lessons.record_customer(store, conv, "cho em gửi xe máy theo xe khách được không, sdt 0901234567")
+    assert lessons.record_staff(store, conv, "ok ạ") is None  # quá ngắn
+    lid = lessons.record_staff(store, conv, "Dạ được ạ, phí gửi xe máy 300.000đ, anh mang xe ra văn phòng trước 19h nha")
+    lessons.record_staff(store, conv, "Anh nhớ đem theo giấy tờ xe giúp em ạ")  # gộp vào cùng bài
+    items = lessons.list_lessons(store, "pending")
+    assert len(items) == 1 and items[0]["id"] == lid
+    assert "0901234567" not in items[0]["question"] and "[số]" in items[0]["question"]
+    assert "300.000" in items[0]["answer"] and "giấy tờ xe" in items[0]["answer"]
+    # chưa duyệt => bot không dùng
+    assert lessons.note(store, "gửi xe máy được không ạ") == ""
+    lessons.update(store, lid, question="Cho gửi xe máy theo xe khách không?", status="approved")
+    n = lessons.note(store, "bên mình có nhận gửi xe máy không ạ")
+    assert "300.000" in n and "THEO tài liệu/công cụ" in n
+    assert lessons.note(store, "mấy giờ xe chạy") == ""  # câu không liên quan
+    lessons.update(store, lid, status="rejected")
+    assert lessons.note(store, "bên mình có nhận gửi xe máy không ạ") == ""
+
+
+def test_staff_echo_on_facebook_carries_text():
+    payload = {"object": "page", "entry": [{"id": "P1", "messaging": [
+        {"sender": {"id": "P1"}, "recipient": {"id": "U9"}, "message": {"is_echo": True, "text": "Dạ chào anh ạ", "mid": "m1"}}]}]}
+    ev = facebook.parse_events(payload)[0]
+    assert ev["type"] == "staff_reply" and ev["text"] == "Dạ chào anh ạ"

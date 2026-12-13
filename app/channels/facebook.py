@@ -55,7 +55,8 @@ def parse_events(payload: dict) -> list[dict]:
             if msg.get("is_echo"):
                 # Tin do Page gửi đi. Không phải bot gửi => nhân viên đang trả lời tay.
                 if msg.get("metadata") != BOT_METADATA:
-                    events.append({"type": "staff_reply", "user_id": ev["recipient"]["id"], "page_id": page_id})
+                    events.append({"type": "staff_reply", "user_id": ev["recipient"]["id"], "page_id": page_id,
+                                   "text": msg.get("text") or ""})
                 continue
             if msg.get("text"):
                 events.append({

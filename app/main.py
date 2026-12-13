@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import booking_flow, config, confirm, customer_history, customer_images, followup, payment, receipt, seatmap, vexere
+from . import lessons
 from .agent import Agent, booking_summary, create_agent, payment_fallback
 from .notify import format_handoff, notify_staff
 from .channels import facebook, zalo
@@ -156,6 +157,7 @@ async def fb_webhook(request: Request, background: BackgroundTasks,
         if ev["type"] == "staff_reply":
             # Nhân viên đã trả lời tay trong hộp thư Page => bot nhường lại.
             store.pause(f"fb:{ev['user_id']}", config.STAFF_REPLY_PAUSE_HOURS)
+            _learn(f"fb:{ev['user_id']}", ev.get("text", ""))
         elif ev["type"] == "reaction":  # khách thả cảm xúc vào tin (thông tin vé) => coi như xác nhận
             if ev.get("page_id"):
                 store.set_kv(f"fbpage:{ev['user_id']}", ev["page_id"])
@@ -179,6 +181,8 @@ def handle_fb_event(ev: dict) -> None:
                     conv, "FB_INBOX", ev.get("image_url", ""),
                     lambda t: facebook.send_message(ev["user_id"], t, page_id=page)):
                 return
+            if not ev.get("is_image"):
+                lessons.record_customer(store, conv, ev["text"])
             text = collect_burst(conv, image_mark(ev.get("image_url", "")) if ev.get("is_image") else ev["text"])
             if text is None:
                 return  # đã gộp vào tin sau
@@ -541,6 +545,7 @@ async def zalo_webhook(request: Request, background: BackgroundTasks,
                 continue  # tin do bot gửi
             # Nhân viên đã nhắn tay cho khách trong Zalo OA => bot nhường lại khách này.
             store.pause(f"zalo:{ev['user_id']}", config.STAFF_REPLY_PAUSE_HOURS)
+            _learn(f"zalo:{ev['user_id']}", ev["text"])
             log.info("Zalo: nhân viên đã nhắn khách zalo:%s => bot tạm dừng với khách này %s giờ",
                      ev["user_id"], config.STAFF_REPLY_PAUSE_HOURS)
             continue
@@ -563,6 +568,8 @@ def handle_zalo_event(ev: dict) -> None:
         if ev.get("is_image") and handle_receipt(conv, "ZALO_OA", ev.get("image_url", ""),
                                                  lambda t: zalo_client.send_text(ev["user_id"], t)):
             return
+        if not ev.get("is_image"):
+            lessons.record_customer(store, conv, ev["text"])
         text = collect_burst(conv, image_mark(ev.get("image_url", "")) if ev.get("is_image") else ev["text"])
         if text is None:
             return  # đã gộp vào tin sau
@@ -586,6 +593,15 @@ def handle_zalo_event(ev: dict) -> None:
                 notify_image(conv, ev.get("image_url", ""))
     except Exception:
         log.exception("Lỗi xử lý sự kiện Zalo %s", ev.get("event_id"))
+
+
+def _learn(conv: str, text: str) -> None:
+    """Nhân viên nhắn tay cho khách => ghi thành bài học chờ quản lý duyệt."""
+    try:
+        if lessons.record_staff(store, conv, text):
+            log.info("Bot học: đã ghi câu nhân viên trả lời %s (chờ duyệt ở /admin)", conv)
+    except Exception:
+        log.exception("Không ghi được bài học từ nhân viên")
 
 
 # ======================= QUẢN TRỊ =======================
@@ -652,6 +668,47 @@ def admin_handoff_delete(handoff_id: int, x_admin_token: str | None = Header(def
     _check_admin(x_admin_token)
     if not store.delete_handoff(handoff_id):
         raise HTTPException(404, "không tìm thấy yêu cầu")
+    return {"ok": True}
+
+
+class LessonIn(BaseModel):
+    question: str | None = None
+    answer: str | None = None
+    status: str | None = None
+
+
+@app.get("/admin/lessons")
+def admin_lessons(status: str = "pending", x_admin_token: str | None = Header(default=None)):
+    """Bài học từ nhân viên: pending (chờ duyệt) | approved (bot đang dùng) | rejected."""
+    _check_admin(x_admin_token)
+    return {"items": lessons.list_lessons(store, status), "pending": lessons.count_pending(store)}
+
+
+@app.post("/admin/lessons")
+def admin_lesson_add(req: LessonIn, x_admin_token: str | None = Header(default=None)):
+    _check_admin(x_admin_token)
+    if not (req.question or "").strip() or not (req.answer or "").strip():
+        raise HTTPException(400, "cần nhập câu khách hỏi và câu trả lời")
+    return {"ok": True, "id": lessons.add(store, req.question, req.answer)}
+
+
+@app.post("/admin/lessons/{lesson_id}")
+def admin_lesson_update(lesson_id: int, req: LessonIn, x_admin_token: str | None = Header(default=None)):
+    _check_admin(x_admin_token)
+    try:
+        ok = lessons.update(store, lesson_id, req.question, req.answer, req.status)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not ok:
+        raise HTTPException(404, "không tìm thấy bài học")
+    return {"ok": True}
+
+
+@app.delete("/admin/lessons/{lesson_id}")
+def admin_lesson_delete(lesson_id: int, x_admin_token: str | None = Header(default=None)):
+    _check_admin(x_admin_token)
+    if not lessons.delete(store, lesson_id):
+        raise HTTPException(404, "không tìm thấy bài học")
     return {"ok": True}
 
 

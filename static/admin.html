@@ -163,6 +163,11 @@
   .msg { font-size: 13px; min-height: 0; padding: 0 16px; }
   .msg:not(:empty) { padding-top: 8px; }
   .msg.ok { color: var(--ok); } .msg.err { color: var(--danger); }
+  .lesson { padding: 14px 16px; display: grid; gap: 8px; }
+  .lesson label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .lesson textarea { width: 100%; box-sizing: border-box; min-height: 64px; font: inherit; padding: 8px 10px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--bg, transparent); color: var(--text); resize: vertical; }
+  .lesson .row-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
   .empty b { display: block; font-size: 16px; color: var(--text); margin-bottom: 4px; }
 
@@ -244,6 +249,7 @@
       <button class="active" data-page="requests"><i data-ic="inbox"></i>Yêu cầu <span class="badge" id="nav-count"></span></button>
       <button data-page="invoice"><i data-ic="receipt"></i>Gửi hóa đơn</button>
       <button data-page="manual"><i data-ic="send"></i>Gửi tay cho khách</button>
+      <button data-page="learn"><i data-ic="bot"></i>Bot học nhân viên <span class="badge" id="learn-count"></span></button>
       <div class="sep"></div>
       <div class="hint">Trang tự cập nhật mỗi 30 giây.</div>
     </nav>
@@ -278,6 +284,23 @@
             <button class="btn-primary" id="hd-sendtext">Gửi</button>
           </div>
         </div>
+      </section>
+
+      <!-- BOT HỌC NHÂN VIÊN -->
+      <section data-view="learn" hidden>
+        <div class="page-head">
+          <div><h1>Bot học nhân viên</h1><p>Mỗi lần nhân viên nhắn tay cho khách trên Zalo OA / Page, hệ thống ghi lại “khách hỏi – nhân viên trả lời”.
+            Sửa cho gọn, <b>xóa tên/thông tin riêng của khách</b>, rồi bấm “Duyệt cho bot học”. Bot chỉ dùng bài đã duyệt, làm mẫu khi khách hỏi câu tương tự.</p></div>
+        </div>
+        <div class="toolbar">
+          <div class="seg">
+            <button class="active" data-ls="pending">Chờ duyệt</button>
+            <button data-ls="approved">Bot đang dùng</button>
+            <button data-ls="rejected">Đã bỏ qua</button>
+          </div>
+          <button class="btn-ghost btn-sm" id="ls-new">+ Tự viết bài học</button>
+        </div>
+        <div class="list" id="ls-list"></div>
       </section>
 
       <!-- GỬI TAY -->
@@ -1047,6 +1070,66 @@ Quy tắc bắt buộc:
       }
     } catch (e) {}
   }, 10000);
+
+  // ---------- Bot học nhân viên ----------
+  let lsStatus = "pending";
+  function lessonCard(l) {
+    const card = document.createElement("article");
+    card.className = "req lesson";
+    const mk = (label, val) => {
+      const lb = document.createElement("label"); lb.textContent = label;
+      const ta = document.createElement("textarea"); ta.value = val || "";
+      ta.oninput = () => card.dataset.dirty = "1";
+      card.append(lb, ta); return ta;
+    };
+    const q = mk("Khách hỏi", l && l.question);
+    const a = mk("Nhân viên trả lời (bot sẽ học cách trả lời này)", l && l.answer);
+    const msg = document.createElement("div"); msg.className = "msg";
+    const btns = document.createElement("div"); btns.className = "row-btns";
+    const btn = (cls, text, fn) => { const b = document.createElement("button"); b.className = cls; b.textContent = text;
+      b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) { msg.textContent = e.message; msg.className = "msg err"; } b.disabled = false; };
+      btns.append(b); };
+    const save = status => api("POST", "/admin/lessons/" + l.id, { question: q.value, answer: a.value, status });
+    if (!l) {
+      btn("btn-primary", "Lưu & cho bot học", async () => { await api("POST", "/admin/lessons", { question: q.value, answer: a.value }); loadLessons(); });
+      btn("btn-ghost", "Hủy", async () => card.remove());
+    } else if (l.status === "pending") {
+      btn("btn-danger", "Bỏ qua", async () => { await save("rejected"); loadLessons(); });
+      btn("btn-ok", "✓ Duyệt cho bot học", async () => { await save("approved"); loadLessons(); });
+    } else if (l.status === "approved") {
+      btn("btn-danger", "Ngừng dùng", async () => { await save("rejected"); loadLessons(); });
+      btn("btn-primary", "Lưu sửa", async () => { await save("approved"); card.dataset.dirty = ""; msg.textContent = "Đã lưu."; msg.className = "msg ok"; });
+    } else {
+      btn("btn-danger", "Xóa hẳn", async () => { await api("DELETE", "/admin/lessons/" + l.id); loadLessons(); });
+      btn("btn-ok", "Duyệt lại", async () => { await save("approved"); loadLessons(); });
+    }
+    card.append(msg, btns);
+    return card;
+  }
+  async function loadLessons() {
+    try {
+      const d = await api("GET", "/admin/lessons?status=" + lsStatus);
+      const b = $("#learn-count"); b.textContent = d.pending || ""; b.dataset.n = d.pending;
+      const list = $("#ls-list");
+      if (list.querySelector("[data-dirty='1']")) return;
+      list.replaceChildren(...d.items.map(lessonCard));
+      if (!d.items.length) {
+        const e = document.createElement("div"); e.className = "empty";
+        e.innerHTML = lsStatus === "pending" ? "<b>Chưa có câu mới</b>Khi nhân viên nhắn tay cho khách, câu trả lời sẽ hiện ở đây để duyệt."
+          : lsStatus === "approved" ? "<b>Bot chưa học bài nào</b>Duyệt bài ở mục “Chờ duyệt” hoặc tự viết." : "<b>Trống</b>";
+        list.append(e);
+      }
+    } catch (e) {}
+  }
+  document.querySelectorAll("[data-ls]").forEach(b => b.onclick = () => {
+    lsStatus = b.dataset.ls;
+    document.querySelectorAll("[data-ls]").forEach(x => x.classList.toggle("active", x === b));
+    $("#ls-list").replaceChildren(); loadLessons();
+  });
+  $("#ls-new").onclick = () => $("#ls-list").prepend(lessonCard(null));
+  setInterval(() => { if (!$("#app").hidden && token) loadLessons(); }, 30000);
+  document.querySelector("nav.side button[data-page='learn']").addEventListener("click", loadLessons);
+  if (token) loadLessons();
 })();
 </script>
 </body>

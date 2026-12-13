@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import anthropic
 
-from . import booking_flow, config, customer_history, followup, kb, payment, receipt, seatmap, vexere
+from . import booking_flow, config, customer_history, followup, kb, lessons, payment, receipt, seatmap, vexere
 from .notify import format_handoff, notify_staff
 from .prompt import SYSTEM_PROMPT
 from .store import Store
@@ -433,6 +433,10 @@ class Agent:
                 known += ("[Hệ thống: khách nhắc ĐỒNG NAI. Khách từ Nha Trang (Ninh Hòa, Cam Ranh...) về Đồng Nai thì CHỈ "
                           "đặt chuyến XE THƯỜNG 20:30 Nha Trang → Sài Gòn; KHÔNG mời chuyến khác, KHÔNG mời xe VIP.]\n")
             known += midnight_note(all_texts[-1])
+            try:
+                known += lessons.note(self.store, all_texts[-1])  # cách nhân viên đã trả lời câu tương tự (đã duyệt)
+            except Exception:
+                log.exception("Không đọc được bài học nhân viên")
             if self.store.get_kv(f"group_invited:{conv_key}"):
                 known += "[Đã mời khách vào nhóm Zalo ưu đãi rồi => KHÔNG gửi lại link nhóm]\n"
             messages.append({"role": "user",
