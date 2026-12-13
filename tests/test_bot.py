@@ -143,7 +143,7 @@ def test_refusal_hands_off_and_does_not_save_partial_turn(store):
     agent = Agent(store, client)
     assert agent.reply("fb:3", "FB_INBOX", "...") == MSG_SYSTEM_ERROR
     assert store.load_messages("fb:3") == []
-    assert store.is_paused("fb:3") and store.list_handoffs()[0]["reason_code"] == "API_ERROR"
+    assert not store.is_paused("fb:3") and store.list_handoffs()[0]["reason_code"] == "API_ERROR"
 
 
 def test_too_many_tool_rounds_hands_off(store):
@@ -408,7 +408,7 @@ def test_openai_agent_refusal_and_api_error(store):
     import openai
     from app.agent_openai import OpenAIAgent
     agent = OpenAIAgent(store, FakeOpenAI([oa_text(None, finish="content_filter")]))
-    assert agent.reply("fb:O2", "FB_INBOX", "x") == MSG_SYSTEM_ERROR and store.is_paused("fb:O2")
+    assert agent.reply("fb:O2", "FB_INBOX", "x") == MSG_SYSTEM_ERROR and not store.is_paused("fb:O2")
 
     class Boom:
         chat = NS(completions=NS(create=lambda **kw: (_ for _ in ()).throw(
@@ -2698,3 +2698,25 @@ def test_route_from_split_messages(store):
     for t in ("SG về", "Cam Ranh"):
         a.reply("zalo:SP1", "ZALO_OA", t)
     assert a._said_route["zalo:SP1"] == "Sài Gòn - Nha Trang"
+
+
+def test_vexere_retries_once_before_staff(monkeypatch):
+    from app import vexere
+    calls = []
+
+    def ask(route, date, hour):
+        calls.append(1)
+        if len(calls) == 1:
+            raise vexere.VexereError("PAGE_NOT_LOADED: chậm")
+        return "Còn giường: A1, A2", ["A1", "A2"]
+
+    monkeypatch.setattr(vexere._worker, "ask", ask)
+    monkeypatch.setattr(vexere, "enabled", lambda: True)
+    text, seats = vexere.check_seats("Sài Gòn - Nha Trang", _day(3), "20:00")
+    assert len(calls) == 2 and seats == ["A1", "A2"]
+
+
+def test_prompt_reduces_handoff():
+    from app.prompt import SYSTEM_PROMPT as P
+    assert "HẠN CHẾ TỐI ĐA chuyển nhân viên" in P and "TỰ gọi lookup_my_tickets" in P
+    assert "em TỰ làm: gọi check_seats chuyến mới" in P

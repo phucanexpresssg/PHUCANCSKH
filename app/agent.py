@@ -30,13 +30,12 @@ SHORTEN_PROMPT = (
 )
 # Các lý do chuyển giao mà bot vẫn tiếp tục trò chuyện với khách (không tạm dừng)
 GROUP_LINK = "https://zalo.me/g/ggwrcd055?joinSrc=9"  # nhóm Zalo ưu đãi vé, mời khách cuối cuộc trò chuyện
-NO_PAUSE_REASONS = {"INVOICE_REQUEST", "INVOICE_FOLLOWUP", "TET_CALLBACK", "PAY_AT_OFFICE"}
+NO_PAUSE_REASONS = {"INVOICE_REQUEST", "INVOICE_FOLLOWUP", "TET_CALLBACK", "PAY_AT_OFFICE", "BOOKING_REQUEST"}
 # Các model có hỗ trợ chuyển model dự phòng phía máy chủ khi bị từ chối
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-fable-5-2", "claude-fable-5-1"}
 
 MSG_SYSTEM_ERROR = (
-    "Dạ hệ thống bên em đang bận một chút. Em đã chuyển thông tin cho nhân viên điều hành, "
-    "anh/chị vui lòng chờ trong giây lát sẽ có người hỗ trợ ạ."
+    "Dạ hệ thống bên em đang bận một chút, anh/chị nhắn lại giúp em sau ít phút nha ạ."
 )
 
 TOOLS = [
@@ -477,7 +476,7 @@ class Agent:
                     "summary": f"Bot không trả lời được. Tin nhắn cuối của khách: {text[:300]}\n"
                                f"Nguyên nhân: {explain_error(e)}",
                 })
-                self.store.pause(conv_key)
+                # KHÔNG tạm dừng bot: tin sau của khách bot vẫn thử trả lời (lỗi AI thường chỉ thoáng qua)
                 return MSG_SYSTEM_ERROR
             if answer and GROUP_LINK in answer:
                 if self.store.get_kv(f"group_invited:{conv_key}"):  # đã mời rồi: bỏ đoạn mời lặp lại

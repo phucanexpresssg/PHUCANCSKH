@@ -493,7 +493,8 @@ class _Worker:
         if hit and time.time() - hit[0] < CACHE_SECONDS:
             return hit[1]
         out = self._call("read", (route, date, hour), timeout)
-        self.cache[key] = (time.time(), out)
+        if out and out[1]:  # chỉ nhớ lần đọc được sơ đồ (lỗi thì lần sau tra lại)
+            self.cache[key] = (time.time(), out)
         return out
 
     def diag(self, route: str, date: str, hour: str, timeout: float = 180) -> dict:
@@ -1365,7 +1366,14 @@ def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, ph
                 "birth_year": (first.get("birth_year") or "").strip(), "pickup": (pickup or "").strip()[:120],
                 "note": (f"Phòng đôi, người 2: {extra}" if extra else "")[:250]}
         try:
-            _worker.hold(route, date, hour, seat, info)
+            try:
+                _worker.hold(route, date, hour, seat, info)
+            except VexereError as e:
+                # lỗi xảy ra TRƯỚC khi bấm giữ (chưa mở được đúng chuyến / trang chưa tải / trình duyệt lỗi) => thử lại 1 lần
+                if not str(e).startswith(_RETRY_ERRORS):
+                    raise
+                log.warning("Giữ giường %s lỗi (%s), thử lại 1 lần", seat, str(e)[:80])
+                _worker.hold(route, date, hour, seat, info)
             held.append(seat)
             log.info("Đã giữ giường %s %s %s %s cho %s", seat, route, date, hour, phone[:4] + "xxx")
         except VexereError as e:
@@ -1382,6 +1390,7 @@ def hold_seats(route: str, date: str, hour: str, seats: list[str], name: str, ph
     return held, errors
 
 
+_RETRY_ERRORS = ("WRONG_TRIP", "PAGE_NOT_LOADED", "Vexere phản hồi quá lâu", "Lỗi Vexere")
 SEAT_RE = re.compile(r"\b(VIP\s?\d{1,2}|[A-D]\d{1,2})\b", re.IGNORECASE)
 
 
@@ -1638,7 +1647,15 @@ def check_seats(route: str, date: str, hour: str) -> tuple[str, list]:
     if route not in ROUTES:
         return f"NOT_FOUND: chưa khai mã tuyến '{route}' trên Vexere. Các tuyến tra được: {', '.join(ROUTES)}.", []
     try:
-        text, seats = _worker.ask(route, normalize_date(date), normalize_hour(hour))
+        try:
+            text, seats = _worker.ask(route, normalize_date(date), normalize_hour(hour))
+        except VexereError as e:
+            if not str(e).startswith(_RETRY_ERRORS):
+                raise
+            log.warning("Tra giường lỗi (%s), thử lại 1 lần", str(e)[:80])
+            text, seats = _worker.ask(route, normalize_date(date), normalize_hour(hour))
+        if not seats and text.startswith(_RETRY_ERRORS):
+            text, seats = _worker.ask(route, normalize_date(date), normalize_hour(hour))
         other = route.replace(" (VIP)", "") if "(VIP)" in route else f"{route} (VIP)"
         if not seats and text.startswith("NOT_FOUND") and other in ROUTES:
             # không có chuyến ở loại xe này => thử loại xe còn lại cùng chiều (giờ đó có thể là chuyến VIP/thường)
@@ -1652,7 +1669,7 @@ def check_seats(route: str, date: str, hour: str) -> tuple[str, list]:
         log.warning("Không tra được Vexere: %s", e)
         if str(e).startswith("NEED_LOGIN"):
             _alert_login()
-        return f"KB_ERROR: {e} Nói khách điều hành sẽ kiểm tra chỗ.", []
+        return f"KB_ERROR: {e} (đã thử lại vẫn lỗi). Nếu chưa gọi lại lần nào thì gọi lại check_seats 1 lần nữa; vẫn lỗi thì báo khách em đang kiểm tra chỗ và hỏi khách muốn giường tầng trên hay dưới, đầu hay cuối xe để giữ giúp.", []
 
 
 _trip_cache: dict[str, tuple[float, list]] = {}
