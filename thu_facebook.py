@@ -30,20 +30,30 @@ def main() -> None:
         return
     for page_id, token in config.FB_PAGES.items():
         print(f"\n--- Page {page_id} ---")
-        me = graph("me", token, fields="id,name")
-        if "error" in me:
+        me = graph("me", token, fields="id")
+        err = me.get("error") or {}
+        if err.get("code") == 190 or err.get("type") == "OAuthException" and "expired" in err.get("message", "").lower():
             problems += 1
-            print(f"{BAD} Mã truy cập Page KHÔNG dùng được: {me['error'].get('message', '')[:200]}")
-            print("   => Lấy lại mã truy cập Page (mã hết hạn / đổi mật khẩu / gỡ quyền app), sửa .env rồi bật lại bot.")
+            print(f"{BAD} Mã truy cập Page HẾT HẠN / bị thu hồi (mã lỗi {err.get('code')}): {err.get('message', '')[:160]}")
+            print("   => Lấy lại mã truy cập Page, sửa .env rồi bật lại bot.")
             continue
-        print(f"{OK} Mã truy cập dùng được, Page: {me.get('name')}")
-        if str(me.get("id")) != str(page_id):
+        if err:
+            # mã vẫn hợp lệ nhưng thiếu quyền đọc Page (pages_read_engagement) - bot nhắn tin KHÔNG cần quyền này
+            print(f"{WARN} Mã truy cập còn hiệu lực nhưng thiếu quyền đọc Page (mã lỗi {err.get('code')}). Bot nhắn tin "
+                  "không cần quyền này, kiểm tra tiếp...")
+        else:
+            print(f"{OK} Mã truy cập dùng được.")
+        if me.get("id") and str(me.get("id")) != str(page_id):
             problems += 1
             print(f"{WARN} Mã này là của {me.get('id')}, không phải Page {page_id} (cần mã truy cập PAGE, không phải mã cá nhân).")
         subs = graph(f"{page_id}/subscribed_apps", token)
         if "error" in subs:
             problems += 1
-            print(f"{BAD} Không xem được app đã nối Page: {subs['error'].get('message', '')[:200]}")
+            e = subs["error"]
+            print(f"{BAD} Không xem được app đã nối Page (mã lỗi {e.get('code')}): {e.get('message', '')[:200]}")
+            print("   => Mã truy cập Page thiếu quyền pages_manage_metadata / pages_messaging. Tạo lại mã truy cập Page "
+                  "(Graph API Explorer hoặc Messenger > Cài đặt > Tạo mã) và tick đủ: pages_messaging, "
+                  "pages_manage_metadata, pages_read_engagement, pages_show_list. Sửa .env rồi bật lại bot.")
             continue
         apps = subs.get("data") or []
         if not apps:
