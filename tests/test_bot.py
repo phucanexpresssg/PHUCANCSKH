@@ -2487,3 +2487,25 @@ def test_hold_refuses_phone_or_name_customer_never_sent(store, monkeypatch):
     assert "KHÁCH CHƯA NHẮN" in a._hold_seats("zalo:IV1", "ZALO_OA", dict(base, customer_phone="0909999999"))
     assert "KHÁCH CHƯA NHẮN" in a._hold_seats("zalo:IV1", "ZALO_OA", dict(base, customer_name="Trần Thị Bích"))
     assert "KHÁCH CHƯA NHẮN" not in a._hold_seats("zalo:IV1", "ZALO_OA", dict(base, customer_name="Nguyễn Văn An"))
+
+
+def test_remaining_wrong_booking_cases(store, monkeypatch):
+    from app import vexere
+    from app.agent import said_hour, tet_status
+    # Tết Dương lịch: ngày đi rơi vào dịp Tết (dù khách không nói chữ "Tết") => nhân viên trả lời
+    assert tet_status("Sài Gòn - Nha Trang", "31/12/2026") == "TET_DL"
+    assert tet_status("Nha Trang - Sài Gòn", "04/01/2027") == "TET_DL"
+    assert tet_status("Nha Trang - Sài Gòn", "31/12/2026") == ""  # chiều về chưa vào dịp
+    a = Agent(store, FakeClient([]))
+    assert a._check_seats("zalo:TD1", {"route": "Sài Gòn - Nha Trang", "travel_date": "31/12/2026",
+                                       "departure_time": "22:30"}).startswith("TET_STAFF")
+    # giờ chuyến sáng/trưa/chuyến thêm khách nói rõ => có chốt chặn giờ
+    assert said_hour(["chuyến 11h30 trưa"]) == "11:30" and said_hour(["đi 12h15 trưa"]) == "12:15"
+    assert said_hour(["xe tới lúc 5h sáng hả"]) == "" and said_hour(["đón lúc 5h chiều"]) == ""
+    # họ tên phải khớp đủ các chữ khách nhắn
+    monkeypatch.setattr(vexere, "auto_hold_enabled", lambda: True)
+    monkeypatch.setattr(vexere, "hold_seats", lambda *a: (["A7"], []))
+    b = Agent(store, FakeClient([text("Dạ ạ?")]))
+    b.reply("zalo:NM1", "ZALO_OA", "sg ra nt 20h 08/12 1 người, Nguyễn Văn An 1990 0901234567")
+    base = dict(HOLD_ARGS, seats=["A7"], ticket_price="330.000đ", total_amount=330000)
+    assert "KHÁCH CHƯA NHẮN" in b._hold_seats("zalo:NM1", "ZALO_OA", dict(base, customer_name="Trần Văn An"))

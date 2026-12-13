@@ -701,7 +701,7 @@ class Agent:
         names = [args.get("customer_name") or ""] + [p.get("name") or "" for p in args.get("passengers") or []]
         for n in names:
             words = [w for w in re.findall(r"\w+", vexere._unaccent(n)) if len(w) > 1]
-            if words and not any(re.search(r"(?<![a-z])" + re.escape(w) + r"(?![a-z])", flat) for w in words):
+            if words and not all(re.search(r"(?<![a-z])" + re.escape(w) + r"(?![a-z])", flat) for w in words):
                 return (f"NEED_INFO: họ tên \"{n}\" KHÁCH CHƯA NHẮN. KHÔNG tự đặt tên. Xin khách họ tên, năm sinh của "
                         "người đi rồi gọi lại hold_seats.")
         return ""
@@ -1116,7 +1116,7 @@ class Agent:
                                    "notes": f"Vé cũ: {where(old)}"})
             return f"STAFF: {why}. Đã gửi nhân viên. Trả lời khách: \"{reply}\""
 
-        if tet_status(old["route"], old["date"]) or tet_status(new["route"], new["date"]):
+        if {tet_status(old["route"], old["date"]), tet_status(new["route"], new["date"])} & {"TET", "NO_PRICE"}:
             return ("NO_CHANGE_TET: vé dịp Tết KHÔNG hỗ trợ đổi, hủy vé. KHÔNG dời, KHÔNG chuyển nhân viên. Trả lời khách: "
                     "\"Dạ vé dịp Tết bên em không hỗ trợ đổi, hủy vé ạ, anh/chị thông cảm giúp em.\"")
         if not phone:
@@ -1651,6 +1651,9 @@ ROUTE_COVERAGE = ("Tuyến Sài Gòn ⇄ Nha Trang gồm mọi điểm dọc Qu�
                   "Bà Rịa, Phú Mỹ (dọc đường 2/9 và Quốc lộ 51) rồi cũng chạy tới Nha Trang – Ninh Hòa – Ninh Diêm.")
 TET_TO_NT = (dt.date(2027, 1, 30), dt.date(2027, 2, 8))
 TET_FROM_NT = (dt.date(2027, 2, 8), dt.date(2027, 2, 15))
+# Tết Dương lịch (nhận cọc qua nhân viên): chiều đi Nha Trang 30/12–01/01, chiều về 03/01–05/01
+TET_DL_TO_NT = (dt.date(2026, 12, 30), dt.date(2027, 1, 1))
+TET_DL_FROM_NT = (dt.date(2027, 1, 3), dt.date(2027, 1, 5))
 TET_PRICE = {"thường": 650000, "VIP": 920000}
 TET_NOTES = ("⚠️ Lưu ý quan trọng:\n📌 Không hỗ trợ đổi, hủy vé\n📌 Không hỗ trợ mang thú cưng lên xe.\n"
              "📌 Miễn phí hành lý đi kèm bao gồm: 1 vali <10kg và 1 balo nhỏ.\n"
@@ -1659,14 +1662,18 @@ TET_NOTES = ("⚠️ Lưu ý quan trọng:\n📌 Không hỗ trợ đổi, hủy
 
 
 def tet_status(route: str, date: str) -> str:
-    """'' = ngày thường; 'TET' = ngày Tết có giá; 'NO_PRICE' = dịp Tết nhưng chiều này chưa có giá."""
+    """'' = ngày thường; 'TET' = ngày Tết có giá; 'NO_PRICE' = dịp Tết nhưng chiều này chưa có giá;
+    'TET_DL' = dịp Tết Dương lịch (nhân viên trả lời)."""
     try:
         d = dt.datetime.strptime(vexere.normalize_date(date), "%d/%m/%Y").date()
     except (vexere.VexereError, ValueError):
         return ""
+    to_nt = not route.strip().startswith("Nha Trang")
+    lo, hi = TET_DL_TO_NT if to_nt else TET_DL_FROM_NT
+    if lo <= d <= hi:
+        return "TET_DL"  # dịp Tết Dương lịch: nhân viên nhận cọc, bot không tự đặt
     if not (TET_TO_NT[0] <= d <= TET_FROM_NT[1]):
         return ""
-    to_nt = not route.strip().startswith("Nha Trang")
     lo, hi = TET_TO_NT if to_nt else TET_FROM_NT
     return "TET" if lo <= d <= hi else "NO_PRICE"
 
@@ -1818,6 +1825,12 @@ def said_hour(texts: list[str]) -> str:
         hh = f"{h}h{mnt or '00'}"
         if hh in valid:
             return f"{h:02d}:{mnt or '00'}"
+        last = list(_HOUR_FULL_RE.finditer(low))[-1]
+        before = low[max(0, last.start() - 14):last.start()]
+        if (part in ("sáng", "trưa") or (part == "chiều" and h >= 12) or 11 <= h <= 19) \
+                and re.search(r"(chuyến|đi|xe|đặt|giữ)\s*(lúc|khoảng)?\s*$", before) \
+                and not re.search(r"tới|đến nơi|đón|trả", low):
+            return f"{h:02d}:{mnt or '00'}"  # chuyến sáng/trưa/chuyến thêm (khách nói rõ "chuyến 11h30")
     return ""
 
 
