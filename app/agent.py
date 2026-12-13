@@ -420,9 +420,14 @@ class Agent:
             known = f"[Khách ĐÃ cung cấp trong cuộc trò chuyện: {known} => KHÔNG hỏi lại]\n" if known else ""
             if not self._said_route[conv_key] and BOOK_WORDS.search(" ".join(all_texts).lower()):
                 one = vexere._places(" ".join(all_texts))
-                if one:  # khách mới nói 1 đầu (vd "đi Ninh Hòa"): chưa biết đi từ đâu
+                if one and one[-1][1] != "Nha Trang":  # khách mới nói Sài Gòn / Vũng Tàu: tuyến chắc chắn là X ⇄ Nha Trang
+                    side = one[-1][1]
+                    known += (f"[Hệ thống: khách mới nói \"{one[-1][2]}\" ({side}). Từ {side} nhà xe CHỈ có tuyến "
+                              f"{side} ⇄ Nha Trang (KHÔNG có Sài Gòn ⇄ Vũng Tàu). Chỉ hỏi chiều: đi TỪ {side} ra Nha Trang "
+                              f"hay từ Nha Trang VỀ {side} (kèm ngày nếu chưa có); KHÔNG hỏi Nha Trang hay Vũng Tàu.]\n")
+                elif one:  # khách mới nói 1 đầu phía Nha Trang (vd "đi Ninh Hòa"): chưa biết đi từ đâu
                     known += (f"[Hệ thống: khách mới nói \"{one[-1][2]}\", CHƯA rõ đi TỪ đâu ĐẾN đâu. Hỏi khách đi từ đâu "
-                              "(vd Sài Gòn/Vũng Tàu ra, hay từ đó về Sài Gòn/Vũng Tàu) và ngày đi; KHÔNG tự đoán chiều, "
+                              "(Sài Gòn/Vũng Tàu ra, hay từ đó về Sài Gòn/Vũng Tàu) và ngày đi; KHÔNG tự đoán chiều, "
                               "KHÔNG liệt kê giờ của 1 chiều như thể đã biết.]\n")
                 else:
                     known += ("[Hệ thống: khách CHƯA nói chiều đi. Hỏi khách đi từ đâu đến đâu (Sài Gòn/Vũng Tàu ⇄ Nha Trang) "

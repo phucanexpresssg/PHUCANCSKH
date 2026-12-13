@@ -201,6 +201,7 @@ def _unaccent(text: str) -> str:
 
 
 _ORIGIN_W = {"từ", "ở", "tu"}                                                   # <nơi đi>
+_AFTER_ORIGIN_W = {"ve", "ra", "di", "len", "xuong", "vo", "vao"}            # <nơi đi> về/ra/đi...
 _DEST_W = {"về", "đi", "đến", "tới", "ra", "vô", "vào", "di", "den", "toi", "vao"}  # <nơi đến> ("ve" bỏ: lẫn với "vé")
 
 
@@ -228,6 +229,16 @@ def direction(text: str) -> str:
     north = [x for x in found if x[1] == "Nha Trang"]
     origin = next((x for x in found if x[3] in _ORIGIN_W), None)
     dest = next((x for x in found if x[3] in _DEST_W), None)
+    if not origin:  # "SG về", "Sài Gòn ra", "Vũng Tàu đi": địa danh đứng TRƯỚC từ chỉ hướng => nơi đi
+        t = _unaccent((text or "").lower())
+        for x in found:
+            if x[3] in _DEST_W:
+                continue
+            span = re.match(_unaccent(x[2]), t[x[0]:])
+            after = re.match(r"\s*([a-z]+)", t[x[0] + span.end():]) if span else None
+            if after and after.group(1) in _AFTER_ORIGIN_W:
+                origin = x
+                break
     if south and north:
         side = (origin if origin and origin[1] != "Nha Trang" else dest if dest and dest[1] != "Nha Trang"
                 else south[0])[1]

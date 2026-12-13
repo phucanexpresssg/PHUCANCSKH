@@ -2751,3 +2751,15 @@ def test_staff_echo_on_facebook_carries_text():
         {"sender": {"id": "P1"}, "recipient": {"id": "U9"}, "message": {"is_echo": True, "text": "Dạ chào anh ạ", "mid": "m1"}}]}]}
     ev = facebook.parse_events(payload)[0]
     assert ev["type"] == "staff_reply" and ev["text"] == "Dạ chào anh ạ"
+
+
+def test_sg_ve_means_saigon_to_nha_trang():
+    from app import vexere
+    assert vexere.direction("SG về") == "Sài Gòn - Nha Trang"
+    assert vexere.direction("Sài Gòn ra") == "Sài Gòn - Nha Trang"
+    assert vexere.direction("q7 về") == "Sài Gòn - Nha Trang"
+    assert vexere.direction("về SG") == "Nha Trang - Sài Gòn"
+    assert vexere.direction("vũng tàu đi") == "Vũng Tàu - Nha Trang"
+    assert vexere.direction("sg") == ""
+    from app.prompt import SYSTEM_PROMPT
+    assert "KHÔNG có tuyến Sài Gòn ⇄ Vũng Tàu" in SYSTEM_PROMPT
