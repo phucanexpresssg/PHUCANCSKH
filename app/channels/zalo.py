@@ -71,7 +71,11 @@ def parse_events(payload: dict) -> list[dict]:
             "is_image": True,
             "image_url": _first_attachment_url(msg),
         }]
-    if name in {"user_send_file", "user_send_sticker", "user_send_audio"} and sender:
+    if name in {"user_send_audio", "user_send_voice", "user_send_video"} and sender:
+        # tin thoại / video: bot không nghe được => main.py báo khách nhắn bằng chữ
+        return [{"type": "message", "event_id": f"zalo:{msg.get('msg_id')}", "user_id": sender,
+                 "text": "(Khách gửi tin thoại/video)", "media": "audio"}]
+    if name in {"user_send_file", "user_send_sticker"} and sender:
         return [{
             "type": "message",
             "event_id": f"zalo:{msg.get('msg_id')}",

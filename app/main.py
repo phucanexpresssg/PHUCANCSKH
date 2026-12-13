@@ -172,6 +172,9 @@ def handle_fb_event(ev: dict) -> None:
             conv = f"fb:{ev['user_id']}"
             if page:
                 store.set_kv(f"fbpage:{ev['user_id']}", page)  # nhớ khách nhắn vào Page nào
+            if ev.get("media") == "audio":
+                handle_voice(conv, lambda t: facebook.send_message(ev["user_id"], t, page_id=page))
+                return
             if ev.get("is_image") and handle_receipt(
                     conv, "FB_INBOX", ev.get("image_url", ""),
                     lambda t: facebook.send_message(ev["user_id"], t, page_id=page)):
@@ -265,6 +268,23 @@ def reply_fresh(conv: str, channel: str, text: str):
         log.info("Khách %s vừa nhắn thêm => bỏ câu trả lời cũ, trả lời gộp ở tin mới", conv)
         return SUPERSEDED
     return answer
+
+
+MSG_VOICE = "Dạ máy bên em không có âm thanh, anh/chị vui lòng nhắn tin bằng chữ giúp em nha ạ."
+
+
+def handle_voice(conv: str, send) -> None:
+    """Khách gửi tin thoại/video: bot không nghe được => nhắc khách nhắn chữ (tối đa 1 lần/10 phút, khách đang được
+    nhân viên xử lý thì để nhân viên nghe)."""
+    if store.is_paused(conv):
+        log.info("%s gửi tin thoại/video, khách đang được nhân viên xử lý => bot không nhắc", conv)
+        return
+    key = f"voice_ack:{conv}"
+    if time.time() - float(store.get_kv(key) or 0) < 600:
+        return
+    store.set_kv(key, str(time.time()))
+    send(MSG_VOICE)
+    log.info("%s gửi tin thoại/video => đã nhắc khách nhắn bằng chữ", conv)
 
 
 RECEIPT_ACK = "Dạ em đã nhận ảnh chuyển khoản của anh/chị. Bên em kiểm tra và xác nhận vé ngay ạ."
@@ -537,6 +557,9 @@ async def zalo_webhook(request: Request, background: BackgroundTasks,
 def handle_zalo_event(ev: dict) -> None:
     try:
         conv = f"zalo:{ev['user_id']}"
+        if ev.get("media") == "audio":
+            handle_voice(conv, lambda t: zalo_client.send_text(ev["user_id"], t))
+            return
         if ev.get("is_image") and handle_receipt(conv, "ZALO_OA", ev.get("image_url", ""),
                                                  lambda t: zalo_client.send_text(ev["user_id"], t)):
             return

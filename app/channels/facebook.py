@@ -68,6 +68,10 @@ def parse_events(payload: dict) -> list[dict]:
             elif msg.get("attachments"):
                 images = [a for a in msg["attachments"] if a.get("type") == "image"]
                 is_image = bool(images)
+                if not is_image and any(a.get("type") in ("audio", "video") for a in msg["attachments"]):
+                    events.append({"type": "message", "event_id": f"fb:{msg.get('mid')}", "user_id": ev["sender"]["id"],
+                                   "text": "(Khách gửi tin thoại/video)", "media": "audio", "page_id": page_id})
+                    continue
                 events.append({
                     "type": "message",
                     "event_id": f"fb:{msg.get('mid')}",

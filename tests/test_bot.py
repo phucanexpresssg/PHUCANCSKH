@@ -2541,3 +2541,22 @@ def test_after_midnight_sang_mai_is_asked_not_guessed():
     assert said_date(["sáng mai có chuyến không"], now) == ""  # không chắc => không chặn theo ngày đoán
     assert midnight_note("sáng mai có chuyến không", dt.datetime(2026, 12, 14, 9, 0, tzinfo=VN_TZ)) == ""
     assert midnight_note("đón ở mai chí thọ", now) == ""
+
+
+def test_voice_message_asks_customer_to_type(store, monkeypatch):
+    from app import main
+    from app.channels import zalo, facebook
+    monkeypatch.setattr(main, "store", store)
+    ev = zalo.parse_events({"event_name": "user_send_audio", "sender": {"id": "V1"}, "message": {"msg_id": "a1"}})[0]
+    assert ev["media"] == "audio"
+    sent = []
+    monkeypatch.setattr(main.zalo_client, "send_text", lambda u, t: sent.append(t))
+    main.handle_zalo_event(ev)
+    main.handle_zalo_event(dict(ev, event_id="zalo:a2"))  # gửi thêm tin thoại ngay sau => không nhắc lặp
+    assert sent == [main.MSG_VOICE]
+    store.pause("zalo:V2")  # khách đang được nhân viên xử lý => để nhân viên nghe
+    main.handle_zalo_event(dict(ev, user_id="V2"))
+    assert sent == [main.MSG_VOICE]
+    fb = facebook.parse_events({"object": "page", "entry": [{"id": "P", "messaging": [
+        {"sender": {"id": "F1"}, "message": {"mid": "m1", "attachments": [{"type": "audio", "payload": {"url": "u"}}]}}]}]})
+    assert fb[0]["media"] == "audio"
