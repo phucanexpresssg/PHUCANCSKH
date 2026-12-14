@@ -5,7 +5,8 @@ import httpx
 
 from app import config
 
-OK, BAD, WARN = "✅", "❌", "⚠️"
+OK, BAD, WARN = "[OK]", "[LOI]", "[CHU Y]"  # cửa sổ cmd không hiện được biểu tượng ✅/❌
+NEED_SCOPES = {"pages_messaging", "pages_manage_metadata", "pages_read_engagement", "pages_show_list"}
 NEED_FIELDS = {"messages", "message_echoes"}
 
 
@@ -28,8 +29,30 @@ def main() -> None:
         print(f"{BAD} Chưa có mã truy cập Page (FB_PAGE_ID + FB_PAGE_ACCESS_TOKEN, hoặc FB_PAGE_TOKENS) trong .env.")
         print("   => Bot chưa nối với Facebook. Làm theo HUONG_DAN.md mục Facebook.")
         return
+    env = config.ROOT / ".env"
+    lines = [l.split("=", 1)[0] for l in env.read_text(encoding="utf-8", errors="ignore").splitlines()
+             if l.strip().startswith(("FB_PAGE_TOKENS", "FB_PAGE_ID", "FB_PAGE_ACCESS_TOKEN"))] if env.exists() else []
+    print(f"File .env đang đọc: {env}")
+    print(f"Các dòng mã Page trong .env: {', '.join(lines) or 'không có'}")
+    if len(lines) != len(set(lines)):
+        problems += 1
+        print(f"{BAD} Có dòng bị LẶP (2 dòng cùng tên) - bot chỉ dùng 1 dòng, có thể là dòng cũ. Xóa dòng cũ đi.")
     for page_id, token in config.FB_PAGES.items():
         print(f"\n--- Page {page_id} ---")
+        dbg = graph("debug_token", token, input_token=token).get("data") or {}
+        if dbg:
+            scopes = set(dbg.get("scopes") or [])
+            print(f"   Mã này thuộc ỨNG DỤNG ID {dbg.get('app_id')} ({dbg.get('application', '')}), "
+                  f"loại {dbg.get('type')}, Page {dbg.get('profile_id', '?')}")
+            print(f"   Quyền đang có: {', '.join(sorted(scopes)) or 'không có'}")
+            miss = NEED_SCOPES - scopes
+            if miss:
+                problems += 1
+                print(f"{BAD} Mã THIẾU quyền: {', '.join(sorted(miss))}")
+                print("   => Nếu ID ứng dụng ở trên KHÁC ID ứng dụng mới (xem trên developers.facebook.com) thì .env vẫn "
+                      "là MÃ CŨ: bấm Tạo mã mới và thay vào .env.")
+                print("   => Nếu đúng ứng dụng mới: Cài đặt API Messenger > Thêm trang > Chỉnh sửa quyền trước đó > BẬT HẾT "
+                      "công tắc, rồi bấm Tạo mã MỚI và thay vào .env. Tài khoản tạo mã phải có TOÀN QUYỀN trên Page.")
         me = graph("me", token, fields="id")
         err = me.get("error") or {}
         if err.get("code") == 190 or err.get("type") == "OAuthException" and "expired" in err.get("message", "").lower():
