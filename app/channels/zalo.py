@@ -70,6 +70,7 @@ def parse_events(payload: dict) -> list[dict]:
             "text": "(Khách gửi một hình ảnh, không có chữ. Có thể là ảnh chụp chuyển khoản.)",
             "is_image": True,
             "image_url": _first_attachment_url(msg),
+            "image_urls": [u for u in ((a.get("payload") or {}).get("url") for a in msg.get("attachments") or []) if u],
         }]
     if name in {"user_send_audio", "user_send_voice", "user_send_video"} and sender:
         # tin thoại / video: bot không nghe được => main.py báo khách nhắn bằng chữ

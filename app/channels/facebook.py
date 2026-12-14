@@ -80,6 +80,7 @@ def parse_events(payload: dict) -> list[dict]:
                     "text": IMAGE_TEXT if is_image else "(Khách gửi tệp đính kèm, không có chữ)",
                     "is_image": is_image,
                     "image_url": ((images[0].get("payload") or {}).get("url", "")) if images else "",
+                    "image_urls": [u for u in ((a.get("payload") or {}).get("url") for a in images) if u],
                     "page_id": page_id,
                 })
         for change in entry.get("changes", []):

@@ -177,6 +177,8 @@ def handle_fb_event(ev: dict) -> None:
             if ev.get("media") == "audio":
                 handle_voice(conv, lambda t: facebook.send_message(ev["user_id"], t, page_id=page))
                 return
+            if ev.get("is_image"):
+                customer_images.remember(store, conv, ev.get("image_urls") or [ev.get("image_url", "")])
             if ev.get("is_image") and handle_receipt(
                     conv, "FB_INBOX", ev.get("image_url", ""),
                     lambda t: facebook.send_message(ev["user_id"], t, page_id=page)):
@@ -499,7 +501,11 @@ def notify_image(conv_key: str, image_url: str = "") -> None:
     old = store.pending_handoff(conv_key, "PAYMENT_PROOF")
     if old:
         store.update_handoff(old["id"], (old["summary"] or "") + " | Khách gửi thêm ảnh.")
-        if img:
+        try:
+            had = (json.loads(old.get("details") or "{}") or {}).get("images") or []
+        except (ValueError, AttributeError):
+            had = []
+        if img and img not in had:
             store.add_handoff_image(old["id"], img)
         return
     channel = "ZALO_OA" if conv_key.startswith("zalo:") else "FB_INBOX"
@@ -565,6 +571,8 @@ def handle_zalo_event(ev: dict) -> None:
         if ev.get("media") == "audio":
             handle_voice(conv, lambda t: zalo_client.send_text(ev["user_id"], t))
             return
+        if ev.get("is_image"):
+            customer_images.remember(store, conv, ev.get("image_urls") or [ev.get("image_url", "")])
         if ev.get("is_image") and handle_receipt(conv, "ZALO_OA", ev.get("image_url", ""),
                                                  lambda t: zalo_client.send_text(ev["user_id"], t)):
             return
@@ -632,7 +640,14 @@ def admin_status(x_admin_token: str | None = Header(default=None)):
 def admin_handoffs(all: bool = False, status: str = "", x_admin_token: str | None = Header(default=None)):
     """Danh sách yêu cầu. status=pending (mặc định) | done."""
     _check_admin(x_admin_token)
-    return store.list_handoffs(include_resolved=all, status=status)
+    out = store.list_handoffs(include_resolved=all, status=status)
+    for h in out:
+        # mọi ảnh khách gửi từ 2 ngày trước khi có yêu cầu (gửi kèm chữ, gửi nhiều ảnh liền... đều xem được)
+        names, links = customer_images.recent(store, h["conv_key"], since=h["created_at"] - 2 * 86400)
+        own = ((h.get("details") or {}).get("images") or [])
+        h["all_images"] = list(dict.fromkeys([n for n in own if n] + names))
+        h["image_links"] = links
+    return out
 
 
 @app.get("/admin/handoffs/count")

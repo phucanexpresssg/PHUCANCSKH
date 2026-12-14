@@ -2763,3 +2763,31 @@ def test_sg_ve_means_saigon_to_nha_trang():
     assert vexere.direction("sg") == ""
     from app.prompt import SYSTEM_PROMPT
     assert "KHÔNG có tuyến Sài Gòn ⇄ Vũng Tàu" in SYSTEM_PROMPT
+
+
+def test_every_customer_image_visible_to_staff(tmp_path, monkeypatch):
+    from app import customer_images, receipt
+    monkeypatch.setattr(customer_images, "DIR", tmp_path / "imgs")
+    monkeypatch.setattr(customer_images.time, "sleep", lambda s: None)
+    store = Store(str(tmp_path / "i.db"))
+    calls = []
+
+    def dl(url):
+        calls.append(url)
+        return None if "bad" in url else (b"\xff\xd8img" + url.encode(), "image/jpeg")
+
+    monkeypatch.setattr(receipt, "download", dl)
+    names = customer_images.remember(store, "zalo:I1", ["https://x/a.jpg", "https://x/b.jpg"])
+    customer_images.remember(store, "zalo:I1", ["https://x/a.jpg"])  # cùng ảnh không lưu 2 lần
+    customer_images.remember(store, "zalo:I1", ["https://x/bad.jpg"])
+    got, links = customer_images.recent(store, "zalo:I1")
+    assert got == names and len(got) == 2
+    assert links == ["https://x/bad.jpg"] and calls.count("https://x/bad.jpg") == 2  # thử lại 1 lần
+    assert customer_images.recent(store, "zalo:I1", since=time.time() + 10) == ([], [])
+
+
+def test_multi_image_events_keep_all_urls():
+    p = {"event_name": "user_send_image", "sender": {"id": "U1"}, "message": {"msg_id": "m", "attachments": [
+        {"payload": {"url": "https://z/1.jpg"}}, {"payload": {"url": "https://z/2.jpg"}}]}}
+    ev = zalo.parse_events(p)[0]
+    assert ev["image_urls"] == ["https://z/1.jpg", "https://z/2.jpg"]

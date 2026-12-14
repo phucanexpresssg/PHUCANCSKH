@@ -606,12 +606,19 @@
       if (!br.children.length) chip(h.summary, "gist");
       else if (!d.route && h.summary) chip(h.summary, "gist");
       $(".conv", card).textContent = h.conv_key;
-      const imgs = (d.images || []).filter(Boolean);
+      const imgs = (h.all_images || d.images || []).filter(Boolean);
       if (imgs.length) {
         const b = $(".a-images", card); b.hidden = false;
         icText(b, "image", imgs.length > 1 ? `Xem ảnh khách gửi (${imgs.length})` : "Xem ảnh khách gửi");
         b.onclick = (e) => { e.stopPropagation(); showImages(imgs); };
       }
+      (h.image_links || []).forEach((u, k) => {  // ảnh bot không tải về được: mở link gốc (có thể đã hết hạn)
+        const a = document.createElement("a"); a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer";
+        a.className = "btn-ghost btn-sm"; a.style.marginLeft = "6px";
+        a.textContent = `Ảnh gốc ${k + 1} (mở trên Zalo/FB)`;
+        a.onclick = (e) => e.stopPropagation();
+        $(".a-images", card).after(a);
+      });
       if (h.details) {
         const box = $(".booking", card); box.hidden = false;
         const dl = $("dl", box);
