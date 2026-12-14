@@ -2791,3 +2791,31 @@ def test_multi_image_events_keep_all_urls():
         {"payload": {"url": "https://z/1.jpg"}}, {"payload": {"url": "https://z/2.jpg"}}]}}
     ev = zalo.parse_events(p)[0]
     assert ev["image_urls"] == ["https://z/1.jpg", "https://z/2.jpg"]
+
+
+def test_erase_customer_data(tmp_path, monkeypatch):
+    from app import customer_images, privacy, lessons
+    monkeypatch.setattr(customer_images, "DIR", tmp_path / "imgs")
+    store = Store(str(tmp_path / "e.db"))
+    conv, other = "zalo:777", "zalo:7770"
+    store.save_messages(conv, [{"role": "user", "content": "đặt vé"}])
+    store.save_messages(other, [{"role": "user", "content": "khách khác"}])
+    img = customer_images.save(b"x", "image/jpeg")
+    store.add_handoff(conv, "ZALO_OA", {"reason_code": "BOOKING_REQUEST", "priority": "NORMAL", "summary": "s",
+                                        "customer_phone": "0901234567"}, {"images": [img]})
+    for k in ("lastpax", "said_date", "booking", "imgs"):
+        store.set_kv(f"{k}:{conv}", "x")
+    store.set_kv(f"lastpax:{other}", "keep")
+    store.set_kv("khach:0901234567", '{"trips": 2}')
+    lessons.record_customer(store, conv, "cho hỏi gửi xe máy được không")
+    lessons.record_staff(store, conv, "Dạ được ạ, phí 300.000đ nha anh")
+    pre = privacy.preview(store, "0901234567")
+    assert pre["conv_key"] == conv and pre["handoffs"] == 1 and pre["images"] == 1 and pre["lessons"] == 1
+    assert store.load_messages(conv)  # xem trước không xóa
+    privacy.erase(store, conv)
+    assert store.load_messages(conv) == [] and store.list_handoffs(include_resolved=True) == []
+    assert customer_images.path_of(img) is None and store.get_kv(f"lastpax:{conv}") is None
+    assert store.get_kv("khach:0901234567") is None and lessons.list_lessons(store, "pending") == []
+    assert store.get_kv(f"lastpax:{other}") == "keep" and store.load_messages(other)  # khách khác giữ nguyên
+    with pytest.raises(ValueError):
+        privacy.preview(store, "abc")

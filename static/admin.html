@@ -249,6 +249,7 @@
       <button class="active" data-page="requests"><i data-ic="inbox"></i>Yêu cầu <span class="badge" id="nav-count"></span></button>
       <button data-page="invoice"><i data-ic="receipt"></i>Gửi hóa đơn</button>
       <button data-page="manual"><i data-ic="send"></i>Gửi tay cho khách</button>
+      <button data-page="erase"><i data-ic="x"></i>Xóa dữ liệu khách</button>
       <button data-page="learn"><i data-ic="bot"></i>Bot học nhân viên <span class="badge" id="learn-count"></span></button>
       <div class="sep"></div>
       <div class="hint">Trang tự cập nhật mỗi 30 giây.</div>
@@ -283,6 +284,24 @@
             <input type="text" id="hd-input" placeholder="Kéo thả / dán file PDF vào đây, hoặc gõ SĐT khách rồi Enter">
             <button class="btn-primary" id="hd-sendtext">Gửi</button>
           </div>
+        </div>
+      </section>
+
+      <!-- XÓA DỮ LIỆU KHÁCH -->
+      <section data-view="erase" hidden>
+        <div class="page-head">
+          <div><h1>Xóa dữ liệu khách</h1><p>Dùng khi khách yêu cầu xóa dữ liệu (theo chính sách quyền riêng tư: xử lý trong 30 ngày).
+            Nhập mã khách dạng <span class="mono">zalo:…</span> / <span class="mono">fb:…</span> hoặc SĐT khách, bấm “Kiểm tra” để xem sẽ xóa gì, rồi mới xóa.</p></div>
+        </div>
+        <div class="panel lesson">
+          <label for="er-who">Mã khách hoặc số điện thoại</label>
+          <input type="text" id="er-who" placeholder="zalo:123… / fb:456… / 09xxxxxxxx" style="padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit">
+          <div id="er-out" class="msg"></div>
+          <div class="row-btns">
+            <button class="btn-ghost" id="er-check">Kiểm tra</button>
+            <button class="btn-danger" id="er-go" disabled>Xóa vĩnh viễn</button>
+          </div>
+          <p class="hint" style="font-size:13px;color:var(--muted);margin:0">Không xóa được: vé trên Vexere, hóa đơn đã xuất, tin nhắn trên Zalo/Facebook (xử lý trực tiếp ở đó nếu khách yêu cầu).</p>
         </div>
       </section>
 
@@ -1078,6 +1097,33 @@ Quy tắc bắt buộc:
     } catch (e) {}
   }, 10000);
 
+
+  // ---------- Xóa dữ liệu khách ----------
+  let erChecked = "";
+  const erText = d => (d.messages || d.handoffs || d.images || d.memory_keys || d.lessons)
+    ? `Khách ${d.conv_key || "(chưa thấy cuộc chat)"}${d.phones.length ? " · SĐT " + d.phones.join(", ") : ""}: ` +
+      `${d.messages} tin nhắn, ${d.handoffs} yêu cầu/phiếu, ${d.images} ảnh, ${d.memory_keys} ghi nhớ của bot, ${d.lessons} bài học chờ duyệt.`
+    : "Không tìm thấy dữ liệu nào của khách này.";
+  $("#er-who").addEventListener("input", () => { erChecked = ""; $("#er-go").disabled = true; });
+  $("#er-check").onclick = async () => {
+    const out = $("#er-out"), who = $("#er-who").value.trim();
+    try {
+      const d = await api("POST", "/admin/erase-customer", { who, confirm: false });
+      out.textContent = erText(d); out.className = "msg";
+      const any = d.messages || d.handoffs || d.images || d.memory_keys || d.lessons;
+      erChecked = any ? who : ""; $("#er-go").disabled = !any;
+    } catch (e) { out.textContent = e.message; out.className = "msg err"; }
+  };
+  $("#er-go").onclick = async () => {
+    const who = $("#er-who").value.trim();
+    if (!erChecked || who !== erChecked) return;
+    if (!confirm("Xóa VĨNH VIỄN toàn bộ dữ liệu của khách này trên hệ thống bot? Không khôi phục được.")) return;
+    try {
+      const d = await api("POST", "/admin/erase-customer", { who, confirm: true });
+      $("#er-out").textContent = "Đã xóa: " + erText(d).replace(/^Khách [^:]*: /, ""); $("#er-out").className = "msg ok";
+      erChecked = ""; $("#er-go").disabled = true; load();
+    } catch (e) { $("#er-out").textContent = e.message; $("#er-out").className = "msg err"; }
+  };
   // ---------- Bot học nhân viên ----------
   let lsStatus = "pending";
   function lessonCard(l) {

@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import booking_flow, config, confirm, customer_history, customer_images, followup, payment, receipt, seatmap, vexere
-from . import lessons
+from . import lessons, privacy
 from .agent import Agent, booking_summary, create_agent, payment_fallback
 from .notify import format_handoff, notify_staff
 from .channels import facebook, zalo
@@ -726,6 +726,22 @@ def admin_lesson_delete(lesson_id: int, x_admin_token: str | None = Header(defau
     if not lessons.delete(store, lesson_id):
         raise HTTPException(404, "không tìm thấy bài học")
     return {"ok": True}
+
+
+class EraseIn(BaseModel):
+    who: str           # mã khách (zalo:… / fb:…) hoặc SĐT
+    confirm: bool = False
+
+
+@app.post("/admin/erase-customer")
+def admin_erase_customer(req: EraseIn, x_admin_token: str | None = Header(default=None)):
+    """Khách yêu cầu xóa dữ liệu: confirm=false => chỉ xem trước sẽ xóa gì; confirm=true => xóa hẳn."""
+    _check_admin(x_admin_token)
+    try:
+        info = privacy.erase(store, req.who) if req.confirm else privacy.preview(store, req.who)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True, "erased": req.confirm, **info}
 
 
 @app.post("/admin/resume/{conv_key}")
