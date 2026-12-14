@@ -8,7 +8,7 @@ set /a LAN=0
 set /a LAN+=1
 echo.
 echo --- Lan thu %LAN% ---
-cloudflared.exe tunnel --url http://localhost:8000
+cloudflared.exe tunnel --url http://127.0.0.1:8000
 if %LAN% GEQ 20 goto het
 echo Duong ham bi ngat hoac Cloudflare dang ban (loi 429). Tu thu lai sau 30 giay... (bam Ctrl+C de dung)
 timeout /t 30 /nobreak >nul

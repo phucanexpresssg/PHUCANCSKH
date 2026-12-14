@@ -20,7 +20,7 @@ if not exist ngrok.exe (
 )
 echo === Duong ham ngrok co dinh: https://%NGROK_DOMAIN% (dong cua so nay de tat) ===
 :lap
-%NGROK% http --url=%NGROK_DOMAIN% 8000
+%NGROK% http --url=%NGROK_DOMAIN% http://127.0.0.1:8000
 echo Mat ket noi ngrok, tu thu lai sau 10 giay... (Ctrl+C de dung)
 timeout /t 10 /nobreak >nul
 goto lap
