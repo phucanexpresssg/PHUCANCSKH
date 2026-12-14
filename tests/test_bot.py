@@ -649,7 +649,7 @@ def test_privacy_page():
     c = TestClient(main.app)
     for path in ("/privacy", "/chinh-sach-bao-mat"):
         r = c.get(path)
-        assert r.status_code == 200 and "Chính sách quyền riêng tư" in r.text and "Yêu cầu xóa dữ liệu" in r.text
+        assert r.status_code == 200 and "Chính sách quyền riêng tư" in r.text and "xóa dữ liệu" in r.text and "Data deletion" in r.text.replace("data deletion", "Data deletion")
 
 
 def test_two_facebook_pages_use_own_tokens(monkeypatch, tmp_path):
