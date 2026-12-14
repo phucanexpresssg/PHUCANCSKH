@@ -24,8 +24,11 @@ FB_PAGE_ACCESS_TOKEN = _get("FB_PAGE_ACCESS_TOKEN")
 FB_PAGES: dict[str, str] = {}
 for _item in _get("FB_PAGE_TOKENS").split(","):
     _pid, _, _tok = _item.strip().partition(":")
-    if _pid.strip() and _tok.strip():
-        FB_PAGES[_pid.strip()] = _tok.strip()
+    # chịu được lỗi dán thừa (vd "FB_PAGE_TOKENS=FB_PAGE_TOKENS=123:..."): ID Page chỉ lấy dãy số cuối
+    _pid = ([""] + __import__("re").findall(r"\d{5,}", _pid))[-1]
+    _tok = _tok.strip().strip('"').strip("'").strip()
+    if _pid and _tok:
+        FB_PAGES[_pid] = _tok
 if FB_PAGE_ID and FB_PAGE_ACCESS_TOKEN:
     FB_PAGES.setdefault(FB_PAGE_ID, FB_PAGE_ACCESS_TOKEN)
 
