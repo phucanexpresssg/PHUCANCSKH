@@ -133,7 +133,8 @@ hotline 1900 066 806. Chúng tôi sẽ xóa trong vòng 30 ngày.</p>
 @app.get("/privacy")
 def privacy_policy():
     """Trang chính sách quyền riêng tư (Facebook yêu cầu khi bật ứng dụng ở chế độ Live)."""
-    return HTMLResponse(PRIVACY_HTML)
+    page = config.ROOT / "static" / "chinh-sach-bao-mat.html"
+    return FileResponse(page) if page.exists() else HTMLResponse(PRIVACY_HTML)
 
 
 # ======================= FACEBOOK =======================
