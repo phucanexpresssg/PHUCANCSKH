@@ -229,3 +229,11 @@ Bot mở trang nhaxe.vexere.com bằng phiên đăng nhập đã lưu, đọc s�
 5. Tắt rồi bật lại bot. Phiên Vexere hết hạn thì nhóm nhân viên nhận cảnh báo; làm lại bước 1.
 
 Lưu ý: không mở `xem_vexere.bat` trong lúc bot đang chạy (cùng dùng 1 hồ sơ trình duyệt).
+
+## Chuyển bot sang VPS Windows
+
+1. Trên máy cũ: chạy `cap_nhat.bat`, rồi chạy `dong_goi_chuyen_may.bat`. Bot trên máy cũ sẽ tắt, file `chuyen_may.zip` xuất hiện trên Desktop. File này chứa mã bí mật và dữ liệu khách, chỉ chép sang VPS.
+2. Kết nối VPS bằng Remote Desktop. Chép `chuyen_may.zip` và `cai_vps.bat` (trong thư mục bot) sang Desktop của VPS.
+3. Trên VPS: chuột phải `cai_vps.bat`, chọn Run as administrator. Bot được cài vào `C:\PhucAnBot` và tự chạy khi đăng nhập Windows.
+4. Trên VPS chạy `C:\PhucAnBot\xem_vexere.bat` để đăng nhập lại Vexere. Phiên đăng nhập cũ không mang sang máy khác được.
+5. Khi thoát Remote Desktop: chỉ bấm dấu X đóng cửa sổ, KHÔNG chọn Sign out (đăng xuất sẽ tắt bot).
