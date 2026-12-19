@@ -237,3 +237,10 @@ Lưu ý: không mở `xem_vexere.bat` trong lúc bot đang chạy (cùng dùng 1
 3. Trên VPS: chuột phải `cai_vps.bat`, chọn Run as administrator. Bot được cài vào `C:\PhucAnBot` và tự chạy khi đăng nhập Windows.
 4. Trên VPS chạy `C:\PhucAnBot\xem_vexere.bat` để đăng nhập lại Vexere. Phiên đăng nhập cũ không mang sang máy khác được.
 5. Khi thoát Remote Desktop: chỉ bấm dấu X đóng cửa sổ, KHÔNG chọn Sign out (đăng xuất sẽ tắt bot).
+
+## Chuyển bot sang VPS Linux (Ubuntu/Debian)
+
+1. Máy văn phòng: chạy `cap_nhat.bat`, rồi `dong_goi_chuyen_may.bat` (tắt bot, tạo `chuyen_may.zip` trên Desktop, kèm phiên đăng nhập Vexere).
+2. Máy văn phòng: chạy `gui_len_vps.bat`, nhập IP VPS, gõ mật khẩu root khi được hỏi. Script gửi file lên và tự cài bot vào `/opt/phucan-bot`, chạy nền bằng systemd (tự bật lại khi VPS khởi động lại).
+3. Khi Vexere báo hết phiên: máy văn phòng chạy `xem_vexere.bat` đăng nhập, đóng lại, rồi chạy `gui_dang_nhap_vexere.bat`.
+4. Cập nhật bot trên VPS: `ssh root@IP` rồi `bash /opt/phucan-bot/cap_nhat.sh`. Xem lỗi: `journalctl -u phucan-bot -n 50`.

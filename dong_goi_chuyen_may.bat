@@ -18,6 +18,10 @@ taskkill /IM ngrok.exe /F >nul 2>nul
 for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":8000 " ^| findstr LISTENING') do taskkill /pid %%p /f >nul 2>nul
 del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\phucan_bot.bat" 2>nul
 timeout /t 3 /nobreak >nul
+echo Dang xuat phien dang nhap Vexere (cho VPS Linux)...
+set PYTHONIOENCODING=utf-8
+py xuat_dang_nhap_vexere.py
+if errorlevel 1 echo CHU Y: chua xuat duoc phien Vexere - sau khi cai VPS chay gui_dang_nhap_vexere.bat.
 rem --- chep cau hinh ngrok (ma dang nhap ngrok) vao thu muc tam ---
 if not exist ngrok_cfg mkdir ngrok_cfg
 if exist "%LOCALAPPDATA%\ngrok\ngrok.yml" copy /y "%LOCALAPPDATA%\ngrok\ngrok.yml" ngrok_cfg\ngrok.yml >nul
@@ -34,11 +38,12 @@ if errorlevel 1 (
   pause
   exit /b
 )
+del data\vexere_state.json 2>nul
 if not exist ngrok_cfg\ngrok.yml echo CHU Y: khong tim thay cau hinh ngrok - tren VPS se phai dang nhap ngrok lai.
 if not exist ngrok.exe echo CHU Y: khong co ngrok.exe trong thu muc bot - tren VPS cai_vps.bat se tu tai ngrok.
 echo.
 echo === XONG: file chuyen_may.zip nam tren Desktop ===
-echo Buoc tiep: chep chuyen_may.zip va cai_vps.bat sang Desktop cua VPS, roi chay cai_vps.bat tren VPS.
+echo Buoc tiep: VPS Linux - chay gui_len_vps.bat. VPS Windows - chep chuyen_may.zip va cai_vps.bat sang VPS.
 echo Bot tren may nay DA TAT va se khong tu chay khi bat may nua (de khong tra loi trung voi VPS).
 explorer /select,"%ZIP%"
 pause

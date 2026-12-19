@@ -2819,3 +2819,18 @@ def test_erase_customer_data(tmp_path, monkeypatch):
     assert store.get_kv(f"lastpax:{other}") == "keep" and store.load_messages(other)  # khách khác giữ nguyên
     with pytest.raises(ValueError):
         privacy.preview(store, "abc")
+
+
+def test_vexere_session_cookies_survive_restart_on_vps():
+    import nhap_dang_nhap_vexere as N
+    out = N.fix_cookies([{"name": "s", "expires": -1}, {"name": "p", "expires": 2_000_000_000}], now=1_000)
+    assert out[0]["expires"] == 1_000 + N.KEEP_DAYS * 86400 and out[1]["expires"] == 2_000_000_000
+
+
+def test_linux_installer_scripts_present():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    sh = (root / "cai_linux.sh").read_text(encoding="utf-8")
+    assert "phucan-bot.service" in sh and "nhap_dang_nhap_vexere.py" in sh and "\r" not in sh
+    assert "--url=" in (root / "chay_ngrok.sh").read_text(encoding="utf-8")
+    assert b"\r\n" in (root / "gui_len_vps.bat").read_bytes()

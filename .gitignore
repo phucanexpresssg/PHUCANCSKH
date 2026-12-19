@@ -12,3 +12,5 @@ data/customer_images/
 data/*.png
 data/*.html
 ngrok_cfg/
+.venv/
+data/vexere_state.json
