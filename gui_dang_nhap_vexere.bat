@@ -15,7 +15,7 @@ if errorlevel 1 (
   exit /b
 )
 echo Go mat khau root cua VPS khi duoc hoi (2 lan, man hinh khong hien chu khi go).
-scp data\vexere_state.json root@%IP%:/opt/phucan-bot/data/vexere_state.json
+scp -o StrictHostKeyChecking=accept-new data\vexere_state.json root@%IP%:/opt/phucan-bot/data/vexere_state.json
 set "KQ=%errorlevel%"
 del data\vexere_state.json 2>nul
 if not "%KQ%"=="0" (
@@ -23,5 +23,5 @@ if not "%KQ%"=="0" (
   pause
   exit /b
 )
-ssh -t root@%IP% "cd /opt/phucan-bot && systemctl stop phucan-bot && .venv/bin/python nhap_dang_nhap_vexere.py; systemctl start phucan-bot"
+ssh -o StrictHostKeyChecking=accept-new -t root@%IP% "cd /opt/phucan-bot && systemctl stop phucan-bot && .venv/bin/python nhap_dang_nhap_vexere.py; systemctl start phucan-bot"
 pause
